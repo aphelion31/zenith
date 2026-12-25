@@ -168,10 +168,13 @@ GET	/dates.js	open
 GET	/explore	member
 POST	/explore	member
 GET	/explore/download	member
+GET	/explore/history	member
+POST	/explore/history	member
 GET	/explore/logs	member
 GET	/explore/logs/settings	member
 POST	/explore/logs/settings	member
 GET	/explore/metrics	member
+GET	/explore/panel/{uid}/{panel}	member
 GET	/explore/saved	member
 POST	/explore/saved	member
 GET	/explore/stream	member

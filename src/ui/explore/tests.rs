@@ -74,11 +74,168 @@ async fn a_query_runs_is_remembered_starred_and_added_to_a_dashboard(pool: PgPoo
     let (_, _, html) = send(&pool, "superadmin", "/explore?starred=1", None).await;
     assert!(html.contains("Starred<span"));
 
-    let form = "source=demo&q=1%2C2%2C3&view=chart&dashboard=web&title=%3Cb%3ET&action=add";
+    let form = "source=demo&q=1%2C2%2C3&view=chart&dashboard=web&title=%3Cb%3ET&action=board";
     let (status, location, _) = send(&pool, "superadmin", "/explore", Some(form)).await;
     assert_eq!((status, location.as_str()), (303, "/d/web"));
     let saved = call(&pool, "GET", "/api/dashboards/uid/web", ADMIN, None).await.1;
     assert_eq!(saved["dashboard"]["panels"][0]["targets"][0]["stringInput"], "1,2,3");
+}
+
+/// Everything a form of the page can do with two queries and two panes, over the address alone.
+#[sqlx::test]
+async fn panes_hold_several_queries_and_go_where_they_are_sent(pool: PgPool) {
+    for uid in ["demo", "other"] {
+        let body = json!({ "name": uid, "uid": uid, "type": "testdata" });
+        assert_eq!(call(&pool, "POST", "/api/datasources", ADMIN, Some(body)).await.0, 200);
+    }
+    let get = async |path: &str| {
+        let (status, _, html) = send(&pool, "superadmin", path, None).await;
+        assert_eq!(status, 200, "{path}");
+        html
+    };
+    let act = async |path: &str, form: &str| {
+        let (status, location, html) = send(&pool, "superadmin", path, Some(form)).await;
+        assert_eq!(status, 303, "{form}: {html}");
+        location
+    };
+    // Two queries of one source, the second hidden.
+    let two = "pane=0&source=demo&query0=1%2C2&query1=7%2C8&view=table&from=now-1h&to=now&action=add";
+    let one = act("/explore?source=demo&q=1&view=table", two).await;
+    assert!(one.contains("panes="), "{one}");
+    let html = get(&one).await;
+    assert!(
+        html.contains("On this page") && html.contains("name=\"query1\""),
+        "{html}"
+    );
+    assert!(
+        html.contains("Refresh") && !html.contains("hx-trigger=\"every"),
+        "{html}"
+    );
+
+    // Each query from its own source, asked again every minute, in a zone.
+    let mixed = "pane=0&source=--+Mixed+--&ds0=demo&query0=1%2C2&ds1=other&query1=7%2C8&view=table\
+                 &refresh=1m&tz=Asia%2FJakarta&fiscal=3&from=now%2FfQ&to=now&action=run";
+    let both = act("/explore?source=demo&q=1&view=table", mixed).await;
+    let html = get(&both).await;
+    assert!(
+        html.contains("name=\"ds1\"") && html.contains("hx-trigger=\"every 1m\""),
+        "{html}"
+    );
+    assert!(html.contains("data-tz=\"Asia/Jakarta\""), "{html}");
+    // The run is one entry of the history, which opens both again.
+    let history = get("/explore/history").await;
+    assert!(
+        history.contains("1,2") && history.contains("7,8") && history.contains("Mixed"),
+        "{history}"
+    );
+
+    // A second pane, its times linked, then closed.
+    let split = act(&both, "pane=0&action=split").await;
+    let html = get(&split).await;
+    assert!(
+        html.contains("id=\"right-query0\"") && html.contains("for=\"right-query0\""),
+        "{html}"
+    );
+    assert!(
+        html.contains("Link the times") && html.contains("id=\"result1\""),
+        "{html}"
+    );
+    let linked = act(&split, "pane=1&action=link").await;
+    assert!(linked.contains("linked=1") && get(&linked).await.contains("Unlink the times"));
+    let alone = act(&linked, "pane=0&action=close").await;
+    assert!(!alone.contains("%22right%22") && !alone.contains("linked"), "{alone}");
+
+    // A short link, as asked and with the times of now.
+    let short = act(&split, "pane=0&action=short").await;
+    assert!(get(&short).await.contains("Short link:"), "{short}");
+    let fixed = act(&split, "pane=0&action=short_fixed").await;
+    let code = fixed.rsplit("short=").next().unwrap();
+    let (status, to, _) = send(&pool, "superadmin", &format!("/goto/{code}"), None).await;
+    assert!(
+        status == 302 && !to.contains("now") && to.contains("%22right%22"),
+        "{to}"
+    );
+
+    // One query of the two is saved, both go to a new dashboard and a new notebook.
+    act(&both, "pane=0&ref=B&title=Second&action=save").await;
+    let (source, query): (String, String) = sqlx::query_as("SELECT datasource_uid, query FROM saved_query")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!((source.as_str(), query.as_str()), ("other", "7,8"));
+    let (status, _, html) = send(&pool, "superadmin", &both, Some("pane=0&action=board")).await;
+    assert!(
+        status == 400 && html.contains("A new dashboard needs a title"),
+        "{html}"
+    );
+    let board = act(&both, "pane=0&board_title=Fresh&title=P&action=board").await;
+    let saved = call(
+        &pool,
+        "GET",
+        &format!("/api/dashboards/uid/{}", &board[3..]),
+        ADMIN,
+        None,
+    )
+    .await
+    .1;
+    let panel = &saved["dashboard"]["panels"][0];
+    assert_eq!(
+        (&panel["title"], &panel["datasource"]["uid"]),
+        (&json!("P"), &json!("-- Mixed --"))
+    );
+    assert_eq!(panel["targets"][1]["datasource"]["uid"], "other");
+    assert_eq!(saved["dashboard"]["time"]["from"], "now/fQ");
+    let book = act(&both, "pane=0&notebook_title=Notes&action=notebook").await;
+    act(&both, &format!("pane=0&notebook={}&action=notebook", &book[11..])).await;
+    let book = call(&pool, "GET", &format!("/api{book}"), ADMIN, None).await.1;
+    let cells = book["cells"].as_array().unwrap();
+    assert_eq!(
+        (cells.len(), &cells[1]["text"], &cells[1]["source"]),
+        (4, &json!("7,8"), &json!("other"))
+    );
+    // A viewer sends nothing to either.
+    for form in [
+        "pane=0&board_title=x&action=board",
+        "pane=0&notebook_title=x&action=notebook",
+    ] {
+        assert_eq!(send(&pool, "user", &both, Some(form)).await.0, 403, "{form}");
+    }
+
+    // A panel opens here with its queries, and the page offers that.
+    let html = get(&board).await;
+    let link = format!("/explore/panel/{}/1?from=", &board[3..]);
+    assert!(html.contains(&link), "{html}");
+    let (status, to, _) = send(&pool, "superadmin", &format!("{link}now-2h&to=now"), None).await;
+    assert!(status == 303 && to.contains("now-2h") && to.contains("Mixed"), "{to}");
+    let gone = link.replace("/1?", "/9?");
+    assert_eq!(send(&pool, "superadmin", &gone, None).await.0, 404);
+}
+
+#[sqlx::test]
+async fn a_value_of_the_left_pane_leads_to_the_query_of_the_right(pool: PgPool) {
+    for (uid, kind) in [("demo", "testdata"), ("logs", "loki")] {
+        let body = json!({ "name": uid, "uid": uid, "type": kind, "url": "http://127.0.0.1:9" });
+        assert_eq!(call(&pool, "POST", "/api/datasources", ADMIN, Some(body)).await.0, 200);
+    }
+    let left = json!({ "scenarioId": "csv_content", "csvContent": "host,n\nweb,1" });
+    let panes = json!({
+        "a": { "datasource": "demo", "queries": [left], "view": "table" },
+        "b": { "datasource": "logs", "queries": [{ "expr": "{host=\"${host}\"}" }] },
+    });
+    let page = format!("/explore?schemaVersion=1&panes={}", super::encode(&panes.to_string()));
+    let (_, _, html) = send(&pool, "superadmin", &page, None).await;
+    assert!(html.contains("<option value=\"host\">"), "{html}");
+    let form = "pane=0&field=host&label=Lines+of+it&action=correlate";
+    assert_eq!(send(&pool, "user", &page, Some(form)).await.0, 403);
+    let (status, _, html) = send(&pool, "superadmin", &page, Some("pane=0&action=correlate")).await;
+    assert!(status == 400 && html.contains("Name the field"), "{html}");
+    assert_eq!(send(&pool, "superadmin", &page, Some(form)).await.0, 303);
+    let (_, _, html) = send(&pool, "superadmin", &page, None).await;
+    assert!(html.contains("Lines of it") && html.contains("source=logs"), "{html}");
+    let made = call(&pool, "GET", "/api/datasources/uid/demo/correlations", ADMIN, None)
+        .await
+        .1;
+    assert_eq!(made[0]["config"]["target"], json!({ "expr": "{host=\"${host}\"}" }));
 }
 
 #[sqlx::test]
@@ -92,7 +249,7 @@ async fn a_viewer_may_look_but_not_add_to_a_dashboard(pool: PgPool) {
     );
     let (_, _, html) = send(&pool, "user", "/explore?source=demo&q=%3Ci%3E", None).await;
     assert!(!html.contains("Add to a dashboard") && !html.contains("<i>"));
-    let form = "source=demo&q=1&dashboard=web&action=add";
+    let form = "source=demo&q=1&dashboard=web&action=board";
     assert_eq!(send(&pool, "user", "/explore", Some(form)).await.0, 403);
     let saved: Value = call(&pool, "GET", "/api/dashboards/uid/web", ADMIN, None).await.1;
     assert!(saved["dashboard"]["panels"].as_array().is_none_or(Vec::is_empty));
@@ -241,4 +398,108 @@ async fn log_lines_download_until_the_setting_hides_them(pool: PgPool) {
     assert_eq!(file("txt").await.0, 403);
     let (_, _, html) = send(&pool, "superadmin", &format!("/explore?{asked}"), None).await;
     assert!(!html.contains("/explore/download"), "{html}");
+}
+
+#[sqlx::test]
+async fn the_history_page_finds_comments_shares_saves_and_forgets(pool: PgPool) {
+    for uid in ["demo", "other"] {
+        let body = json!({ "name": uid, "uid": uid, "type": "testdata" });
+        assert_eq!(call(&pool, "POST", "/api/datasources", ADMIN, Some(body)).await.0, 200);
+    }
+    for (source, query) in [("demo", "1,2,3"), ("other", "7,8,9")] {
+        let query = query.replace(',', "%2C");
+        let form = format!("source={source}&q={query}&view=table&action=run");
+        assert_eq!(send(&pool, "superadmin", "/explore", Some(&form)).await.0, 303);
+    }
+    const PAGE: &str = "/explore/history";
+    let shown = async |query: &str| send(&pool, "superadmin", &format!("{PAGE}?{query}"), None).await.2;
+    let act = async |form: String| {
+        let (status, location, html) = send(&pool, "superadmin", &format!("{PAGE}?find=1"), Some(&form)).await;
+        assert_eq!(status, 303, "{form}: {html}");
+        location
+    };
+    let uid: String = sqlx::query_scalar("SELECT uid FROM query_history WHERE datasource_uid = 'demo'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let both = |html: &str| (html.contains("1,2,3"), html.contains("7,8,9"));
+
+    // Text, sources, days and order narrow or turn the list.
+    let all = shown("").await;
+    assert!(both(&all) == (true, true) && all.find("7,8,9") < all.find("1,2,3"));
+    let old = shown("sort=oldest").await;
+    assert!(old.find("1,2,3") < old.find("7,8,9"));
+    assert_eq!(both(&shown("find=2%2C3").await), (true, false));
+    assert_eq!(both(&shown("source=other").await), (false, true));
+    assert_eq!(both(&shown("source=other&source=demo").await), (true, true));
+    assert_eq!(both(&shown("to=2020-01-01").await), (false, false));
+    assert_eq!(both(&shown("from=2020-01-01").await), (true, true));
+
+    // Whatever is done, the filters stay in the address.
+    let next = act(format!("uid={uid}&action=comment&comment=slow+%3Ci%3E")).await;
+    assert!(next.ends_with("/explore/history?find=1"), "{next}");
+    let html = shown("find=slow").await;
+    assert!(
+        both(&html) == (true, false) && html.contains("slow &#60;i&#62;"),
+        "{html}"
+    );
+    act(format!("uid={uid}&action=star")).await;
+    assert_eq!(both(&shown("starred=1").await), (true, false));
+    act("action=tab&starred_first=1".to_owned()).await;
+    assert_eq!(both(&shown("").await), (true, false));
+    assert_eq!(both(&shown("starred=0").await), (true, true));
+
+    // The short link opens the same query again.
+    let next = act(format!("uid={uid}&action=share")).await;
+    let query = next.split_once('?').unwrap().1.to_owned();
+    let html = shown(&query).await;
+    let link = html
+        .split("/goto/")
+        .nth(1)
+        .unwrap()
+        .split('"')
+        .next()
+        .unwrap()
+        .to_owned();
+    let (status, to, _) = send(&pool, "superadmin", &format!("/goto/{link}"), None).await;
+    assert!(
+        status == 302 && to.starts_with("../explore?source=demo&q=1%2C2%2C3"),
+        "{to}"
+    );
+
+    act(format!("uid={uid}&action=save&title=Mine")).await;
+    let saved = send(&pool, "superadmin", "/explore/saved", None).await.2;
+    assert!(saved.contains("Mine") && saved.contains("1,2,3"));
+
+    // Nobody else changes the entry, and an unknown request changes nothing.
+    let theirs = format!("uid={uid}&action=forget");
+    assert_eq!(send(&pool, "user", PAGE, Some(&theirs)).await.0, 404);
+    assert_eq!(send(&pool, "superadmin", PAGE, Some("action=x")).await.0, 400);
+    act("action=tab".to_owned()).await;
+    act(theirs).await;
+    assert_eq!(both(&shown("").await), (false, true));
+}
+
+#[sqlx::test]
+async fn unstarred_queries_go_after_two_weeks(pool: PgPool) {
+    let body = json!({ "name": "Demo", "uid": "demo", "type": "testdata" });
+    assert_eq!(call(&pool, "POST", "/api/datasources", ADMIN, Some(body)).await.0, 200);
+    for query in ["1", "2", "3"] {
+        let form = format!("source=demo&q={query}&action=run");
+        assert_eq!(send(&pool, "superadmin", "/explore", Some(&form)).await.0, 303);
+    }
+    // One old, one old with a star, one of thirteen days.
+    sqlx::query(
+        "UPDATE query_history SET starred = queries::text LIKE '%\"2\"%',
+             created_at = now() - CASE WHEN queries::text LIKE '%\"3\"%' THEN interval '13 days' ELSE interval '15 days' END",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    crate::history::expire(&pool).await.unwrap();
+    let left: Vec<String> = sqlx::query_scalar("SELECT queries->0->>'stringInput' FROM query_history ORDER BY id")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(left, ["2", "3"]);
 }

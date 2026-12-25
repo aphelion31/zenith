@@ -9,6 +9,7 @@
       <div class="pop menu" id="panel-menu-{{ loop.index0 }}" popover>
         {% if let Some(alone) = p.alone %}<a href="{{ alone }}">View alone</a>{% endif %}
         {% if let Some(edit) = p.edit %}<a href="{{ edit }}">Edit panel</a>{% endif %}
+        {% if let Some(explore) = p.explore %}<a href="{{ explore }}">Explore</a>{% endif %}
         {% for l in p.links %}{% include "links.html" %}{% endfor %}
       </div>
       {% endif %}

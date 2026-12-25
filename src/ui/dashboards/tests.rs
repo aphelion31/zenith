@@ -188,7 +188,7 @@ async fn view_draws_every_panel_type_from_query_results(pool: PgPool) {
     let (status, _, css) = send(&pool, "user", "/grid.css?p=0.0.12.8-12.0.12.4", None).await;
     assert!(status == 200 && css.contains("grid-column: 13 / span 12"), "{css}");
     assert_eq!(send(&pool, "user", "/grid.css?p=body", None).await.0, 400);
-    assert!(!html.contains("/panel/"), "a viewer gets no edit links");
+    assert!(!html.contains("/d/all/panel/"), "a viewer gets no edit links");
     let (_, _, html) = send(&pool, "superadmin", "/d/all", None).await;
     assert!(html.contains("href=\"/d/all/panel/1\"") && html.contains("href=\"/d/all/panel/new\""));
 }

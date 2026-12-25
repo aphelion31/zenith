@@ -774,6 +774,58 @@ Earlier queries in Explore open with	Les requêtes précédentes d’Explore s�
 All queries	Toutes les requêtes
 Nothing starred yet. Star a query to keep it at hand.	Aucun favori. Mettez une requête en favori pour la garder à portée.
 Queries you run appear here.	Les requêtes exécutées apparaissent ici.
+Query history	Historique des requêtes
+On this page	Sur cette page
+Left pane	Volet gauche
+Right pane	Volet droit
+Type a query to see its result here.	Saisissez une requête pour voir son résultat ici.
+Each query asks the source picked beside it.	Chaque requête interroge la source choisie à côté.
+Time zone and fiscal year	Fuseau horaire et exercice fiscal
+Time zone, empty for yours	Fuseau horaire, vide pour le vôtre
+Split the page	Diviser la page
+Close this pane	Fermer ce volet
+Link the times	Lier les périodes
+Unlink the times	Délier les périodes
+Use this source	Utiliser cette source
+Make one with fixed times	En créer un avec des heures fixes
+Which query	Quelle requête
+A new dashboard	Un nouveau tableau de bord
+Title of the new dashboard	Titre du nouveau tableau de bord
+Add to a notebook	Ajouter à un carnet
+Notebook	Carnet
+A new notebook	Un nouveau carnet
+Title of the new notebook	Titre du nouveau carnet
+Add queries	Ajouter les requêtes
+Link values to the right pane	Lier des valeurs au volet droit
+Values of the field below will open the first query of the right pane, on	Les valeurs du champ ci-dessous ouvriront la première requête du volet droit, sur
+. Write a field as	. Écrivez un champ sous la forme
+in that query to pass its value on.	dans cette requête pour transmettre sa valeur.
+Name of the link	Nom du lien
+Save link	Enregistrer le lien
+Panel not found	Panneau introuvable
+A new dashboard needs a title	Un nouveau tableau de bord doit avoir un titre
+Split the page and put the query to open in the right pane	Divisez la page et placez dans le volet droit la requête à ouvrir
+Name the field to link from and the link	Indiquez le champ d’origine et le nom du lien
+Run them again and save each query there	Relancez-les et enregistrez chaque requête là-bas
+Query history | Zenith	Historique des requêtes | Zenith
+Find in queries and comments	Chercher dans les requêtes et commentaires
+Sources and dates	Sources et dates
+From day	Du jour
+To day	Au jour
+Sources, none ticked means all	Sources, aucune cochée signifie toutes
+No query matches.	Aucune requête ne correspond.
+Queries you run in	Les requêtes lancées dans
+appear here.	apparaissent ici.
+Queries found: {}	Requêtes trouvées : {}
+Source not available	Source indisponible
+Copy link	Copier le lien
+Copied	Copié
+Copy query	Copier la requête
+Comment or save	Commenter ou enregistrer
+Save comment	Enregistrer le commentaire
+Open with the starred queries	Ouvrir sur les requêtes favorites
+Queries without a star are removed after two weeks.	Les requêtes sans étoile sont supprimées après deux semaines.
+Save choice	Enregistrer le choix
 (empty query)	(requête vide)
 , remove star	, retirer des favoris
 Forget	Oublier

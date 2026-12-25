@@ -37,6 +37,7 @@ mod panels;
 pub(crate) use panels::tiles::baselayer;
 mod public;
 mod query_fields;
+mod query_history;
 mod reports;
 mod saved_queries;
 mod saved_views;
@@ -253,6 +254,7 @@ fn routes(base: Base) -> Router<AppState> {
         .merge(notebooks::router())
         .merge(saved_views::router())
         .merge(diagnostics::router())
+        .merge(query_history::router())
         .merge(saved_queries::router())
         .merge(scopes::router())
         .merge(compat::router())

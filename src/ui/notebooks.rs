@@ -2,7 +2,10 @@
 //! Dependencies: ui::explore (query cells), ui::dashboards (drawing), ui::markdown.
 //! Main functions: router (pages and /api/notebooks). Side effects: Saves notebooks, viewing runs their queries.
 
-use std::{collections::HashMap, time::SystemTime};
+use std::{
+    collections::{BTreeMap, HashMap},
+    time::SystemTime,
+};
 
 use askama::Template;
 use axum::{
@@ -52,6 +55,9 @@ struct Cell {
     text: String,
     source: String,
     view: String,
+    /// The other boxes of the query, as Explore names them.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    more: BTreeMap<String, String>,
     /// Code cells only, such as `sql`. It names the block, nothing is run.
     language: String,
     /// Folded until the reader opens it.
@@ -65,6 +71,11 @@ impl Cell {
             (false, false) => "code",
             (false, true) => "text",
         }
+    }
+
+    /// The other boxes, carried through the edit form.
+    fn boxes(&self) -> String {
+        json!(self.more).to_string()
     }
 
     /// What the folded cell is called.
@@ -185,6 +196,54 @@ async fn save(
         ));
     }
     Ok(())
+}
+
+/// Notebooks this person may add to, as (uid, title).
+pub(super) async fn writable(pool: &PgPool, me: &Session) -> Result<Vec<(String, String)>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT uid, title FROM notebook WHERE org_id = $1
+             AND (folder_id IS NULL OR access_level(NULL, folder_id, $2, $3) >= 2) ORDER BY lower(title) LIMIT 200",
+    )
+    .bind(me.org_id)
+    .bind(me.account_id)
+    .bind(&me.org_role)
+    .fetch_all(pool)
+    .await
+}
+
+/// Adds queries at the end of a notebook, or to a new one called `name` when `uid` is empty.
+/// Returns the uid of the notebook.
+pub(super) async fn append(
+    pool: &PgPool,
+    me: &Session,
+    uid: &str,
+    name: &str,
+    queries: &[Asked],
+) -> Result<String, Error> {
+    me.require_editor()?;
+    let mut added = queries.iter().map(|asked| Cell {
+        query: true,
+        text: asked.query.clone(),
+        source: asked.source.clone(),
+        view: asked.view.clone(),
+        more: asked.more.clone(),
+        ..Cell::default()
+    });
+    if uid.is_empty() {
+        let new = Written {
+            title: name.to_owned(),
+            cells: added.collect(),
+            folder_uid: None,
+            version: 0,
+        };
+        let Body(made) = api_create(me.clone(), State(pool.clone()), Body(new)).await?;
+        return Ok(made["uid"].as_str().unwrap_or_default().to_owned());
+    }
+    let mut book = load(pool, me, uid, permissions::EDIT).await?;
+    let folder = folder_id(pool, me, book.folder.as_deref().unwrap_or_default()).await?;
+    book.cells.0.extend(&mut added);
+    save(pool, me, uid, &book.title, folder, &mut book.cells.0, book.version).await?;
+    Ok(book.uid)
 }
 
 async fn remove(pool: &PgPool, me: &Session, uid: &str) -> Result<(), Error> {
@@ -440,6 +499,7 @@ async fn shown(
                 source: cell.source.clone(),
                 query: cell.text.clone(),
                 view: cell.view.clone(),
+                more: cell.more.clone(),
                 ..Asked::default()
             };
             let account = (me.account_id, me.org_role.clone());
@@ -534,6 +594,7 @@ fn edited(form: &HashMap<String, String>) -> Vec<Cell> {
                 text: field(format!("text-{i}")).replace("\r\n", "\n"),
                 source: field(format!("source-{i}")),
                 view: field(format!("view-{i}")),
+                more: serde_json::from_str(&field(format!("more-{i}"))).unwrap_or_default(),
                 // A code cell stays one when its language box is cleared.
                 language: match kind.as_str() {
                     "code" if language.is_empty() => "text".to_owned(),

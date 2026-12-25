@@ -774,6 +774,58 @@ Earlier queries in Explore open with	Explore 中的历史查询默认显示
 All queries	所有查询
 Nothing starred yet. Star a query to keep it at hand.	还没有星标查询。给查询加星标即可随时使用。
 Queries you run appear here.	运行过的查询会显示在这里。
+Query history	查询历史
+On this page	本页内容
+Left pane	左侧窗格
+Right pane	右侧窗格
+Type a query to see its result here.	输入查询后，结果会显示在这里。
+Each query asks the source picked beside it.	每个查询使用旁边所选的数据源。
+Time zone and fiscal year	时区和财年
+Time zone, empty for yours	时区，留空则使用您的时区
+Split the page	拆分页面
+Close this pane	关闭此窗格
+Link the times	关联时间范围
+Unlink the times	取消关联时间范围
+Use this source	使用此数据源
+Make one with fixed times	创建固定时间的链接
+Which query	哪个查询
+A new dashboard	新仪表板
+Title of the new dashboard	新仪表板的标题
+Add to a notebook	添加到笔记本
+Notebook	笔记本
+A new notebook	新笔记本
+Title of the new notebook	新笔记本的标题
+Add queries	添加查询
+Link values to the right pane	将值链接到右侧窗格
+Values of the field below will open the first query of the right pane, on	下方字段的值会打开右侧窗格的第一个查询，数据源为
+. Write a field as	。在该查询中将字段写作
+in that query to pass its value on.	即可传递其值。
+Name of the link	链接名称
+Save link	保存链接
+Panel not found	未找到面板
+A new dashboard needs a title	新仪表板需要标题
+Split the page and put the query to open in the right pane	请拆分页面，并将要打开的查询放在右侧窗格
+Name the field to link from and the link	请填写来源字段和链接名称
+Run them again and save each query there	请重新运行，并在那里分别保存每个查询
+Query history | Zenith	查询历史 | Zenith
+Find in queries and comments	在查询和备注中查找
+Sources and dates	数据源和日期
+From day	开始日期
+To day	结束日期
+Sources, none ticked means all	数据源，不勾选表示全部
+No query matches.	没有匹配的查询。
+Queries you run in	您运行查询的位置：
+appear here.	，运行后会显示在这里。
+Queries found: {}	找到的查询：{}
+Source not available	数据源不可用
+Copy link	复制链接
+Copied	已复制
+Copy query	复制查询
+Comment or save	备注或保存
+Save comment	保存备注
+Open with the starred queries	打开时先显示已加星标的查询
+Queries without a star are removed after two weeks.	未加星标的查询会在两周后删除。
+Save choice	保存选择
 (empty query)	（空查询）
 , remove star	，取消星标
 Forget	忘记

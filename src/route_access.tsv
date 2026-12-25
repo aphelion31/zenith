@@ -273,7 +273,7 @@ PATCH	/api/serviceaccounts/{id}	admin
 GET	/api/serviceaccounts/{id}/tokens	admin
 POST	/api/serviceaccounts/{id}/tokens	admin
 DELETE	/api/serviceaccounts/{id}/tokens/{token_id}	admin
-POST	/api/short-urls	editor
+POST	/api/short-urls	member
 GET	/api/snapshot/shared-options	member
 POST	/api/snapshots	editor
 GET	/api/snapshots-delete/{key}	editor

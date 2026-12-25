@@ -252,5 +252,5 @@ async fn a_correlation_is_a_link_in_explore(pool: PgPool) {
     let html = html.replace("&#38;", "&").replace("&amp;", "&");
     assert!(html.contains(&url) && html.contains("Lines of web.local"), "{html}");
     assert!(html.contains("https://hosts.example/?h=web.local"), "{html}");
-    assert!(!html.contains("Never"), "{html}");
+    assert!(!html.contains("title=\"Never"), "{html}");
 }

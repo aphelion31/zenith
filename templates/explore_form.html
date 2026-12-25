@@ -1,0 +1,48 @@
+<form class="stack wide" method="post" action="{{ action }}">
+  <input type="hidden" name="pane" value="{{ at }}">
+  <label for="source">Source</label>
+  <select class="select" id="source" name="source" data-submit="edit">
+    {% for s in sources %}<option value="{{ s.uid }}"{% if s.uid == *source %} selected{% endif %}{% if s.kind != "datasource" %} translate="no"{% endif %}>{{ s.name }}{% if s.kind != "datasource" %} ({{ s.kind }}){% endif %}</option>{% endfor %}
+  </select>
+  <p class="muted" id="query-help">{{ query_help }}</p>
+  {% let explore = true %}{% include "query_boxes.html" %}
+  <details class="query-box">
+    <summary>Add an SQL expression</summary>
+    <label for="sqlnew">SQL, reading the queries above as tables A, B and so on</label>
+    <textarea class="textarea mono" id="sqlnew" name="sqlnew" rows="3" data-sql="{{ query_url }}" data-queries="{{ columns }}" spellcheck="false"></textarea>
+  </details>
+  <div class="row">
+    <label for="from">From</label>
+    <input class="input short" id="from" name="from" value="{{ from }}">
+    <label for="to">To</label>
+    <input class="input short" id="to" name="to" value="{{ to }}">
+    <label for="view">Show as</label>
+    <select class="select short" id="view" name="view">
+      {% for (value, label, _) in views %}<option value="{{ value }}"{% if view == *value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    {% include "scope_pick.html" %}
+    <label for="refresh">Refresh</label>
+    <select class="select short" id="refresh" name="refresh">
+      <option value="">Never</option>
+      {% for step in steps %}<option value="{{ step }}"{% if refresh == *step %} selected{% endif %}>Every {{ step }}</option>{% endfor %}
+    </select>
+  </div>
+  <details class="custom"{% if !zone.is_empty() || !fiscal.is_empty() %} open{% endif %}>
+    <summary>Time zone and fiscal year</summary>
+    <div class="fields">
+      <div><label for="tz">Time zone, empty for yours</label><input class="input" id="tz" name="tz" value="{{ zone }}" maxlength="50"></div>
+      <div><label for="fiscal">Fiscal year starts in</label><select class="select" id="fiscal" name="fiscal"><option value="">Not chosen</option>{% for (value, name) in months %}<option value="{{ value }}"{% if fiscal == *value %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></div>
+    </div>
+  </details>
+  <div class="row">
+    <button class="btn" type="submit" name="action" value="run">Run query</button>
+    <button class="btn" data-variant="outline" type="submit" name="action" value="add">Add query</button>
+    {% if split %}
+    <button class="btn" data-variant="outline" type="submit" name="action" value="link">{% if linked %}Unlink the times{% else %}Link the times{% endif %}</button>
+    <button class="btn" data-variant="ghost" type="submit" name="action" value="close">Close this pane</button>
+    {% else %}
+    <button class="btn" data-variant="outline" type="submit" name="action" value="split">Split the page</button>
+    {% endif %}
+    <button type="submit" name="action" value="edit" hidden>Use this source</button>
+  </div>
+</form>

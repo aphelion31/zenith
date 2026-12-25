@@ -1,0 +1,70 @@
+<form class="row" method="post" action="{{ address }}">
+  <input type="hidden" name="pane" value="{{ at }}">
+  <button class="btn" data-variant="ghost" type="submit" name="action" value="short">Make a short link</button>
+  <button class="btn" data-variant="ghost" type="submit" name="action" value="short_fixed">Make one with fixed times</button>
+</form>
+{% if !queries.is_empty() %}
+<details class="custom">
+  <summary>Save this query</summary>
+  <form class="stack" method="post" action="{{ address }}">
+    <input type="hidden" name="pane" value="{{ at }}">
+    {% if queries.len() > 1 %}
+    <label for="save-ref">Which query</label>
+    <select class="select" id="save-ref" name="ref">{% for (name, text) in queries %}<option value="{{ name }}" translate="no">{{ name }}: {{ text }}</option>{% endfor %}</select>
+    {% endif %}
+    <label for="save-title">Title</label>
+    <input class="input" id="save-title" name="title" maxlength="190" required>
+    <label for="save-description">Description</label>
+    <input class="input" id="save-description" name="description" maxlength="2000">
+    {% if can_share %}<label class="check"><input type="checkbox" name="shared" value="1"> Share with this org</label>{% endif %}
+    <div class="actions"><button class="btn" type="submit" name="action" value="save">Save query</button></div>
+  </form>
+</details>
+{% endif %}
+{% if can_share %}
+<details class="custom">
+  <summary>Add to a dashboard</summary>
+  <form class="stack" method="post" action="{{ address }}">
+    <input type="hidden" name="pane" value="{{ at }}">
+    <label for="dashboard">Dashboard</label>
+    <select class="select" id="dashboard" name="dashboard"><option value="">A new dashboard</option>{% for (uid, title) in boards.iter() %}<option value="{{ uid }}" translate="no">{{ title }}</option>{% endfor %}</select>
+    <div data-when="dashboard" data-is="">
+      <label for="board_title">Title of the new dashboard</label>
+      <input class="input" id="board_title" name="board_title" maxlength="190">
+    </div>
+    <label for="title">Panel title</label>
+    <input class="input" id="title" name="title" maxlength="190">
+    <div class="actions"><button class="btn" type="submit" name="action" value="board">Add panel</button></div>
+  </form>
+</details>
+<details class="custom">
+  <summary>Add to a notebook</summary>
+  <form class="stack" method="post" action="{{ address }}">
+    <input type="hidden" name="pane" value="{{ at }}">
+    <label for="notebook">Notebook</label>
+    <select class="select" id="notebook" name="notebook"><option value="">A new notebook</option>{% for (uid, title) in notebooks.iter() %}<option value="{{ uid }}" translate="no">{{ title }}</option>{% endfor %}</select>
+    <div data-when="notebook" data-is="">
+      <label for="notebook_title">Title of the new notebook</label>
+      <input class="input" id="notebook_title" name="notebook_title" maxlength="190">
+    </div>
+    <div class="actions"><button class="btn" type="submit" name="action" value="notebook">Add queries</button></div>
+  </form>
+</details>
+{% endif %}
+{% if let Some(source) = beside %}
+<details class="custom">
+  <summary>Link values to the right pane</summary>
+  <form class="stack" method="post" action="{{ address }}">
+    <input type="hidden" name="pane" value="{{ at }}">
+    <p class="muted" id="link-help">Values of the field below will open the first query of the right pane, on <span translate="no">{{ source }}</span>. Write a field as <code translate="no">${name}</code> in that query to pass its value on.</p>
+    <label for="link-field">Field</label>
+    <input class="input" id="link-field" name="field" list="link-fields" maxlength="190" aria-describedby="link-help" autocomplete="off" required>
+    <datalist id="link-fields">{% for field in fields %}<option value="{{ field }}">{% endfor %}</datalist>
+    <label for="link-label">Name of the link</label>
+    <input class="input" id="link-label" name="label" maxlength="190" required>
+    <label for="link-description">Description</label>
+    <input class="input" id="link-description" name="description" maxlength="2000">
+    <div class="actions"><button class="btn" type="submit" name="action" value="correlate">Save link</button></div>
+  </form>
+</details>
+{% endif %}

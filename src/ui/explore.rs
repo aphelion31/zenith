@@ -1,9 +1,10 @@
-//! Explore: try one query on a data source, look back at earlier ones, keep the good ones.
-//! Dependencies: history and dashboards::store (API handlers), ui::dashboards (drawing a panel).
-//! Main functions: router. Side effects: Running a query records it, "add" saves a dashboard.
+//! Explore: try queries on data sources, side by side if wanted, look back at earlier ones and
+//! keep the good ones on a dashboard, in a notebook, under a title or as a short link.
+//! Dependencies: history, dashboards::store and sharing, data::correlations (API handlers),
+//! ui::dashboards (drawing a panel). Main functions: router.
+//! Side effects: Running queries records them, the forms save dashboards, notebooks and links.
 
-use std::collections::BTreeMap;
-use std::{collections::HashMap, time::SystemTime};
+use std::collections::{BTreeMap, HashMap};
 
 use askama::Template;
 use axum::{
@@ -18,14 +19,14 @@ use sqlx::PgPool;
 
 use super::{
     Base, Shell,
-    dashboards::{PanelView, draw_paged, queries, quick_ranges, when, zone},
-    matcher, open, page, panels, problem, query_fields, saved_queries, table,
+    dashboards::{self, PanelView, When, draw_paged, now_ms, queries, quick_ranges, when, zone},
+    matcher, notebooks, open, page, panels, problem, saved_queries, table,
 };
 use crate::platform;
 use crate::{
     AppState, access,
-    dashboards::{preferences, search, store},
-    data::{self, Key, lookup, query::run_for},
+    dashboards::{preferences, search, sharing, store},
+    data::{self, Key, correlations, lookup, query::run_for},
     error::Error,
     frame::Frame,
     history,
@@ -33,7 +34,11 @@ use crate::{
     session::Session,
 };
 
+mod asked;
 mod stream;
+
+pub(super) use asked::{Asked, text_of};
+use asked::{offered, says};
 
 /// (value, label, panel type)
 pub(super) const VIEWS: [(&str, &str, &str); 5] = [
@@ -42,6 +47,22 @@ pub(super) const VIEWS: [(&str, &str, &str); 5] = [
     ("logs", "Log lines", "logs"),
     ("trace", "Trace", "traces"),
     ("flame", "Flame graph", "flamegraph"),
+];
+
+/// Months after January, as a fiscal year counts them.
+const MONTHS: [(&str, &str); 12] = [
+    ("0", "January"),
+    ("1", "February"),
+    ("2", "March"),
+    ("3", "April"),
+    ("4", "May"),
+    ("5", "June"),
+    ("6", "July"),
+    ("7", "August"),
+    ("8", "September"),
+    ("9", "October"),
+    ("10", "November"),
+    ("11", "December"),
 ];
 
 /// How a query is shown when nobody chose: a trace as a trace, lines as lines.
@@ -60,6 +81,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/explore", get(explore).post(act))
         .route("/explore/metrics", get(metrics))
+        .route("/explore/panel/{uid}/{panel}", get(of_panel))
         .route("/explore/download", get(download))
         .route("/explore/stream", get(stream::handle))
 }
@@ -90,6 +112,7 @@ fn language(kind: &str) -> (&'static str, &'static str) {
     }
 }
 
+#[derive(Clone)]
 pub(super) struct Source {
     pub(super) uid: String,
     pub(super) name: String,
@@ -117,158 +140,7 @@ pub(super) async fn sources(me: &Session, pool: &PgPool) -> Result<Vec<Source>, 
     Ok(sources)
 }
 
-/// What the form holds, from the address or from a posted form.
-#[derive(Clone, Default)]
-pub(super) struct Asked {
-    pub(super) source: String,
-    pub(super) query: String,
-    pub(super) view: String,
-    pub(super) from: String,
-    pub(super) to: String,
-    /// The uid of a scope that narrows the query, empty for none.
-    pub(super) scope: String,
-    /// The other boxes of the query, by field path, as the form sends them.
-    pub(super) more: BTreeMap<String, String>,
-}
-
-impl Asked {
-    fn read(params: &HashMap<String, String>) -> Self {
-        let field = |name: &str, default: &str| {
-            let given = params.get(name).map(|v| v.trim()).unwrap_or_default();
-            if given.is_empty() { default } else { given }.to_owned()
-        };
-        Self {
-            source: field("source", ""),
-            query: field("q", ""),
-            view: field("view", "chart"),
-            from: field("from", "now-1h"),
-            to: field("to", "now"),
-            scope: field("scope", ""),
-            more: params
-                .iter()
-                .filter_map(|(name, value)| {
-                    let path = match name.strip_prefix("has_f.") {
-                        Some(path) => format!("has_{path}"),
-                        None => name.strip_prefix("f.")?.to_owned(),
-                    };
-                    Some((path, value.clone()))
-                })
-                .collect(),
-        }
-    }
-
-    /// A stored query over the last hour.
-    pub(super) fn of(source: &str, query: &str, view: &str) -> Self {
-        Self {
-            source: source.to_owned(),
-            query: query.to_owned(),
-            view: view.to_owned(),
-            from: "now-1h".to_owned(),
-            to: "now".to_owned(),
-            scope: String::new(),
-            more: BTreeMap::new(),
-        }
-    }
-
-    /// A query as it was stored, over the last hour.
-    pub(super) fn again(source: &Source, stored: &Value) -> Self {
-        let fields = query_fields::fields(&source.kind);
-        let key = query_fields::main(&source.kind).unwrap_or("expr");
-        let query = query_fields::get(stored, key).as_str().unwrap_or_default();
-        let mut asked = Self::of(&source.uid, query, view_of(&source.kind, query));
-        let rest = fields.get(1..).unwrap_or_default();
-        // Only what differs from an untouched box goes into the address.
-        let untouched = query_fields::inputs(rest, &json!({}), "");
-        for (now, was) in query_fields::inputs(rest, stored, "").into_iter().zip(untouched) {
-            if now.value != was.value {
-                if now.shape == "tick" {
-                    asked.more.insert(format!("has_{}", now.name), "1".into());
-                    if now.value != "true" {
-                        continue;
-                    }
-                }
-                asked.more.insert(now.name, now.value);
-            }
-        }
-        asked
-    }
-
-    pub(super) fn address(&self, base: &Base) -> String {
-        base.url(&self.path())
-    }
-
-    pub(super) fn path(&self) -> String {
-        let pairs = [
-            ("source", &self.source),
-            ("q", &self.query),
-            ("view", &self.view),
-            ("from", &self.from),
-            ("to", &self.to),
-            ("scope", &self.scope),
-        ];
-        let given = pairs
-            .iter()
-            .filter(|(name, value)| *name != "scope" || !value.is_empty());
-        let mut query: Vec<String> = given.map(|(k, v)| format!("{k}={}", encode(v))).collect();
-        query.extend(
-            self.hidden()
-                .into_iter()
-                .map(|(k, v)| format!("{}={}", encode(&k), encode(&v))),
-        );
-        format!("/explore?{}", query.join("&"))
-    }
-
-    /// The other boxes as form names and values.
-    fn hidden(&self) -> Vec<(String, String)> {
-        let named = |path: &str| match path.strip_prefix("has_") {
-            Some(path) => format!("has_f.{path}"),
-            None => format!("f.{path}"),
-        };
-        let given = self.more.iter().filter(|(_, value)| !value.is_empty());
-        given.map(|(path, value)| (named(path), value.clone())).collect()
-    }
-
-    /// The target this query is, for a data source of this kind.
-    fn target(&self, kind: &str) -> Value {
-        let mut target = json!({});
-        let Some((&(key, ..), rest)) = query_fields::fields(kind).split_first() else {
-            target["expr"] = json!(self.query);
-            return target;
-        };
-        if !self.query.is_empty() || key == "stringInput" {
-            query_fields::set(&mut target, key, json!(self.query));
-        }
-        let form = self.more.clone().into_iter().collect();
-        query_fields::apply(rest, &mut target, &form, "");
-        query_fields::finish(kind, &mut target);
-        target
-    }
-
-    /// The panel that shows this query, also what "add to a dashboard" stores.
-    pub(super) fn panel(&self, source: &Source) -> Value {
-        let kind = VIEWS.iter().find(|v| v.0 == self.view).map_or("timeseries", |v| v.2);
-        let reference = json!({ "type": source.kind, "uid": source.uid });
-        let key = query_fields::main(&source.kind).unwrap_or("expr");
-        let mut target = self.target(&source.kind);
-        target["refId"] = json!("A");
-        target["datasource"] = reference.clone();
-        match key {
-            "rawSql" => target["format"] = json!(if kind == "timeseries" { "time_series" } else { "table" }),
-            // Influx speaking SQL keeps its own main box.
-            "stringInput" if target["scenarioId"].is_null() => {
-                target["scenarioId"] = json!(if self.query.is_empty() {
-                    "random_walk"
-                } else {
-                    "csv_metric_values"
-                });
-            }
-            _ => {}
-        }
-        json!({ "type": kind, "title": "Result", "datasource": reference, "targets": [target] })
-    }
-}
-
-fn encode(value: &str) -> String {
+pub(super) fn encode(value: &str) -> String {
     value
         .bytes()
         .map(|b| match b {
@@ -286,32 +158,87 @@ struct Past {
     starred: bool,
 }
 
+/// The query form of one pane.
+#[derive(Template)]
+#[template(path = "explore_form.html")]
+struct QueryForm<'a> {
+    at: usize,
+    /// Where the form goes: this page as it is now.
+    action: &'a str,
+    sources: Vec<dashboards::Source>,
+    source: &'a str,
+    queries: Vec<queries::QueryBox>,
+    mixed: bool,
+    query_help: &'static str,
+    /// Where the columns of the other queries are asked for, and those queries.
+    query_url: String,
+    columns: String,
+    view: &'a str,
+    views: [(&'static str, &'static str, &'static str); 5],
+    from: &'a str,
+    to: &'a str,
+    scope: &'a str,
+    scopes: Vec<Scope>,
+    zone: &'a str,
+    fiscal: &'a str,
+    months: [(&'static str, &'static str); 12],
+    refresh: &'a str,
+    steps: Vec<&'static str>,
+    split: bool,
+    linked: bool,
+}
+
+impl QueryForm<'_> {
+    fn per_query<'a>(&'a self, chosen: &'a str) -> Vec<(&'a str, String)> {
+        queries::per_query(&self.sources, chosen)
+    }
+}
+
+/// What can be done with the queries of a pane once they ran.
+#[derive(Template)]
+#[template(path = "explore_keep.html")]
+struct Keep<'a> {
+    at: usize,
+    address: &'a str,
+    /// (name, text) of the queries that can be kept one by one.
+    queries: Vec<(String, String)>,
+    boards: &'a [(String, String)],
+    notebooks: &'a [(String, String)],
+    can_share: bool,
+    /// Names of what this pane shows, for a link to the query of the pane beside it.
+    fields: Vec<String>,
+    beside: Option<String>,
+}
+
+struct Pane {
+    at: usize,
+    form: String,
+    keep: String,
+    names: Vec<String>,
+    result: Option<PanelView>,
+    /// It was run, but no query says anything yet.
+    silent: bool,
+    /// Where the first slice of a streamed Tempo search is.
+    stream: Option<String>,
+    /// (label, address, current)
+    quick: Vec<(String, String, bool)>,
+    /// (label, address) of the files of the shown log lines.
+    downloads: Vec<(&'static str, String)>,
+    /// The zone its times are shown in, the browser's own when nobody named one.
+    zone: Option<&'static str>,
+    bad_time: bool,
+}
+
 #[derive(Template)]
 #[template(path = "explore.html")]
 struct Explore {
-    /// (label, address) of the files of the shown log lines.
-    downloads: Vec<(&'static str, String)>,
     shell: Shell,
-    sources: Vec<Source>,
-    source: String,
-    query: String,
-    query_help: &'static str,
-    /// The other boxes of the query, and the same as hidden fields of the other forms.
-    inputs: Vec<query_fields::Input>,
-    hidden: Vec<(String, String)>,
-    view: String,
-    views: [(&'static str, &'static str, &'static str); 5],
-    from: String,
-    to: String,
-    scope: String,
-    scopes: Vec<Scope>,
-    /// (label, address, current)
-    quick: Vec<(String, String, bool)>,
-    result: Option<PanelView>,
-    /// Where the first slice of a streamed Tempo search is.
-    stream: Option<String>,
-    boards: Vec<(String, String)>,
-    can_share: bool,
+    empty: bool,
+    panes: Vec<Pane>,
+    /// This page and how often it is asked for again.
+    refresh: Option<(String, &'static str)>,
+    /// The short link just made.
+    short: Option<String>,
     history: Vec<Past>,
     only_starred: bool,
     error: String,
@@ -326,18 +253,294 @@ async fn past(base: &Base, me: &Session, pool: &PgPool, sources: &[Source], star
     let entries = found["result"]["queryHistory"].as_array().into_iter().flatten();
     Ok(entries
         .filter_map(|entry| {
-            let uid = entry["datasourceUid"].as_str()?;
-            let source = sources.iter().find(|s| s.uid == uid)?;
-            let asked = Asked::again(source, &entry["queries"][0]);
+            let asked = Asked::rerun(entry["datasourceUid"].as_str()?, &entry["queries"], sources)?;
             Some(Past {
                 uid: entry["uid"].as_str()?.to_owned(),
-                source: source.name.clone(),
+                source: asked.lead(sources)?.name,
                 address: asked.address(base),
-                query: asked.query,
+                query: said(&entry["queries"], &asked),
                 starred: entry["starred"] == true,
             })
         })
         .collect())
+}
+
+/// The texts of the queries of one run.
+fn said(queries: &Value, asked: &Asked) -> String {
+    if asked.stored.is_empty() && queries.as_array().is_none_or(|list| list.len() < 2) {
+        return asked.query.clone();
+    }
+    let texts: Vec<String> = asked.stored.iter().map(text_of).filter(|t| !t.is_empty()).collect();
+    texts.join("; ")
+}
+
+/// What every pane of one page needs.
+struct Common<'a> {
+    base: &'a Base,
+    me: &'a Session,
+    pool: &'a PgPool,
+    params: &'a HashMap<String, String>,
+    sources: Vec<Source>,
+    scopes: Vec<Scope>,
+    ranges: Vec<(String, String, String)>,
+    steps: Vec<&'static str>,
+    /// Dashboards and notebooks the queries can go to.
+    boards: Vec<(String, String)>,
+    notebooks: Vec<(String, String)>,
+    can_share: bool,
+    downloads: bool,
+}
+
+/// The time of a pane, counted in its zone.
+async fn timed(pool: &PgPool, me: &Session, asked: &Asked) -> Result<(When, Option<&'static str>), Error> {
+    let mut board = json!({ "timezone": asked.around.zone });
+    if let Ok(month) = asked.around.fiscal.parse::<u64>() {
+        board["fiscalYearStartMonth"] = json!(month);
+    }
+    let said = HashMap::from([
+        ("from".to_owned(), asked.from.clone()),
+        ("to".to_owned(), asked.to.clone()),
+        ("refresh".to_owned(), asked.around.refresh.clone()),
+    ]);
+    let zone = zone(pool, me, &board).await?;
+    Ok((when(&said, &board, now_ms(), zone), zone.map(|zone| zone.name())))
+}
+
+/// Whether a Tempo search is shown as it comes in. A bare trace id is not a search, and metric
+/// queries of TraceQL draw a chart, they are asked for in one piece.
+async fn streams(pool: &PgPool, me: &Session, asked: &Asked, source: &Source) -> Result<bool, Error> {
+    let query = &asked.query;
+    let search = query.is_empty() || !query.bytes().all(|b| b.is_ascii_hexdigit());
+    let metric = ["rate(", "_over_time("].iter().any(|f| query.contains(f));
+    if source.kind != "tempo" || asked.stored.len() > 1 || !search || metric {
+        return Ok(false);
+    }
+    let set: Option<bool> = sqlx::query_scalar(
+        "SELECT coalesce(json_data->'streamingEnabled'->>'search' = 'true', false)
+         FROM data_source WHERE org_id = $1 AND uid = $2",
+    )
+    .bind(me.org_id)
+    .bind(&source.uid)
+    .fetch_optional(pool)
+    .await?;
+    Ok(set == Some(true))
+}
+
+/// The boxes of the right pane under ids of their own, since a label must find its own box.
+fn apart(html: String, at: usize) -> String {
+    if at == 0 {
+        return html;
+    }
+    // Text people wrote has its quotes escaped, so only attributes match.
+    [" id=\"", " for=\"", " aria-describedby=\"", " list=\""]
+        .into_iter()
+        .fold(html, |html, mark| html.replace(mark, &format!("{mark}right-")))
+}
+
+fn drawn(template: &impl Template, at: usize) -> Result<String, Error> {
+    let failed = |error| {
+        tracing::error!(%error, "template error");
+        Error::new(StatusCode::INTERNAL_SERVER_ERROR, "The page could not be drawn")
+    };
+    Ok(apart(template.render().map_err(failed)?, at))
+}
+
+async fn pane(on: &Common<'_>, mut asked: Asked, at: usize) -> Result<(Pane, Asked), Error> {
+    // A bare visit only shows the form, an address with a source runs it.
+    let run = !asked.source.is_empty();
+    if asked.lead(&on.sources).is_none() && asked.source != queries::MIXED {
+        asked.source = on.sources.first().map(|s| s.uid.clone()).unwrap_or_default();
+        if !run {
+            asked.view.clear();
+        }
+        asked = asked.settled(&on.sources);
+    }
+    let (time, zone) = timed(on.pool, on.me, &asked).await?;
+    (asked.from, asked.to) = (time.from.clone(), time.to.clone());
+    asked.scope = scopes::chosen(&on.scopes, [asked.scope.as_str()].into_iter())
+        .pop()
+        .unwrap_or_default();
+    let source = asked.lead(&on.sources);
+    let address = asked.address(on.base);
+
+    let mut stream = None;
+    let mut result = None;
+    let mut silent = false;
+    if let Some(source) = source.as_ref().filter(|_| run) {
+        let panel = narrowed(&asked, source, &on.scopes);
+        silent = panel["targets"].as_array().is_none_or(Vec::is_empty);
+        if streams(on.pool, on.me, &asked, source).await? {
+            stream = Some(stream::address(on.base, &asked, time.range, 0, 20));
+        } else if !silent {
+            let own = on.params.iter().filter(|(name, _)| table::owns(name));
+            let page = table::Page {
+                query: asked
+                    .pairs()
+                    .into_iter()
+                    .chain(own.map(|(k, v)| (k.clone(), v.clone())))
+                    .collect(),
+                root: Some(on.base.url("")),
+                ..table::Page::default()
+            };
+            let account = (on.me.account_id, on.me.org_role.clone());
+            let id = if at == 0 { "explore" } else { "explore-right" };
+            let (pool, org_id) = (on.pool.clone(), on.me.org_id);
+            result = Some(draw_paged(pool, org_id, account, panel, time.range, id.into(), page).await);
+        }
+    }
+    let downloads = match asked.view == "logs" && result.is_some() && on.downloads {
+        true => [("txt", "Text"), ("json", "JSON"), ("csv", "CSV")]
+            .map(|(format, label)| {
+                let to = format!("/explore/download?format={format}&pane={at}&");
+                (label, address.replacen("/explore?", &to, 1))
+            })
+            .to_vec(),
+        false => Vec::new(),
+    };
+    let quick = on.ranges.iter().map(|(from, to, label)| {
+        let mut next = asked.clone();
+        next.over(from, to);
+        let current = asked.from == *from && asked.to == *to;
+        (label.clone(), next.address(on.base), current)
+    });
+    let quick = quick.collect();
+
+    let kind = source.as_ref().map_or("", |s| s.kind.as_str());
+    let whole = source.as_ref().map(|s| asked.panel(s)).unwrap_or_default();
+    let targets = whole["targets"].as_array().map(Vec::as_slice).unwrap_or_default();
+    let plain = targets.iter().filter(|t| t["datasource"]["type"] != "__expr__");
+    let mixed = asked.source == queries::MIXED;
+    let offered = offered(&on.sources);
+    let form = QueryForm {
+        at,
+        action: &address,
+        source: &asked.source,
+        queries: queries::boxes(&whole, &asked.source, &offered),
+        sources: offered,
+        mixed,
+        query_help: match mixed {
+            true => "Each query asks the source picked beside it.",
+            false => language(kind).1,
+        },
+        query_url: on.base.url("/api/ds/query"),
+        columns: Value::Array(plain.clone().cloned().collect()).to_string(),
+        view: &asked.view,
+        views: VIEWS,
+        from: &asked.from,
+        to: &asked.to,
+        scope: &asked.scope,
+        scopes: on.scopes.clone(),
+        zone: &asked.around.zone,
+        fiscal: &asked.around.fiscal,
+        months: MONTHS,
+        refresh: time.refresh,
+        steps: on.steps.clone(),
+        split: asked.around.other.is_some(),
+        linked: asked.around.linked,
+    };
+    let form = drawn(&form, at)?;
+    let ran = result.is_some() || stream.is_some();
+    let beside = asked.around.other.as_ref().filter(|_| at == 0 && on.can_share);
+    let keep = Keep {
+        at,
+        address: &address,
+        queries: plain
+            .filter(|t| says(t))
+            .map(|t| (t["refId"].as_str().unwrap_or_default().to_owned(), text_of(t)))
+            .collect(),
+        boards: &on.boards,
+        notebooks: &on.notebooks,
+        can_share: on.can_share,
+        fields: result.as_ref().map(|r| r.fields.clone()).unwrap_or_default(),
+        beside: beside.and_then(|other| other.lead(&on.sources)).map(|s| s.name),
+    };
+    let keep = if ran { drawn(&keep, at)? } else { String::new() };
+    let names = targets.iter().filter_map(|t| t["refId"].as_str()).map(str::to_owned);
+    let pane = Pane {
+        at,
+        names: names.collect(),
+        form,
+        keep,
+        result,
+        silent,
+        stream,
+        quick,
+        downloads,
+        zone,
+        bad_time: time.bad,
+    };
+    Ok((pane, asked))
+}
+
+/// Dashboards an editor can add to.
+async fn boards(me: &Session, pool: &PgPool) -> Result<Vec<(String, String)>, Error> {
+    let wanted = vec![("type".to_owned(), "dash-db".to_owned())];
+    let Json(found) = search::search(me.clone(), State(pool.clone()), Query(wanted)).await?;
+    let text = |v: &Value| v.as_str().unwrap_or_default().to_owned();
+    let found = found.as_array().into_iter().flatten();
+    Ok(found.map(|d| (text(&d["uid"]), text(&d["title"]))).collect())
+}
+
+async fn built(
+    base: &Base,
+    shell: Shell,
+    me: &Session,
+    pool: &PgPool,
+    params: &HashMap<String, String>,
+    refused: Option<&Error>,
+) -> Result<Explore, Error> {
+    let sources = sources(me, pool).await?;
+    let asked = Asked::panes(params, &sources);
+    let can_share = me.require_editor().is_ok();
+    let keeps = can_share && asked.iter().any(|pane| !pane.source.is_empty());
+    let on = Common {
+        base,
+        me,
+        pool,
+        params,
+        scopes: scopes::list(pool, me.org_id).await?,
+        ranges: quick_ranges(pool).await,
+        steps: dashboards::steps(pool).await,
+        boards: if keeps { boards(me, pool).await? } else { Vec::new() },
+        notebooks: if keeps {
+            notebooks::writable(pool, me).await?
+        } else {
+            Vec::new()
+        },
+        can_share,
+        downloads: !hidden_downloads(pool).await,
+        sources,
+    };
+    let mut panes = Vec::new();
+    let mut refresh = None;
+    if !on.sources.is_empty() {
+        let drawing = asked.into_iter().enumerate().map(|(at, asked)| pane(&on, asked, at));
+        for (pane, asked) in futures_util::future::try_join_all(drawing).await? {
+            let every = on.steps.iter().find(|step| **step == asked.around.refresh);
+            refresh = every.map(|every| (asked.address(base), *every));
+            panes.push(pane);
+        }
+    }
+    let only_starred = match params.get("starred") {
+        Some(asked) => asked != "0",
+        None => preferences::mine(me.clone(), State(pool.clone()))
+            .await
+            .is_ok_and(|Json(chosen)| chosen["queryHistory"]["homeTab"] == "starred"),
+    };
+    // Only a code, so that the address cannot put other words on the page.
+    let short = params
+        .get("short")
+        .filter(|code| !code.is_empty() && code.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'));
+    Ok(Explore {
+        shell,
+        empty: on.sources.is_empty(),
+        panes,
+        refresh,
+        short: short.map(|code| base.url(&format!("/goto/{code}"))),
+        history: past(base, me, pool, &on.sources, only_starred).await?,
+        only_starred,
+        error: refused.map(ToString::to_string).unwrap_or_default(),
+    })
 }
 
 async fn shown(
@@ -348,208 +551,29 @@ async fn shown(
     params: HashMap<String, String>,
     refused: Option<Error>,
 ) -> Response {
-    let sources = match sources(&me, &pool).await {
-        Ok(sources) => sources,
-        Err(error) => return problem(base, error.status()),
-    };
-    let mut asked = Asked::read(&params);
-    // A bare visit only shows the form, an address with a source runs it.
-    let run = !asked.source.is_empty();
-    if !sources.iter().any(|s| s.uid == asked.source) {
-        asked.source = sources
-            .iter()
-            .find(|s| s.default)
-            .or(sources.first())
-            .map(|s| s.uid.clone())
-            .unwrap_or_default();
+    match built(&base, shell, &me, &pool, &params, refused.as_ref()).await {
+        Ok(view) => page(refused.map_or(StatusCode::OK, |e| e.status()), &view),
+        Err(error) => problem(base, error.status()),
     }
-    let source = sources.iter().find(|s| s.uid == asked.source);
-    let now = SystemTime::now()
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .map_or(0, |d| d.as_millis() as i64);
-    let range = HashMap::from([
-        ("from".to_owned(), asked.from.clone()),
-        ("to".to_owned(), asked.to.clone()),
-    ]);
-    let fixed = match zone(&pool, &me, &Value::Null).await {
-        Ok(fixed) => fixed,
-        Err(error) => return problem(base, error.status()),
-    };
-    let time = when(&range, &json!({}), now, fixed);
-    let mut error = refused.as_ref().map(ToString::to_string).unwrap_or_default();
-    if time.bad {
-        error = "That time range is not valid, showing the last 6 hours.".into();
-    }
-    (asked.from, asked.to) = (time.from, time.to);
-    let scopes = match scopes::list(&pool, me.org_id).await {
-        Ok(scopes) => scopes,
-        Err(error) => return problem(base, Error::from(error).status()),
-    };
-    if let Some(source) = source.filter(|_| !params.contains_key("view")) {
-        view_of(&source.kind, &asked.query).clone_into(&mut asked.view);
-    }
-    asked.scope = scopes::chosen(&scopes, [asked.scope.as_str()].into_iter())
-        .pop()
-        .unwrap_or_default();
-    // A Tempo source set to stream shows a search as it comes in. A bare trace id is not a search.
-    let streamed = match source.filter(|s| run && s.kind == "tempo") {
-        Some(source) if asked.query.is_empty() || !asked.query.bytes().all(|b| b.is_ascii_hexdigit()) => {
-            let set: Result<Option<bool>, sqlx::Error> = sqlx::query_scalar(
-                "SELECT coalesce(json_data->'streamingEnabled'->>'search' = 'true', false)
-                 FROM data_source WHERE org_id = $1 AND uid = $2",
-            )
-            .bind(me.org_id)
-            .bind(&source.uid)
-            .fetch_optional(&pool)
-            .await;
-            match set {
-                Ok(set) => set == Some(true),
-                Err(error) => return problem(base, Error::from(error).status()),
-            }
-        }
-        _ => false,
-    };
-    // Metric queries of TraceQL draw a chart, they are asked for in one piece.
-    let streamed = streamed && !["rate(", "_over_time("].iter().any(|f| asked.query.contains(f));
-    let stream = streamed.then(|| stream::address(&base, &asked, time.range, 0, 20));
-    let result = match source.filter(|_| run && !streamed) {
-        Some(source) => {
-            let panel = narrowed(&asked, source, &scopes);
-            let account = (me.account_id, me.org_role.clone());
-            let said = [
-                ("source", &asked.source),
-                ("q", &asked.query),
-                ("view", &asked.view),
-                ("from", &asked.from),
-                ("to", &asked.to),
-                ("scope", &asked.scope),
-            ];
-            let boxes = asked.more.iter().map(|(path, value)| {
-                let name = match path.strip_prefix("has_") {
-                    Some(path) => format!("has_f.{path}"),
-                    None => format!("f.{path}"),
-                };
-                (name, value.clone())
-            });
-            let page = table::Page {
-                query: said
-                    .into_iter()
-                    .filter(|(_, v)| !v.is_empty())
-                    .map(|(k, v)| (k.to_owned(), v.clone()))
-                    .chain(boxes)
-                    .collect(),
-                root: Some(base.url("")),
-                ..table::Page::default()
-            };
-            Some(
-                draw_paged(
-                    pool.clone(),
-                    me.org_id,
-                    account,
-                    panel,
-                    time.range,
-                    "explore".into(),
-                    page,
-                )
-                .await,
-            )
-        }
-        None => None,
-    };
-    let downloads = match asked.view == "logs" && result.is_some() && !hidden_downloads(&pool).await {
-        true => {
-            let address = asked.address(&base);
-            [("txt", "Text"), ("json", "JSON"), ("csv", "CSV")]
-                .map(|(format, label)| {
-                    let to = format!("/explore/download?format={format}&");
-                    (label, address.replacen("/explore?", &to, 1))
-                })
-                .to_vec()
-        }
-        false => Vec::new(),
-    };
-    let only_starred = match params.get("starred") {
-        Some(asked) => asked != "0",
-        None => preferences::mine(me.clone(), State(pool.clone()))
-            .await
-            .is_ok_and(|Json(chosen)| chosen["queryHistory"]["homeTab"] == "starred"),
-    };
-    let history = match past(&base, &me, &pool, &sources, only_starred).await {
-        Ok(history) => history,
-        Err(error) => return problem(base, error.status()),
-    };
-    let can_share = me.require_editor().is_ok();
-    let mut boards = Vec::new();
-    let ranges = quick_ranges(&pool).await;
-    if run && can_share {
-        let wanted = vec![("type".to_owned(), "dash-db".to_owned())];
-        let Json(found) = match search::search(me.clone(), State(pool), Query(wanted)).await {
-            Ok(found) => found,
-            Err(error) => return problem(base, error.status()),
-        };
-        let text = |v: &Value| v.as_str().unwrap_or_default().to_owned();
-        boards = found
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|d| (text(&d["uid"]), text(&d["title"])))
-            .collect();
-    }
-    let quick = ranges
-        .into_iter()
-        .map(|(from, to, label)| {
-            let current = asked.from == from && asked.to == to;
-            let range = Asked {
-                from,
-                to,
-                ..asked.clone()
-            };
-            (label, range.address(&base), current)
-        })
-        .collect();
-    let kind: &str = source.map_or("", |s| &s.kind);
-    let query_help = language(kind).1;
-    let rest = query_fields::fields(kind).get(1..).unwrap_or_default();
-    let inputs = query_fields::inputs(rest, &asked.target(kind), "f.");
-    let hidden = asked.hidden();
-    let status = refused.map_or(StatusCode::OK, |e| e.status());
-    let view = Explore {
-        shell,
-        query_help,
-        source: asked.source,
-        query: asked.query,
-        inputs,
-        hidden,
-        view: asked.view,
-        views: VIEWS,
-        from: asked.from,
-        to: asked.to,
-        scope: asked.scope,
-        scopes,
-        quick,
-        result,
-        downloads,
-        stream,
-        boards,
-        can_share,
-        history,
-        only_starred,
-        error,
-        sources,
-    };
-    page(status, &view)
 }
 
-/// The panel to run. The form keeps the query as typed, only what is sent is narrowed by the
-/// chosen scope.
+/// The panel to run: without queries that are hidden or say nothing, the others narrowed by the
+/// chosen scope. The form keeps every query as typed.
 fn narrowed(asked: &Asked, source: &Source, scopes: &[Scope]) -> Value {
     let mut panel = asked.panel(source);
     let matchers = scopes::narrowing(scopes, std::slice::from_ref(&asked.scope)).join(",");
-    if let Some(expr) = panel["targets"][0]["expr"].as_str()
-        && !matchers.is_empty()
-        && matches!(source.kind.as_str(), "prometheus" | "loki")
-    {
-        panel["targets"][0]["expr"] = json!(matcher::matched(expr, &matchers, source.kind == "loki"));
+    if let Some(targets) = panel["targets"].as_array_mut() {
+        // An expression may read a hidden query, so then drawing leaves those out.
+        let read = targets.iter().any(|t| t["datasource"]["type"] == "__expr__");
+        targets.retain(|t| (read || t["hide"] != true) && says(t));
+        for target in targets.iter_mut().filter(|_| !matchers.is_empty()) {
+            let loki = target["datasource"]["type"] == "loki";
+            if let Some(expr) = target["expr"].as_str()
+                && (loki || target["datasource"]["type"] == "prometheus")
+            {
+                target["expr"] = json!(matcher::matched(expr, &matchers, loki));
+            }
+        }
     }
     panel
 }
@@ -608,23 +632,18 @@ async fn download(
         return Err(Error::new(StatusCode::FORBIDDEN, "Log downloads are turned off"));
     }
     let all = sources(&me, &pool).await?;
-    let asked = Asked::read(&params);
-    let source = all.iter().find(|s| s.uid == asked.source).ok_or_else(missing)?;
+    let asked = Asked::read(&params, &all);
+    let source = asked.lead(&all).ok_or_else(missing)?;
     let format = params.get("format").map(String::as_str).unwrap_or_default();
-    let now = SystemTime::now()
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .map_or(0, |d| d.as_millis() as i64);
-    let range = HashMap::from([
-        ("from".to_owned(), asked.from.clone()),
-        ("to".to_owned(), asked.to.clone()),
-    ]);
-    let fixed = zone(&pool, &me, &Value::Null).await?;
-    let time = when(&range, &json!({}), now, fixed);
+    let (time, _) = timed(&pool, &me, &asked).await?;
     let scopes = scopes::list(&pool, me.org_id).await?;
-    let (queries, _) = queries(&narrowed(&asked, source, &scopes), None, time.range);
+    let (queries, hidden) = queries(&narrowed(&asked, &source, &scopes), None, time.range);
     access::require_sources(&pool, me.org_id, me.account_id, &me.org_role, &queries).await?;
     let mut frames = Vec::new();
     for (ref_id, outcome) in run_for(&pool, &me, queries, time.range).await? {
+        if hidden.contains(&ref_id) {
+            continue;
+        }
         let found = outcome.map_err(|_| Error::new(StatusCode::BAD_GATEWAY, "The query failed"))?;
         frames.extend(found.into_iter().map(|frame| (ref_id.clone(), frame)));
     }
@@ -659,87 +678,251 @@ fn input<T: serde::de::DeserializeOwned>(value: Value) -> Result<T, Error> {
     serde_json::from_value(value).map_err(|_| Error::new(StatusCode::BAD_REQUEST, "The form is not complete"))
 }
 
-/// Does what the form asks and says where to go next.
-async fn done(base: &Base, me: Session, pool: PgPool, form: &HashMap<String, String>) -> Result<String, Error> {
+/// Whether a posted form names a query itself. The forms of the page leave that to the address.
+fn single(form: &HashMap<String, String>) -> bool {
+    form.contains_key("source") && !form.contains_key("query0")
+}
+
+fn bad(message: &'static str) -> Error {
+    Error::new(StatusCode::BAD_REQUEST, message)
+}
+
+/// Adds the queries of a pane to a dashboard as one panel, or to a new one when none is named.
+/// Returns where that dashboard is.
+async fn to_board(
+    me: Session,
+    pool: PgPool,
+    asked: &Asked,
+    source: &Source,
+    form: &HashMap<String, String>,
+) -> Result<String, Error> {
     let field = |name: &str| form.get(name).map(|v| v.trim()).unwrap_or_default();
-    let asked = Asked::read(form);
-    let all = sources(&me, &pool).await?;
-    let source = || {
-        all.iter()
-            .find(|s| s.uid == asked.source)
-            .ok_or(Error::new(StatusCode::NOT_FOUND, "Data source not found"))
+    let board = field("dashboard").to_owned();
+    let (mut dashboard, folder_uid) = if board.is_empty() {
+        let title = field("board_title");
+        if title.is_empty() {
+            return Err(bad("A new dashboard needs a title"));
+        }
+        let time = json!({ "from": asked.from, "to": asked.to });
+        (json!({ "title": title, "time": time }), None)
+    } else {
+        let Json(mut found) = store::one(me.clone(), State(pool.clone()), Path(board)).await?;
+        let folder = found["meta"]["folderUid"].as_str().map(str::to_owned);
+        (found["dashboard"].take(), folder)
     };
-    let pool = State(pool);
+    let mut panel = asked.panel(source);
+    let title = field("title");
+    panel["title"] = json!(if title.is_empty() { "From Explore" } else { title });
+    let mut panels = dashboard["panels"].as_array().cloned().unwrap_or_default();
+    let number = |p: &Value, key: &str, default: u64| p["gridPos"][key].as_u64().unwrap_or(default);
+    let id = panels.iter().filter_map(|p| p["id"].as_u64()).max().unwrap_or(0) + 1;
+    let y = panels.iter().map(|p| number(p, "y", 0) + number(p, "h", 8)).max();
+    panel["id"] = json!(id);
+    panel["gridPos"] = json!({ "x": 0, "y": y.unwrap_or(0), "w": 12, "h": 8 });
+    panels.push(panel);
+    dashboard["panels"] = Value::Array(panels);
+    let save = store::Save {
+        dashboard,
+        folder_uid,
+        folder_id: None,
+        message: None,
+        overwrite: false,
+    };
+    let Json(saved) = store::save(me, State(pool), Json(save)).await?;
+    Ok(format!("/d/{}", saved["uid"].as_str().unwrap_or_default()))
+}
+
+/// The queries of a pane one by one, each as an address of its own could say it.
+pub(super) fn each(asked: &Asked, sources: &[Source]) -> Vec<(String, Asked)> {
+    if asked.stored.is_empty() {
+        return vec![("A".to_owned(), asked.clone())];
+    }
+    let targets = asked.stored.iter().filter(|t| says(t));
+    targets
+        .filter_map(|target| {
+            let uid = queries::uid_of(target);
+            let source = sources.iter().find(|s| s.uid == uid)?;
+            let one = Asked {
+                view: asked.view.clone(),
+                ..Asked::again(source, target)
+            };
+            Some((target["refId"].as_str().unwrap_or_default().to_owned(), one))
+        })
+        .collect()
+}
+
+/// Makes values of the left pane lead to the query of the right one.
+async fn correlate(
+    me: Session,
+    pool: PgPool,
+    asked: &Asked,
+    sources: &[Source],
+    form: &HashMap<String, String>,
+) -> Result<(), Error> {
+    let field = |name: &str| form.get(name).map(|v| v.trim()).unwrap_or_default();
+    let missing = || bad("Split the page and put the query to open in the right pane");
+    let other = asked.around.other.as_deref().ok_or_else(missing)?;
+    let (from, to) = asked.lead(sources).zip(other.lead(sources)).ok_or_else(missing)?;
+    let panel = other.panel(&to);
+    let shown = panel["targets"].as_array().into_iter().flatten();
+    let mut target = shown
+        .filter(|t| t["hide"] != true)
+        .find(|t| says(t))
+        .cloned()
+        .ok_or_else(missing)?;
+    if let Some(target) = target.as_object_mut() {
+        target.retain(|key, _| !["refId", "datasource"].contains(&key.as_str()));
+    }
+    if field("field").is_empty() || field("label").is_empty() {
+        return Err(bad("Name the field to link from and the link"));
+    }
+    let new = input(json!({
+        "targetUID": to.uid, "label": field("label"), "description": field("description"), "type": "query",
+        "config": { "type": "query", "field": field("field"), "target": target },
+    }))?;
+    let _ = correlations::create(me, State(pool), Path(from.uid), Json(new)).await?;
+    Ok(())
+}
+
+/// Does what the form asks and says where to go next. `address` is what the page said.
+async fn done(
+    base: &Base,
+    me: Session,
+    pool: PgPool,
+    address: &HashMap<String, String>,
+    form: &HashMap<String, String>,
+) -> Result<String, Error> {
+    let field = |name: &str| form.get(name).map(|v| v.trim()).unwrap_or_default();
+    let all = sources(&me, &pool).await?;
+    let mut asked = if single(form) {
+        Asked::read(form, &all)
+    } else {
+        let mut said = address.clone();
+        said.insert("pane".to_owned(), field("pane").to_owned());
+        Asked::read(&said, &all)
+    };
+    if form.contains_key("query0") {
+        asked.apply(form, &all);
+    }
+    let lead = asked.lead(&all);
+    let source = lead.ok_or(Error::new(StatusCode::NOT_FOUND, "Data source not found"));
+    let state = State(pool.clone());
     let past = Path(field("uid").to_owned());
     match field("action") {
-        "star" => {
-            let _ = history::star(me, pool, past).await?;
+        "star" => drop(history::star(me, state, past).await?),
+        "unstar" => drop(history::unstar(me, state, past).await?),
+        "forget" => drop(history::remove(me, state, past).await?),
+        // The form itself changed: another source, or an empty query to fill.
+        "edit" | "add" => {}
+        "split" => asked.split(&all),
+        "close" => asked = asked.close(),
+        "link" => {
+            asked.around.linked = !asked.around.linked;
+            let (from, to) = (asked.from.clone(), asked.to.clone());
+            asked.over(&from, &to);
         }
-        "unstar" => {
-            let _ = history::unstar(me, pool, past).await?;
-        }
-        "forget" => {
-            let _ = history::remove(me, pool, past).await?;
+        verb @ ("short" | "short_fixed") => {
+            if verb == "short_fixed" {
+                let fixed = |time: &When| (time.range.from.to_string(), time.range.to.to_string());
+                let other = asked.around.other.as_ref().map(|other| Asked {
+                    around: asked.around.clone(),
+                    ..(**other).clone()
+                });
+                if let Some(other) = other {
+                    let time = fixed(&timed(&pool, &me, &other).await?.0);
+                    if let Some(kept) = &mut asked.around.other {
+                        (kept.from, kept.to) = time;
+                    }
+                }
+                (asked.from, asked.to) = fixed(&timed(&pool, &me, &asked).await?.0);
+            }
+            let next = asked.short(&all).path();
+            let path = next.trim_start_matches('/').to_owned();
+            let Json(made) = sharing::shorten(me, state, Json(sharing::NewShortUrl { path })).await?;
+            let code = made["uid"].as_str().unwrap_or_default();
+            return Ok(base.url(&format!("{next}&short={}", encode(code))));
         }
         "save" => {
-            source()?;
-            saved_queries::save(&pool, &me, &asked, form).await?;
+            source?;
+            let picked = each(&asked, &all);
+            let named = picked.iter().find(|(name, _)| name == field("ref"));
+            let (_, one) = named.or(picked.first()).ok_or(bad("There is no query to save"))?;
+            saved_queries::save(&pool, &me, one, form).await?;
             return Ok(base.url("/explore/saved"));
         }
-        "add" => {
-            let source = source()?;
-            let board = field("dashboard").to_owned();
-            let Json(found) = store::one(me.clone(), pool.clone(), Path(board.clone())).await?;
-            let mut dashboard = found["dashboard"].clone();
-            let mut panel = asked.panel(source);
-            let title = field("title");
-            panel["title"] = json!(if title.is_empty() { "From Explore" } else { title });
-            let panels = dashboard["panels"].as_array().cloned().unwrap_or_default();
-            let number = |p: &Value, a: &str, b: &str| p[a][b].as_u64();
-            let id = panels.iter().filter_map(|p| p["id"].as_u64()).max().unwrap_or(0) + 1;
-            let y = panels
-                .iter()
-                .map(|p| number(p, "gridPos", "y").unwrap_or(0) + number(p, "gridPos", "h").unwrap_or(8))
-                .max()
-                .unwrap_or(0);
-            panel["id"] = json!(id);
-            panel["gridPos"] = json!({ "x": 0, "y": y, "w": 12, "h": 8 });
-            let mut panels = panels;
-            panels.push(panel);
-            dashboard["panels"] = Value::Array(panels);
-            let save = store::Save {
-                dashboard,
-                folder_uid: found["meta"]["folderUid"].as_str().map(str::to_owned),
-                folder_id: None,
-                message: None,
-                overwrite: false,
-            };
-            let _ = store::save(me, pool, Json(save)).await?;
-            return Ok(base.url(&format!("/d/{board}")));
+        "board" => return Ok(base.url(&to_board(me, pool, &asked, &source?, form).await?)),
+        "notebook" => {
+            source?;
+            let picked: Vec<Asked> = each(&asked, &all).into_iter().map(|(_, one)| one).collect();
+            let uid = notebooks::append(&pool, &me, field("notebook"), field("notebook_title"), &picked).await?;
+            return Ok(base.url(&format!("/notebooks/{uid}")));
         }
+        "correlate" => correlate(me, pool, &asked, &all, form).await?,
         _ => {
-            let source = source()?;
-            let queries = asked.panel(source)["targets"].clone();
-            let new = input(json!({ "datasourceUid": source.uid, "queries": queries }))?;
-            let _ = history::add(me, pool, Json(new)).await?;
+            let mut queries = asked.panel(&source?)["targets"].take();
+            if let Some(queries) = queries.as_array_mut() {
+                queries.retain(says);
+            }
+            if queries.as_array().is_some_and(|list| !list.is_empty()) {
+                let new = input(json!({ "datasourceUid": asked.source, "queries": queries }))?;
+                let _ = history::add(me, state, Json(new)).await?;
+            }
         }
     }
-    Ok(asked.address(base))
+    Ok(asked.short(&all).address(base))
 }
 
 async fn act(
     Extension(base): Extension<Base>,
     State(pool): State<PgPool>,
     me: Result<Session, Error>,
+    Query(address): Query<HashMap<String, String>>,
     Form(form): Form<HashMap<String, String>>,
 ) -> Response {
     let (shell, me) = match open(&base, &pool, me, "explore").await {
         Ok(opened) => opened,
         Err(status) => return problem(base, status),
     };
-    match done(&base, me.clone(), pool.clone(), &form).await {
+    match done(&base, me.clone(), pool.clone(), &address, &form).await {
         Ok(next) => Redirect::to(&next).into_response(),
-        Err(error) => shown(base, shell, me, pool, form, Some(error)).await,
+        Err(error) => {
+            let params = if single(&form) { form } else { address };
+            shown(base, shell, me, pool, params, Some(error)).await
+        }
+    }
+}
+
+/// Opens the queries of a dashboard panel, with the variables and the time of the dashboard.
+async fn of_panel(
+    Extension(base): Extension<Base>,
+    State(pool): State<PgPool>,
+    me: Result<Session, Error>,
+    Path((uid, panel)): Path<(String, u64)>,
+    Query(pairs): Query<Vec<(String, String)>>,
+) -> Response {
+    let opened = async {
+        let me = me?;
+        let (panel, time) = dashboards::panel_now(&pool, &me, &uid, panel, &pairs).await?;
+        let sources = sources(&me, &pool).await?;
+        // A panel that names no source asks the default one.
+        let own = queries::uid_of(&panel);
+        let default = sources.iter().find(|s| s.default).map(|s| s.uid.clone());
+        let source = if own.is_empty() {
+            default.unwrap_or_default()
+        } else {
+            own
+        };
+        let mut asked = Asked::rerun(&source, &panel["targets"], &sources)
+            .ok_or(Error::new(StatusCode::NOT_FOUND, "Data source not found"))?;
+        if let Some(view) = VIEWS.iter().find(|v| panel["type"] == v.2) {
+            view.0.clone_into(&mut asked.view);
+        }
+        (asked.from, asked.to) = (time.from, time.to);
+        Ok::<_, Error>(asked.address(&base))
+    };
+    match opened.await {
+        Ok(address) => Redirect::to(&address).into_response(),
+        Err(error) => problem(base, error.status()),
     }
 }
 

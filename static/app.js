@@ -19,8 +19,16 @@ document.addEventListener('htmx:afterRequest', (event) => {
 // The server writes UTC, the browser knows the reader's zone.
 // Patterns an operator set, from /dates.js. Anything left unset keeps the form below.
 const dates = window.zenithDates || {};
-const stamp = (ms, pattern) => {
-  const d = new Date(ms);
+// The same wall clock as in `zone`, as a date of the browser's own zone. Nothing named keeps the browser's.
+const inZone = (ms, zone) => {
+  if (!zone) return new Date(ms);
+  const parts = {};
+  const form = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
+  for (const { type, value } of form.formatToParts(ms)) parts[type] = Number(value);
+  return new Date(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second);
+};
+const stamp = (ms, pattern, zone) => {
+  const d = inZone(ms, zone);
   const pad = (n) => String(n).padStart(2, '0');
   const month = d.toLocaleString(tongue, { month: 'long' });
   const values = {
@@ -43,22 +51,25 @@ const interval = (el) => {
   return step < 365 * 86400 ? 'interval_month' : 'interval_year';
 };
 const localise = () => {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || say('local time');
-  document.querySelectorAll('[data-zone]').forEach((el) => (el.textContent = zone));
+  const own = Intl.DateTimeFormat().resolvedOptions().timeZone || say('local time');
+  // A dashboard or a pane of Explore may name its zone.
+  const named = (el) => el.closest('[data-tz]')?.dataset.tz;
+  document.querySelectorAll('[data-zone]').forEach((el) => (el.textContent = named(el) ?? own));
   document.querySelectorAll('[data-t]').forEach((el) => {
-    const options = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
+    const timeZone = named(el);
+    const options = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone };
     const full = el.hasAttribute('data-full');
     if (full || el.hasAttribute('data-dated')) Object.assign(options, { day: 'numeric', month: 'short' });
     if (full) options.timeZoneName = 'short';
-    const own = dates.use_browser_locale === 'true';
+    const local = dates.use_browser_locale === 'true';
     const axis = el.tagName === 'text';
-    const pattern = !own && dates[axis ? interval(el) : full || el.hasAttribute('data-dated') ? 'full_date' : 'interval_second'];
+    const pattern = !local && dates[axis ? interval(el) : full || el.hasAttribute('data-dated') ? 'full_date' : 'interval_second'];
     if (pattern) {
-      el.textContent = stamp(el.dataset.t * 1000, pattern);
+      el.textContent = stamp(el.dataset.t * 1000, pattern, timeZone);
       return;
     }
     // With no locale named the browser uses the reader's.
-    el.textContent = new Intl.DateTimeFormat(own ? undefined : tongue, options).format(el.dataset.t * 1000).replace(',', '');
+    el.textContent = new Intl.DateTimeFormat(local ? undefined : tongue, options).format(el.dataset.t * 1000).replace(',', '');
   });
 };
 localise();
@@ -795,3 +806,34 @@ const shared = () => {
 };
 shared();
 document.addEventListener('htmx:load', shared);
+
+// A choice that changes the rest of its form sends the form at once, by the button it names.
+document.addEventListener('change', ({ target }) => {
+  if (target.dataset?.submit) target.form.requestSubmit(target.form.querySelector(`button[value="${target.dataset.submit}"]`));
+});
+
+// Copying needs script, so its buttons stay hidden without it.
+const copies = () => {
+  document.querySelectorAll('button[data-copy][hidden]').forEach((button) => {
+    button.hidden = false;
+    const [offer, done] = button.children;
+    button.addEventListener('click', async () => {
+      const from = document.getElementById(button.dataset.copy);
+      try {
+        await navigator.clipboard.writeText(from.href ?? from.textContent);
+      } catch {
+        // Not allowed here: the text is selected, for the reader to copy.
+        getSelection().selectAllChildren(from);
+        return;
+      }
+      offer.hidden = true;
+      done.hidden = false;
+      setTimeout(() => {
+        offer.hidden = false;
+        done.hidden = true;
+      }, 2000);
+    });
+  });
+};
+copies();
+document.addEventListener('htmx:load', copies);

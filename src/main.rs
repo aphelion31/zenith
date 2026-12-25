@@ -222,6 +222,9 @@ async fn main() -> anyhow::Result<()> {
             if let Err(error) = dashboards::annotations::cleanup(&notes, &kept).await {
                 tracing::warn!(%error, "old annotations were not removed");
             }
+            if let Err(error) = history::expire(&notes).await {
+                tracing::warn!(%error, "old queries were not removed");
+            }
         }
     });
     tokio::spawn(dashboards::trash::run(pool.clone()));

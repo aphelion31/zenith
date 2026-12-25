@@ -7,9 +7,9 @@ use serde_json::{Value, json};
 
 use super::{Source, panels, query_fields, text};
 
-pub(super) const MIXED: &str = "-- Mixed --";
-pub(super) const DASHBOARD: &str = "-- Dashboard --";
-pub(super) const GRAFANA: &str = "-- Grafana --";
+pub(in crate::ui) const MIXED: &str = "-- Mixed --";
+pub(in crate::ui) const DASHBOARD: &str = "-- Dashboard --";
+pub(in crate::ui) const GRAFANA: &str = "-- Grafana --";
 
 /// The kind of the three sources every dashboard may name without adding them.
 const BUILT_IN: &str = "datasource";
@@ -25,7 +25,7 @@ const GRAFANA_TYPES: [(&str, &str); 5] = [
 
 /// Every source the panel can name: the stored ones, the dashboard's source variables as
 /// `${name}`, and the built-in ones.
-pub(super) fn choices(board: &Value, mut sources: Vec<Source>) -> Vec<Source> {
+pub(in crate::ui) fn choices(board: &Value, mut sources: Vec<Source>) -> Vec<Source> {
     let entry = |uid: String, name: String, kind: String| Source {
         uid,
         name,
@@ -50,7 +50,7 @@ pub(super) fn choices(board: &Value, mut sources: Vec<Source>) -> Vec<Source> {
 }
 
 /// The uid a panel or query names, which old dashboards store as plain text.
-pub(super) fn uid_of(holder: &Value) -> String {
+pub(in crate::ui) fn uid_of(holder: &Value) -> String {
     let source = &holder["datasource"];
     source.as_str().map_or_else(|| text(&source["uid"]), str::to_owned)
 }
@@ -67,7 +67,7 @@ fn free(taken: &[&Value]) -> String {
 }
 
 /// Writes the query boxes of the form into the panel.
-pub(super) fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: &[Source]) {
+pub(in crate::ui) fn apply(panel: &mut Value, form: &HashMap<String, String>, sources: &[Source]) {
     let field = |name: &str| form.get(name).map(|v| v.trim()).unwrap_or_default();
     let chosen = sources.iter().find(|s| s.usable && s.uid == field("source"));
     // Each box carries the query it was drawn from, so that a preview can move, copy, rename or
@@ -335,7 +335,7 @@ pub(super) fn borrowed(board: &Value, panel: &Value) -> Value {
 }
 
 /// One query box, with the other boxes its data source kind has.
-pub(super) struct QueryBox {
+pub(in crate::ui) struct QueryBox {
     pub text: String,
     pub sql: bool,
     pub expression: bool,
@@ -412,7 +412,7 @@ impl QueryBox {
 }
 
 /// The boxes of the stored queries, then an empty one to add another.
-pub(super) fn boxes(panel: &Value, source: &str, sources: &[Source]) -> Vec<QueryBox> {
+pub(in crate::ui) fn boxes(panel: &Value, source: &str, sources: &[Source]) -> Vec<QueryBox> {
     if source == DASHBOARD {
         return Vec::new();
     }
@@ -436,7 +436,7 @@ pub(super) fn boxes(panel: &Value, source: &str, sources: &[Source]) -> Vec<Quer
 }
 
 /// What a mixed panel can ask per query, with the query's own source even when it cannot be chosen.
-pub(super) fn per_query<'a>(sources: &'a [Source], chosen: &'a str) -> Vec<(&'a str, String)> {
+pub(in crate::ui) fn per_query<'a>(sources: &'a [Source], chosen: &'a str) -> Vec<(&'a str, String)> {
     let mut out: Vec<(&str, String)> = sources
         .iter()
         .filter(|s| s.usable && (s.kind != BUILT_IN || s.uid == GRAFANA))

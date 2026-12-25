@@ -195,7 +195,7 @@ async fn options(_me: Session) -> Json<Value> {
 
 #[derive(Deserialize)]
 pub(crate) struct NewShortUrl {
-    path: String,
+    pub(crate) path: String,
 }
 
 /// Only a path inside Zenith, so a short URL can never send someone to another site.
@@ -214,7 +214,6 @@ pub(crate) async fn shorten(
     State(pool): State<PgPool>,
     Json(new): Json<NewShortUrl>,
 ) -> Result<Json<Value>, Error> {
-    me.require_editor()?;
     if !is_local(&new.path) {
         return Err(bad("path must be a relative path inside Zenith"));
     }

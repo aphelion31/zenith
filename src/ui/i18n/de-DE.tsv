@@ -774,6 +774,58 @@ Earlier queries in Explore open with	Frühere Abfragen in Explore öffnen mit
 All queries	Alle Abfragen
 Nothing starred yet. Star a query to keep it at hand.	Noch keine Favoriten. Markieren Sie eine Abfrage mit Stern, um sie griffbereit zu haben.
 Queries you run appear here.	Ausgeführte Abfragen erscheinen hier.
+Query history	Abfrageverlauf
+On this page	Auf dieser Seite
+Left pane	Linker Bereich
+Right pane	Rechter Bereich
+Type a query to see its result here.	Gib eine Abfrage ein, um hier ihr Ergebnis zu sehen.
+Each query asks the source picked beside it.	Jede Abfrage fragt die Quelle, die daneben gewählt ist.
+Time zone and fiscal year	Zeitzone und Geschäftsjahr
+Time zone, empty for yours	Zeitzone, leer für deine
+Split the page	Seite teilen
+Close this pane	Diesen Bereich schließen
+Link the times	Zeiten verknüpfen
+Unlink the times	Zeiten trennen
+Use this source	Diese Quelle verwenden
+Make one with fixed times	Mit festen Zeiten erstellen
+Which query	Welche Abfrage
+A new dashboard	Ein neues Dashboard
+Title of the new dashboard	Titel des neuen Dashboards
+Add to a notebook	Zu einem Notizbuch hinzufügen
+Notebook	Notizbuch
+A new notebook	Ein neues Notizbuch
+Title of the new notebook	Titel des neuen Notizbuchs
+Add queries	Abfragen hinzufügen
+Link values to the right pane	Werte mit dem rechten Bereich verknüpfen
+Values of the field below will open the first query of the right pane, on	Werte des Felds unten öffnen die erste Abfrage des rechten Bereichs, auf
+. Write a field as	. Schreibe ein Feld als
+in that query to pass its value on.	in diese Abfrage, um seinen Wert zu übergeben.
+Name of the link	Name der Verknüpfung
+Save link	Verknüpfung speichern
+Panel not found	Panel nicht gefunden
+A new dashboard needs a title	Ein neues Dashboard braucht einen Titel
+Split the page and put the query to open in the right pane	Teile die Seite und setze die zu öffnende Abfrage in den rechten Bereich
+Name the field to link from and the link	Gib das Ausgangsfeld und den Namen der Verknüpfung an
+Run them again and save each query there	Führe sie erneut aus und speichere dort jede Abfrage
+Query history | Zenith	Abfrageverlauf | Zenith
+Find in queries and comments	In Abfragen und Kommentaren suchen
+Sources and dates	Quellen und Tage
+From day	Ab Tag
+To day	Bis Tag
+Sources, none ticked means all	Quellen, ohne Häkchen gelten alle
+No query matches.	Keine Abfrage passt.
+Queries you run in	Abfragen, die du ausführst in
+appear here.	erscheinen hier.
+Queries found: {}	Gefundene Abfragen: {}
+Source not available	Quelle nicht verfügbar
+Copy link	Link kopieren
+Copied	Kopiert
+Copy query	Abfrage kopieren
+Comment or save	Kommentieren oder speichern
+Save comment	Kommentar speichern
+Open with the starred queries	Mit den markierten Abfragen öffnen
+Queries without a star are removed after two weeks.	Abfragen ohne Stern werden nach zwei Wochen entfernt.
+Save choice	Auswahl speichern
 (empty query)	(leere Abfrage)
 , remove star	, Stern entfernen
 Forget	Vergessen

@@ -774,6 +774,58 @@ Earlier queries in Explore open with	Las consultas anteriores de Explore se abre
 All queries	Todas las consultas
 Nothing starred yet. Star a query to keep it at hand.	Aún no hay nada destacado. Destaca una consulta para tenerla a mano.
 Queries you run appear here.	Las consultas que ejecutes aparecen aquí.
+Query history	Historial de consultas
+On this page	En esta página
+Left pane	Panel izquierdo
+Right pane	Panel derecho
+Type a query to see its result here.	Escribe una consulta para ver aquí su resultado.
+Each query asks the source picked beside it.	Cada consulta pregunta a la fuente elegida a su lado.
+Time zone and fiscal year	Zona horaria y año fiscal
+Time zone, empty for yours	Zona horaria, vacía para la tuya
+Split the page	Dividir la página
+Close this pane	Cerrar este panel
+Link the times	Vincular los tiempos
+Unlink the times	Desvincular los tiempos
+Use this source	Usar esta fuente
+Make one with fixed times	Crear uno con tiempos fijos
+Which query	Qué consulta
+A new dashboard	Un panel de control nuevo
+Title of the new dashboard	Título del panel de control nuevo
+Add to a notebook	Añadir a un cuaderno
+Notebook	Cuaderno
+A new notebook	Un cuaderno nuevo
+Title of the new notebook	Título del cuaderno nuevo
+Add queries	Añadir consultas
+Link values to the right pane	Vincular valores con el panel derecho
+Values of the field below will open the first query of the right pane, on	Los valores del campo de abajo abrirán la primera consulta del panel derecho, en
+. Write a field as	. Escribe un campo como
+in that query to pass its value on.	en esa consulta para pasar su valor.
+Name of the link	Nombre del enlace
+Save link	Guardar enlace
+Panel not found	Panel no encontrado
+A new dashboard needs a title	Un panel de control nuevo necesita un título
+Split the page and put the query to open in the right pane	Divide la página y pon en el panel derecho la consulta que se abrirá
+Name the field to link from and the link	Indica el campo de origen y el nombre del enlace
+Run them again and save each query there	Ejecútalas de nuevo y guarda allí cada consulta
+Query history | Zenith	Historial de consultas | Zenith
+Find in queries and comments	Buscar en consultas y comentarios
+Sources and dates	Fuentes y fechas
+From day	Desde el día
+To day	Hasta el día
+Sources, none ticked means all	Fuentes, sin marcar ninguna valen todas
+No query matches.	Ninguna consulta coincide.
+Queries you run in	Las consultas que ejecutes en
+appear here.	aparecen aquí.
+Queries found: {}	Consultas encontradas: {}
+Source not available	Fuente no disponible
+Copy link	Copiar enlace
+Copied	Copiado
+Copy query	Copiar consulta
+Comment or save	Comentar o guardar
+Save comment	Guardar comentario
+Open with the starred queries	Abrir con las consultas destacadas
+Queries without a star are removed after two weeks.	Las consultas sin estrella se eliminan después de dos semanas.
+Save choice	Guardar elección
 (empty query)	(consulta vacía)
 , remove star	, quitar destacado
 Forget	Olvidar
