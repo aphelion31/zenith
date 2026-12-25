@@ -7,21 +7,21 @@ use super::chart::number;
 
 /// How the number of a unit is scaled and where its letters go.
 #[derive(Clone, Copy)]
-enum Kind {
+enum Kind<'a> {
     /// Never scaled, the letters follow after a space.
-    Fixed(&'static str),
+    Fixed(&'a str),
     /// Scaled by 1000 with SI prefixes; the number is the prefix the unit starts at.
-    Si(&'static str, i32),
+    Si(&'a str, i32),
     /// Scaled by 1024, likewise.
-    Bin(&'static str, i32),
+    Bin(&'a str, i32),
     /// A rate of things, scaled to K, M, B and T.
-    Count(&'static str),
+    Count(&'a str),
     /// A symbol before the amount, or after it when true.
-    Money(&'static str, bool),
+    Money(&'a str, bool),
 }
 use Kind::{Bin, Count, Fixed, Money, Si};
 
-const UNITS: &[(&str, Kind)] = &[
+const UNITS: &[(&str, Kind<'static>)] = &[
     ("sishort", Si("", 0)),
     ("humidity", Fixed("%H")),
     ("dB", Fixed("dB")),
