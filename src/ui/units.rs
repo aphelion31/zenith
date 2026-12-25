@@ -596,7 +596,7 @@ fn from_now(seconds_ago: f64) -> String {
 
 /// Words written the way dashboards spell date patterns, turned into chrono's. Read once from
 /// the left, the longest word first, so nothing already turned is read again.
-fn pattern(wanted: &str) -> String {
+pub(crate) fn pattern(wanted: &str) -> String {
     const WORDS: [(&str, &str); 15] = [
         ("YYYY", "%Y"),
         ("MMMM", "%B"),
