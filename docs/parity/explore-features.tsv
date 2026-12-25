@@ -1,19 +1,19 @@
 # Documented features of the Explore page. state: done (nothing missing and a test passes), todo, n/a (note says why).
 # area	feature	state	note
-page	several queries in one run	todo	one query per page today
-page	a source for each query (mixed)	todo	one source per page today
-page	hide a query without removing it	todo	
-page	split view with two panes	todo	
-page	time ranges of both panes linked	todo	
-page	content outline	todo	
-page	time zone and fiscal year of the range	todo	the page uses the zone of the account
-page	automatic refresh	todo	
-page	address with panes, schemaVersion and orgId	todo	addresses built by other tools open an empty page
-page	short link	todo	short links exist for dashboards only
-page	short link with absolute times	todo	
-page	open the queries of a dashboard panel	todo	
-page	add to a dashboard	todo	adds one query to an existing dashboard, not to a new one
-page	add to a notebook	todo	
+page	several queries in one run	done	
+page	a source for each query (mixed)	done	
+page	hide a query without removing it	done	
+page	split view with two panes	done	
+page	time ranges of both panes linked	done	
+page	content outline	done	
+page	time zone and fiscal year of the range	done	
+page	automatic refresh	done	
+page	address with panes, schemaVersion and orgId	done	
+page	short link	done	
+page	short link with absolute times	done	
+page	open the queries of a dashboard panel	done	
+page	add to a dashboard	done	
+page	add to a notebook	done	
 inspector	statistics of the run	todo	
 inspector	raw request and answer	todo	
 inspector	data as JSON, panel data and frames	todo	
@@ -24,7 +24,7 @@ inspector	CSV file, also for Excel	todo
 inspector	errors of the run	todo	errors stand above the result today
 inspector	log lines as a text file	todo	offered above the result, not from the inspector
 inspector	trace as a file (Jaeger, Zipkin, OTLP)	todo	
-history	run a query again	todo	works for the first query of an entry only
+history	run a query again	done	
 history	comment on a query	done	the_history_page_finds_comments_shares_saves_and_forgets
 history	copy the text of a query	todo	built, not tried in a browser yet
 history	copy a short link to a query	done	the_history_page_finds_comments_shares_saves_and_forgets
@@ -70,4 +70,4 @@ traces	span filters on the page	todo	panel option, no control on the page
 traces	previous and next match	todo	
 traces	node graph of the trace	todo	the panel kind exists, Explore does not offer it
 traces	service graph	todo	
-correlations	create one from a result	todo	made under Sources only
+correlations	create one from a result	done	

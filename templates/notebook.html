@@ -24,6 +24,7 @@
     <input class="input" id="language-{{ loop.index0 }}" name="language-{{ loop.index0 }}" value="{{ c.cell.language }}" maxlength="40">
     {% endif %}
     {% if c.cell.query %}
+    <input type="hidden" name="more-{{ loop.index0 }}" value="{{ c.cell.boxes() }}">
     <label for="source-{{ loop.index0 }}">Data source</label>
     <select class="select" id="source-{{ loop.index0 }}" name="source-{{ loop.index0 }}">
       {% for s in sources %}<option value="{{ s.uid }}" {% if s.uid == c.cell.source %}selected{% endif %} translate="no">{{ s.name }}</option>{% endfor %}

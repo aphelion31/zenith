@@ -68,7 +68,7 @@
         <input class="input" id="comment-{{ q.uid }}" name="comment" maxlength="2000" value="{{ q.comment }}">
         <div class="actions"><button class="btn" type="submit" name="action" value="comment">Save comment</button></div>
       </form>
-      {% if !q.address.is_empty() %}
+      {% if !q.address.is_empty() && q.queries.len() < 2 %}
       <form class="stack" method="post">
         <input type="hidden" name="uid" value="{{ q.uid }}">
         <label for="title-{{ q.uid }}">Title</label>

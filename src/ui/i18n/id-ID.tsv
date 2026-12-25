@@ -775,6 +775,38 @@ All queries	Semua query
 Nothing starred yet. Star a query to keep it at hand.	Belum ada yang berbintang. Beri bintang pada query agar mudah dijangkau.
 Queries you run appear here.	Query yang kamu jalankan muncul di sini.
 Query history	Riwayat query
+On this page	Di halaman ini
+Left pane	Panel kiri
+Right pane	Panel kanan
+Type a query to see its result here.	Ketik query untuk melihat hasilnya di sini.
+Each query asks the source picked beside it.	Tiap query bertanya ke sumber yang dipilih di sampingnya.
+Time zone and fiscal year	Zona waktu dan tahun fiskal
+Time zone, empty for yours	Zona waktu, kosong untuk milikmu
+Split the page	Bagi halaman
+Close this pane	Tutup panel ini
+Link the times	Tautkan waktunya
+Unlink the times	Lepas tautan waktu
+Use this source	Pakai sumber ini
+Make one with fixed times	Buat dengan waktu tetap
+Which query	Query yang mana
+A new dashboard	Dashboard baru
+Title of the new dashboard	Judul dashboard baru
+Add to a notebook	Tambahkan ke notebook
+Notebook	Notebook
+A new notebook	Notebook baru
+Title of the new notebook	Judul notebook baru
+Add queries	Tambahkan query
+Link values to the right pane	Tautkan nilai ke panel kanan
+Values of the field below will open the first query of the right pane, on	Nilai dari field di bawah akan membuka query pertama panel kanan, di
+. Write a field as	. Tulis field sebagai
+in that query to pass its value on.	di query itu untuk meneruskan nilainya.
+Name of the link	Nama tautan
+Save link	Simpan tautan
+Panel not found	Panel tidak ditemukan
+A new dashboard needs a title	Dashboard baru perlu judul
+Split the page and put the query to open in the right pane	Bagi halaman, lalu taruh query yang akan dibuka di panel kanan
+Name the field to link from and the link	Isi nama field asal dan nama tautannya
+Run them again and save each query there	Jalankan lagi, lalu simpan tiap query di sana
 Query history | Zenith	Riwayat query | Zenith
 Find in queries and comments	Cari di query dan komentar
 Sources and dates	Sumber dan tanggal
