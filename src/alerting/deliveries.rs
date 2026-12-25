@@ -90,7 +90,7 @@ pub async fn push(
     loki::push_stream(&settings, PREFIX, &stream, &[(at, line)]).await
 }
 
-/// Newest first. `receiver` and `outcome` (`sent` or `failed`) narrow the list. Only the alerts of
+/// Newest first. `receiver`, `outcome` (`sent` or `failed`) and `rule` narrow the list. Only the alerts of
 /// rules in folders the caller may see are listed, admins also see those of deleted rules.
 pub async fn list(
     me: Session,
@@ -111,7 +111,8 @@ pub async fn list(
          FROM notification_history h
          CROSS JOIN LATERAL (
              SELECT jsonb_agg(x) AS alerts FROM jsonb_array_elements(h.alerts) x
-             WHERE $3 = 'Admin' OR split_part(x ->> 'url', '/alerting/rules/', 2) IN (SELECT uid FROM seen)
+             WHERE ($3 = 'Admin' OR split_part(x ->> 'url', '/alerting/rules/', 2) IN (SELECT uid FROM seen))
+               AND ($7::text IS NULL OR split_part(x ->> 'url', '/alerting/rules/', 2) = $7)
          ) a
          WHERE h.org_id = $1 AND a.alerts IS NOT NULL
          AND ($4::text IS NULL OR h.receiver = $4)
@@ -124,6 +125,7 @@ pub async fn list(
     .bind(one("receiver"))
     .bind(one("outcome"))
     .bind(LIMIT)
+    .bind(one("rule"))
     .fetch_all(&pool)
     .await?;
     // What a contact point answered can name its address, which is for those who may edit it.

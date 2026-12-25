@@ -57,6 +57,7 @@ struct Tree {
     trees: Vec<(String, String)>,
     name: String,
     query: String,
+    search: String,
     nodes: Vec<Node>,
     version: String,
     can_edit: bool,
@@ -142,6 +143,7 @@ async fn listing(
     me: Session,
     shell: Shell,
     name: String,
+    search: String,
     refused: Option<Error>,
 ) -> Response {
     let trees = match policies::named(&pool, me.org_id).await {
@@ -157,6 +159,16 @@ async fn listing(
     };
     let mut nodes = Vec::new();
     walk(&policy, &route, "", 0, (true, true), &mut nodes);
+    let term = search.trim().to_lowercase();
+    if !term.is_empty() {
+        nodes.retain(|node| {
+            node.receiver.to_lowercase().contains(&term)
+                || node
+                    .matchers
+                    .iter()
+                    .any(|matcher| matcher.to_lowercase().contains(&term))
+        });
+    }
     let status = refused.as_ref().map_or(StatusCode::OK, Error::status);
     page(
         status,
@@ -164,6 +176,7 @@ async fn listing(
             shell,
             trees,
             query: encode(&name),
+            search,
             name,
             nodes,
             version: version(&value),
@@ -181,7 +194,18 @@ pub(super) async fn list(
 ) -> Response {
     let name = params.get("tree").cloned().unwrap_or_default();
     match open(&base, &pool, me, "alerts").await {
-        Ok((shell, me)) => listing(base, pool, me, shell, name, None).await,
+        Ok((shell, me)) => {
+            listing(
+                base,
+                pool,
+                me,
+                shell,
+                name,
+                params.get("q").cloned().unwrap_or_default(),
+                None,
+            )
+            .await
+        }
         Err(status) => problem(base, status),
     }
 }
@@ -277,7 +301,7 @@ pub(super) async fn change(
     };
     match apply(pool.clone(), me.clone(), &form).await {
         Ok(()) => Redirect::to(&address(&base, &after)).into_response(),
-        Err(error) => listing(base, pool, me, shell, name, Some(error)).await,
+        Err(error) => listing(base, pool, me, shell, name, String::new(), Some(error)).await,
     }
 }
 
