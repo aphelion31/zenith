@@ -37,32 +37,32 @@ history	filter by several sources	todo	the API has it, the page does not
 history	filter by date	todo	the API has it, the page does not
 history	starred queries first by choice	todo	read from the preferences, no box on the page
 history	unstarred queries go after two weeks	todo	nothing deletes them
-logs	volume from the source (Loki, Elasticsearch)	todo	
-logs	volume counted from the shown lines	todo	
-logs	more lines when scrolled to the end	todo	
-logs	oldest or newest first	todo	panel option, no control on the page
-logs	search in the shown lines	todo	
-logs	deduplication (exact, numbers, signature)	todo	panel option, no control on the page
-logs	filter by level	todo	
-logs	time stamps off, milliseconds, nanoseconds	todo	
-logs	wrap lines, JSON on several lines	todo	panel option, no control on the page
-logs	highlighting on and off	todo	panel option, no control on the page
-logs	small or large font	todo	
-logs	undo escaped newlines	todo	
-logs	download as text, JSON, CSV	todo	works, no test names it yet
+logs	volume from the source (Loki, Elasticsearch)	todo	Elasticsearch count query has no test, Loki passes ui::explore::tests::loki_counts_its_own_volume_and_shows_lines_behind_a_metric_query
+logs	volume counted from the shown lines	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
+logs	more lines when scrolled to the end	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
+logs	oldest or newest first	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
+logs	search in the shown lines	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
+logs	deduplication (exact, numbers, signature)	done	ui::explore::logs::tests::lines_are_folded_unescaped_and_laid_out
+logs	filter by level	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
+logs	time stamps off, milliseconds, nanoseconds	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
+logs	wrap lines, JSON on several lines	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail, ui::explore::logs::tests::lines_are_folded_unescaped_and_laid_out
+logs	highlighting on and off	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
+logs	small or large font	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
+logs	undo escaped newlines	done	ui::explore::logs::tests::lines_are_folded_unescaped_and_laid_out
+logs	download as text, JSON, CSV	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
 logs	number of lines, common labels, bytes read	todo	bytes read are missing
-logs	words of the query highlighted	todo	
-logs	details with filter for and filter out	todo	
-logs	choose the fields shown in the list	todo	
-logs	statistics of a field	todo	
-logs	fields grouped by type (Loki)	todo	
-logs	details below the line or at the side	todo	
-logs	lines around a line	todo	
-logs	copy a line	todo	
-logs	link to a line	todo	
-logs	live tail with pause, clear and stop	todo	
-logs	sample lines under a metric query (Loki)	todo	
-logs	keep labels when the source changes to logs	todo	
+logs	words of the query highlighted	done	ui::explore::tests::loki_counts_its_own_volume_and_shows_lines_behind_a_metric_query
+logs	details with filter for and filter out	done	ui::explore::tests::loki_counts_its_own_volume_and_shows_lines_behind_a_metric_query, ui::explore::logs::tests::levels_selectors_and_filters_are_read
+logs	choose the fields shown in the list	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
+logs	statistics of a field	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
+logs	fields grouped by type (Loki)	todo	the source is not asked for the type of each label
+logs	details below the line or at the side	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
+logs	lines around a line	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
+logs	copy a line	todo	button is there, its script comes with ZTH-269
+logs	link to a line	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
+logs	live tail with pause, clear and stop	todo	polling and stop pass ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail, pause and clear are script not run in a browser
+logs	sample lines under a metric query (Loki)	done	ui::explore::tests::loki_counts_its_own_volume_and_shows_lines_behind_a_metric_query
+logs	keep labels when the source changes to logs	done	ui::explore::tests::loki_counts_its_own_volume_and_shows_lines_behind_a_metric_query
 traces	header with name, start, duration, services	todo	number of spans and duration are shown
 traces	overview strip to choose a part of the trace	todo	
 traces	attributes, events and links of a span	todo	attributes and events are shown, not checked against the docs

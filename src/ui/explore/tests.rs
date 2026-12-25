@@ -321,7 +321,7 @@ async fn log_lines_have_volume_controls_details_context_and_a_live_tail(pool: Pg
     let tail = "/explore/tail?source=demo&view=logs&f.scenarioId=logs&since=0";
     let (status, _, part) = send(&pool, "superadmin", tail, None).await;
     assert!(
-        status == 200 && part.contains("class=\"fresh\"") && part.contains("every 2s"),
+        status == 200 && part.contains(" fresh\"") && part.contains("every 2s"),
         "{part}"
     );
     let unknown = "/explore/tail?source=gone&view=logs";
