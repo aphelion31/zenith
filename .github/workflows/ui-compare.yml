@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   compare:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       reference:
         image: grafana/grafana:13.4.1
