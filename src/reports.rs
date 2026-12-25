@@ -351,7 +351,23 @@ async fn rows(pool: &PgPool, org_id: i64, id: Option<i64>) -> Result<Vec<Value>,
     .bind(id)
     .fetch_all(pool)
     .await?;
-    Ok(rows.into_iter().map(Row::view).collect())
+    let boards: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT uid, id FROM dashboard WHERE org_id = $1 AND uid IN (
+             SELECT jsonb_path_query(spec, '$.dashboards[*].dashboard.uid') #>> '{}' FROM report WHERE org_id = $1)",
+    )
+    .bind(org_id)
+    .fetch_all(pool)
+    .await?;
+    let mut views: Vec<Value> = rows.into_iter().map(Row::view).collect();
+    for item in views
+        .iter_mut()
+        .filter_map(|v| v["dashboards"].as_array_mut())
+        .flatten()
+    {
+        let found = boards.iter().find(|(uid, _)| item["dashboard"]["uid"] == uid.as_str());
+        item["dashboard"]["id"] = json!(found.map_or(0, |(_, id)| *id));
+    }
+    Ok(views)
 }
 
 pub(crate) async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {

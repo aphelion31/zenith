@@ -11,7 +11,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::{bad, not_found};
+use super::{bad, not_found, store};
 use crate::{AppState, error::Error, session::Session};
 
 const NO_SNAPSHOT: &str = "Snapshot not found";
@@ -95,7 +95,7 @@ pub(crate) async fn one(
     State(pool): State<PgPool>,
     Path(key): Path<String>,
 ) -> Result<Json<Value>, Error> {
-    let found = sqlx::query_scalar(
+    let mut found: Value = sqlx::query_scalar(
         "SELECT jsonb_build_object('dashboard', data, 'meta', jsonb_strip_nulls(jsonb_build_object(
              'isSnapshot', true, 'type', 'snapshot', 'created', created_at, 'expires', expires_at)))
          FROM snapshot WHERE org_id = $1 AND key = $2 AND (expires_at IS NULL OR expires_at > now())
@@ -109,6 +109,7 @@ pub(crate) async fn one(
     .fetch_optional(&pool)
     .await?
     .ok_or(not_found(NO_SNAPSHOT))?;
+    found["meta"] = store::meta(found["meta"].take());
     Ok(Json(found))
 }
 

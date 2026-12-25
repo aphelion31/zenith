@@ -398,8 +398,9 @@ pub(crate) async fn connections(
     let found: Value = sqlx::query_scalar(
         "SELECT coalesce(jsonb_agg(jsonb_build_object(
              'id', d.id, 'kind', 1, 'elementId', e.id, 'connectionId', d.id, 'connectionUid', d.uid,
-             'created', d.created_at) ORDER BY d.id), '[]')
-         FROM library_element e JOIN dashboard d ON d.org_id = e.org_id
+             'created', d.created_at, 'createdBy', jsonb_build_object('id', c.id, 'name', c.name,
+                 'avatarUrl', '/avatar/' || md5(c.email))) ORDER BY d.id), '[]')
+         FROM library_element e JOIN dashboard d ON d.org_id = e.org_id JOIN account c ON c.id = d.created_by
          WHERE e.org_id = $1 AND e.uid = $2 AND uses_library_element(d.data, e.uid)
              AND access_level(d.id, d.folder_id, $3, $4) > 0",
     )

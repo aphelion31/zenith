@@ -65,7 +65,8 @@ pub struct Policy {
     pub repeat_interval: String,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub routes: Vec<Policy>,
-    /// Older spellings of `object_matchers`. Refused, because ignoring one would match every alert.
+    /// Older spellings of `object_matchers`, which `modern` moves there. One it cannot read stays and
+    /// is refused, because ignoring it would match every alert.
     #[serde(skip_serializing)]
     pub matchers: Value,
     #[serde(skip_serializing, rename = "match")]
@@ -80,6 +81,37 @@ impl Policy {
             receiver: DEFAULT_RECEIVER.into(),
             ..Self::default()
         }
+    }
+
+    /// The same tree with every older spelling of a matcher as an `object_matchers` entry.
+    fn modern(mut self) -> Self {
+        for (old, operator) in [(&mut self.equal, "="), (&mut self.match_re, "=~")] {
+            let readable = old
+                .as_object()
+                .is_some_and(|pairs| pairs.values().all(Value::is_string));
+            if readable && let Value::Object(pairs) = old.take() {
+                let pairs = pairs.into_iter();
+                self.object_matchers.extend(pairs.map(|(label, value)| {
+                    (
+                        label,
+                        operator.to_owned(),
+                        value.as_str().unwrap_or_default().to_owned(),
+                    )
+                }));
+            }
+        }
+        let texts = self.matchers.as_array().into_iter().flatten();
+        let read: Option<Vec<_>> = texts.map(|text| Matcher::split(text.as_str()?)).collect();
+        if let Some(read) = read.filter(|read| !read.is_empty()) {
+            let read = read.into_iter();
+            let read: Vec<_> = read
+                .map(|(a, b, c)| (a.to_owned(), b.to_owned(), c.to_owned()))
+                .collect();
+            self.object_matchers.extend(read);
+            self.matchers = Value::Null;
+        }
+        self.routes = self.routes.into_iter().map(Self::modern).collect();
+        self
     }
 
     /// The mute timings named anywhere in the tree.
@@ -147,7 +179,7 @@ impl Policy {
             _ => false,
         };
         if ![&self.matchers, &self.equal, &self.match_re].into_iter().all(empty) {
-            return Err("Write matchers as object_matchers, for example [[\"team\", \"=\", \"db\"]]");
+            return Err("A matcher cannot be read, write it like [[\"team\", \"=\", \"db\"]] in object_matchers");
         }
         if !self.policy.is_empty() {
             return Err("A policy tree cannot send into another tree");
@@ -258,6 +290,7 @@ pub async fn save_named(
     Json(policy): Json<Policy>,
 ) -> Result<(StatusCode, Json<Policy>), Error> {
     me.require_editor()?;
+    let policy = policy.modern();
     if name.trim() != name || name.is_empty() || name.len() > 190 || name.contains('/') {
         return Err(Error::new(
             StatusCode::BAD_REQUEST,
@@ -327,6 +360,7 @@ pub async fn save(
     Json(policy): Json<Policy>,
 ) -> Result<(StatusCode, Json<Policy>), Error> {
     me.require_editor()?;
+    let policy = policy.modern();
     policy
         .compile()
         .map_err(|problem| Error::new(StatusCode::BAD_REQUEST, problem))?;
@@ -376,6 +410,28 @@ mod tests {
         assert_eq!(call(&pool, "GET", POLICIES, ADMIN, None).await.1["receiver"], "default");
     }
 
+    #[sqlx::test]
+    async fn older_spellings_of_matchers_are_kept_as_object_matchers(pool: PgPool) {
+        contact_points::webhook(&pool, "ops", "ops").await;
+        let tree = json!({ "receiver": "ops", "routes": [{
+            "match": { "team": "db" }, "match_re": { "host": "a.*" }, "object_matchers": [["env", "!=", "dev"]],
+            "routes": [{ "matchers": ["zone=~\"eu|us\"", "tier!=gold"] }] }] });
+        for path in [POLICIES.to_owned(), format!("{TREES}/other")] {
+            let (status, reply) = call(&pool, "PUT", &path, ADMIN, Some(tree.clone())).await;
+            assert!(status < 300, "{path}: {status} {reply}");
+            let saved = call(&pool, "GET", &path, ADMIN, None).await.1;
+            let route = &saved["routes"][0];
+            assert_eq!(
+                route["object_matchers"],
+                json!([["env", "!=", "dev"], ["team", "=", "db"], ["host", "=~", "a.*"]])
+            );
+            assert_eq!(
+                route["routes"][0]["object_matchers"],
+                json!([["zone", "=~", "eu|us"], ["tier", "!=", "gold"]])
+            );
+        }
+    }
+
     #[test]
     fn a_child_takes_over_what_it_leaves_open() {
         let tree: Policy = serde_json::from_value(json!({
@@ -412,8 +468,11 @@ mod tests {
             json!({ "receiver": "ops", "repeat_interval": "0s" }),
             json!({ "receiver": "ops", "routes": [{ "object_matchers": [["team", "=~", "("]] }] }),
             json!({ "receiver": "ops", "routes": [{ "object_matchers": [["team", "like", "db"]] }] }),
-            json!({ "receiver": "ops", "routes": [{ "match": { "team": "db" } }] }),
-            json!({ "receiver": "ops", "routes": [{ "matchers": ["team=db"] }] }),
+            json!({ "receiver": "ops", "match": { "team": "db" } }),
+            json!({ "receiver": "ops", "routes": [{ "match": { "team": ["db"] } }] }),
+            json!({ "receiver": "ops", "routes": [{ "match_re": { "team": "(" } }] }),
+            json!({ "receiver": "ops", "routes": [{ "matchers": ["team"] }] }),
+            json!({ "receiver": "ops", "routes": [{ "matchers": "team=db" }] }),
         ] {
             assert_eq!(
                 call(&pool, "PUT", POLICIES, ADMIN, Some(bad.clone())).await.0,

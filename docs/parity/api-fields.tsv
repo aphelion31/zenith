@@ -41,7 +41,7 @@
 /api/access-control/roles/{uid}/assignments	teams	array	done	
 /api/access-control/roles/{uid}/assignments	users	array	done	
 /api/access-control/status	enabled	boolean	done	
-/api/access-control/teams/{id}/roles	message	string	done	
+/api/access-control/teams/{id}/roles	message	string	n/a	the real answer is the list of roles
 /api/access-control/users/{id}/roles	[].created	string	done	
 /api/access-control/users/{id}/roles	[].delegatable	boolean	done	
 /api/access-control/users/{id}/roles	[].description	string	done	
@@ -156,9 +156,9 @@
 /api/annotations/{id}	updated	integer	done	
 /api/annotations/{id}	userId	integer	done	
 /api/annotations/{id}	userUID	string	done	
-/api/convert/api/prom/rules	Body	object	done	
-/api/convert/api/prom/rules/{namespace}	Body	object	done	
-/api/convert/api/prom/rules/{namespace}/{group}	interval	integer	done	
+/api/convert/api/prom/rules	Body	object	n/a	the schema's name for the answer itself
+/api/convert/api/prom/rules/{namespace}	Body	object	n/a	the schema's name for the answer itself
+/api/convert/api/prom/rules/{namespace}/{group}	interval	string	done	
 /api/convert/api/prom/rules/{namespace}/{group}	labels	object	done	
 /api/convert/api/prom/rules/{namespace}/{group}	limit	integer	done	
 /api/convert/api/prom/rules/{namespace}/{group}	name	string	done	
@@ -171,9 +171,9 @@
 /api/convert/api/prom/rules/{namespace}/{group}	rules[].keep_firing_for	string	done	
 /api/convert/api/prom/rules/{namespace}/{group}	rules[].labels	object	done	
 /api/convert/api/prom/rules/{namespace}/{group}	rules[].record	string	done	
-/api/convert/prometheus/config/v1/rules	Body	object	done	
-/api/convert/prometheus/config/v1/rules/{namespace}	Body	object	done	
-/api/convert/prometheus/config/v1/rules/{namespace}/{group}	interval	integer	done	
+/api/convert/prometheus/config/v1/rules	Body	object	n/a	the schema's name for the answer itself
+/api/convert/prometheus/config/v1/rules/{namespace}	Body	object	n/a	the schema's name for the answer itself
+/api/convert/prometheus/config/v1/rules/{namespace}/{group}	interval	string	done	
 /api/convert/prometheus/config/v1/rules/{namespace}/{group}	labels	object	done	
 /api/convert/prometheus/config/v1/rules/{namespace}/{group}	limit	integer	done	
 /api/convert/prometheus/config/v1/rules/{namespace}/{group}	name	string	done	
@@ -529,10 +529,10 @@
 /api/folders/{uid}/permissions	[].userId	integer	done	
 /api/folders/{uid}/permissions	[].userLogin	string	done	
 /api/folders/{uid}/permissions	[].userUid	string	done	
-/api/health	apiserver	string	done	
+/api/health	apiserver	string	n/a	names a part Zenith has not, a separate API server or an Enterprise build
 /api/health	commit	string	done	
 /api/health	database	string	done	
-/api/health	enterpriseCommit	string	done	
+/api/health	enterpriseCommit	string	n/a	names a part Zenith has not, a separate API server or an Enterprise build
 /api/health	version	string	done	
 /api/library-elements	result	object	done	
 /api/library-elements	result.elements	array	done	
@@ -812,7 +812,7 @@
 /api/query-history	result.queryHistory[].createdAt	integer	done	
 /api/query-history	result.queryHistory[].createdBy	integer	done	
 /api/query-history	result.queryHistory[].datasourceUid	string	done	
-/api/query-history	result.queryHistory[].queries	object	done	
+/api/query-history	result.queryHistory[].queries	array	done	
 /api/query-history	result.queryHistory[].starred	boolean	done	
 /api/query-history	result.queryHistory[].uid	string	done	
 /api/query-history	result.totalCount	integer	done	
@@ -1298,7 +1298,7 @@
 /api/v1/provisioning/alert-rules/export	contactPoints[].receivers[].uid	string	n/a	the four exports share one file type, each holds only its own part
 /api/v1/provisioning/alert-rules/export	groups	array	done	
 /api/v1/provisioning/alert-rules/export	groups[].folder	string	done	
-/api/v1/provisioning/alert-rules/export	groups[].interval	integer	done	
+/api/v1/provisioning/alert-rules/export	groups[].interval	string	done	
 /api/v1/provisioning/alert-rules/export	groups[].name	string	done	
 /api/v1/provisioning/alert-rules/export	groups[].orgId	integer	done	
 /api/v1/provisioning/alert-rules/export	groups[].rules	array	done	
@@ -1307,9 +1307,9 @@
 /api/v1/provisioning/alert-rules/export	groups[].rules[].dashboardUid	string	done	
 /api/v1/provisioning/alert-rules/export	groups[].rules[].data	array	done	
 /api/v1/provisioning/alert-rules/export	groups[].rules[].execErrState	string	done	
-/api/v1/provisioning/alert-rules/export	groups[].rules[].for	integer	done	
+/api/v1/provisioning/alert-rules/export	groups[].rules[].for	string	done	
 /api/v1/provisioning/alert-rules/export	groups[].rules[].isPaused	boolean	done	
-/api/v1/provisioning/alert-rules/export	groups[].rules[].keepFiringFor	integer	done	
+/api/v1/provisioning/alert-rules/export	groups[].rules[].keepFiringFor	string	done	
 /api/v1/provisioning/alert-rules/export	groups[].rules[].labels	object	done	
 /api/v1/provisioning/alert-rules/export	groups[].rules[].missing_series_evals_to_resolve	integer	done	
 /api/v1/provisioning/alert-rules/export	groups[].rules[].noDataState	string	done	
@@ -1404,7 +1404,7 @@
 /api/v1/provisioning/alert-rules/{uid}/export	contactPoints[].receivers[].uid	string	n/a	the four exports share one file type, each holds only its own part
 /api/v1/provisioning/alert-rules/{uid}/export	groups	array	done	
 /api/v1/provisioning/alert-rules/{uid}/export	groups[].folder	string	done	
-/api/v1/provisioning/alert-rules/{uid}/export	groups[].interval	integer	done	
+/api/v1/provisioning/alert-rules/{uid}/export	groups[].interval	string	done	
 /api/v1/provisioning/alert-rules/{uid}/export	groups[].name	string	done	
 /api/v1/provisioning/alert-rules/{uid}/export	groups[].orgId	integer	done	
 /api/v1/provisioning/alert-rules/{uid}/export	groups[].rules	array	done	
@@ -1413,9 +1413,9 @@
 /api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].dashboardUid	string	done	
 /api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].data	array	done	
 /api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].execErrState	string	done	
-/api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].for	integer	done	
+/api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].for	string	done	
 /api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].isPaused	boolean	done	
-/api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].keepFiringFor	integer	done	
+/api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].keepFiringFor	string	done	
 /api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].labels	object	done	
 /api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].missing_series_evals_to_resolve	integer	done	
 /api/v1/provisioning/alert-rules/{uid}/export	groups[].rules[].noDataState	string	done	
@@ -1586,7 +1586,7 @@
 /api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	contactPoints[].receivers[].uid	string	n/a	the four exports share one file type, each holds only its own part
 /api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups	array	done	
 /api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].folder	string	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].interval	integer	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].interval	string	done	
 /api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].name	string	done	
 /api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].orgId	integer	done	
 /api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules	array	done	
@@ -1595,9 +1595,9 @@
 /api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].dashboardUid	string	done	
 /api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].data	array	done	
 /api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].execErrState	string	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].for	integer	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].for	string	done	
 /api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].isPaused	boolean	done	
-/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].keepFiringFor	integer	done	
+/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].keepFiringFor	string	done	
 /api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].labels	object	done	
 /api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].missing_series_evals_to_resolve	integer	done	
 /api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	groups[].rules[].noDataState	string	done	
@@ -1645,8 +1645,8 @@
 /api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	policies[].routes[].routes	array	n/a	the four exports share one file type, each holds only its own part
 /api/v1/provisioning/mute-timings	[].name	string	done	
 /api/v1/provisioning/mute-timings	[].time_intervals	array	done	
-/api/v1/provisioning/mute-timings	[].time_intervals[].name	string	done	
-/api/v1/provisioning/mute-timings	[].time_intervals[].time_intervals	array	done	
+/api/v1/provisioning/mute-timings	[].time_intervals[].name	string	n/a	the published schema mixes up two types of this name, the real entry has times, weekdays and so on
+/api/v1/provisioning/mute-timings	[].time_intervals[].time_intervals	array	n/a	the published schema mixes up two types of this name, the real entry has times, weekdays and so on
 /api/v1/provisioning/mute-timings/export	apiVersion	integer	done	
 /api/v1/provisioning/mute-timings/export	contactPoints	array	n/a	the four exports share one file type, each holds only its own part
 /api/v1/provisioning/mute-timings/export	contactPoints[].name	string	n/a	the four exports share one file type, each holds only its own part
@@ -1682,8 +1682,8 @@
 /api/v1/provisioning/mute-timings/export	muteTimes[].name	string	done	
 /api/v1/provisioning/mute-timings/export	muteTimes[].orgId	integer	done	
 /api/v1/provisioning/mute-timings/export	muteTimes[].time_intervals	array	done	
-/api/v1/provisioning/mute-timings/export	muteTimes[].time_intervals[].name	string	done	
-/api/v1/provisioning/mute-timings/export	muteTimes[].time_intervals[].time_intervals	array	done	
+/api/v1/provisioning/mute-timings/export	muteTimes[].time_intervals[].name	string	n/a	the published schema mixes up two types of this name, the real entry has times, weekdays and so on
+/api/v1/provisioning/mute-timings/export	muteTimes[].time_intervals[].time_intervals	array	n/a	the published schema mixes up two types of this name, the real entry has times, weekdays and so on
 /api/v1/provisioning/mute-timings/export	policies	array	n/a	the four exports share one file type, each holds only its own part
 /api/v1/provisioning/mute-timings/export	policies[].active_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
 /api/v1/provisioning/mute-timings/export	policies[].continue	boolean	n/a	the four exports share one file type, each holds only its own part
@@ -1717,8 +1717,8 @@
 /api/v1/provisioning/mute-timings/export	policies[].routes[].routes	array	n/a	the four exports share one file type, each holds only its own part
 /api/v1/provisioning/mute-timings/{name}	name	string	done	
 /api/v1/provisioning/mute-timings/{name}	time_intervals	array	done	
-/api/v1/provisioning/mute-timings/{name}	time_intervals[].name	string	done	
-/api/v1/provisioning/mute-timings/{name}	time_intervals[].time_intervals	array	done	
+/api/v1/provisioning/mute-timings/{name}	time_intervals[].name	string	n/a	the published schema mixes up two types of this name, the real entry has times, weekdays and so on
+/api/v1/provisioning/mute-timings/{name}	time_intervals[].time_intervals	array	n/a	the published schema mixes up two types of this name, the real entry has times, weekdays and so on
 /api/v1/provisioning/mute-timings/{name}/export	apiVersion	integer	done	
 /api/v1/provisioning/mute-timings/{name}/export	contactPoints	array	n/a	the four exports share one file type, each holds only its own part
 /api/v1/provisioning/mute-timings/{name}/export	contactPoints[].name	string	n/a	the four exports share one file type, each holds only its own part
@@ -1754,8 +1754,8 @@
 /api/v1/provisioning/mute-timings/{name}/export	muteTimes[].name	string	done	
 /api/v1/provisioning/mute-timings/{name}/export	muteTimes[].orgId	integer	done	
 /api/v1/provisioning/mute-timings/{name}/export	muteTimes[].time_intervals	array	done	
-/api/v1/provisioning/mute-timings/{name}/export	muteTimes[].time_intervals[].name	string	done	
-/api/v1/provisioning/mute-timings/{name}/export	muteTimes[].time_intervals[].time_intervals	array	done	
+/api/v1/provisioning/mute-timings/{name}/export	muteTimes[].time_intervals[].name	string	n/a	the published schema mixes up two types of this name, the real entry has times, weekdays and so on
+/api/v1/provisioning/mute-timings/{name}/export	muteTimes[].time_intervals[].time_intervals	array	n/a	the published schema mixes up two types of this name, the real entry has times, weekdays and so on
 /api/v1/provisioning/mute-timings/{name}/export	policies	array	n/a	the four exports share one file type, each holds only its own part
 /api/v1/provisioning/mute-timings/{name}/export	policies[].active_time_intervals	array	n/a	the four exports share one file type, each holds only its own part
 /api/v1/provisioning/mute-timings/{name}/export	policies[].continue	boolean	n/a	the four exports share one file type, each holds only its own part
@@ -1787,19 +1787,19 @@
 /api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].receiver	string	n/a	the four exports share one file type, each holds only its own part
 /api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].repeat_interval	string	n/a	the four exports share one file type, each holds only its own part
 /api/v1/provisioning/mute-timings/{name}/export	policies[].routes[].routes	array	n/a	the four exports share one file type, each holds only its own part
-/api/v1/provisioning/policies	active_time_intervals	array	done	
-/api/v1/provisioning/policies	continue	boolean	done	
+/api/v1/provisioning/policies	active_time_intervals	array	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies	continue	boolean	n/a	the top policy takes none of these, here or in the contract's own checks
 /api/v1/provisioning/policies	group_by	array	done	
 /api/v1/provisioning/policies	group_interval	string	done	
 /api/v1/provisioning/policies	group_wait	string	done	
-/api/v1/provisioning/policies	match	object	done	
-/api/v1/provisioning/policies	match_re	object	done	
-/api/v1/provisioning/policies	matchers	array	done	
-/api/v1/provisioning/policies	matchers[].Name	string	done	
-/api/v1/provisioning/policies	matchers[].Type	integer	done	
-/api/v1/provisioning/policies	matchers[].Value	string	done	
-/api/v1/provisioning/policies	mute_time_intervals	array	done	
-/api/v1/provisioning/policies	object_matchers	array	done	
+/api/v1/provisioning/policies	match	object	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies	match_re	object	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies	matchers	array	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies	matchers[].Name	string	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies	matchers[].Type	integer	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies	matchers[].Value	string	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies	mute_time_intervals	array	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies	object_matchers	array	n/a	the top policy takes none of these, here or in the contract's own checks
 /api/v1/provisioning/policies	provenance	string	done	
 /api/v1/provisioning/policies	receiver	string	done	
 /api/v1/provisioning/policies	repeat_interval	string	done	
@@ -1842,19 +1842,19 @@
 /api/v1/provisioning/policies/export	muteTimes[].time_intervals[].name	string	n/a	the four exports share one file type, each holds only its own part
 /api/v1/provisioning/policies/export	muteTimes[].time_intervals[].time_intervals	array	n/a	the four exports share one file type, each holds only its own part
 /api/v1/provisioning/policies/export	policies	array	done	
-/api/v1/provisioning/policies/export	policies[].active_time_intervals	array	done	
-/api/v1/provisioning/policies/export	policies[].continue	boolean	done	
+/api/v1/provisioning/policies/export	policies[].active_time_intervals	array	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies/export	policies[].continue	boolean	n/a	the top policy takes none of these, here or in the contract's own checks
 /api/v1/provisioning/policies/export	policies[].group_by	array	done	
 /api/v1/provisioning/policies/export	policies[].group_interval	string	done	
 /api/v1/provisioning/policies/export	policies[].group_wait	string	done	
-/api/v1/provisioning/policies/export	policies[].match	object	done	
-/api/v1/provisioning/policies/export	policies[].match_re	object	done	
-/api/v1/provisioning/policies/export	policies[].matchers	array	done	
-/api/v1/provisioning/policies/export	policies[].matchers[].Name	string	done	
-/api/v1/provisioning/policies/export	policies[].matchers[].Type	integer	done	
-/api/v1/provisioning/policies/export	policies[].matchers[].Value	string	done	
-/api/v1/provisioning/policies/export	policies[].mute_time_intervals	array	done	
-/api/v1/provisioning/policies/export	policies[].object_matchers	array	done	
+/api/v1/provisioning/policies/export	policies[].match	object	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies/export	policies[].match_re	object	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies/export	policies[].matchers	array	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies/export	policies[].matchers[].Name	string	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies/export	policies[].matchers[].Type	integer	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies/export	policies[].matchers[].Value	string	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies/export	policies[].mute_time_intervals	array	n/a	the top policy takes none of these, here or in the contract's own checks
+/api/v1/provisioning/policies/export	policies[].object_matchers	array	n/a	the top policy takes none of these, here or in the contract's own checks
 /api/v1/provisioning/policies/export	policies[].orgId	integer	done	
 /api/v1/provisioning/policies/export	policies[].receiver	string	done	
 /api/v1/provisioning/policies/export	policies[].repeat_interval	string	done	
@@ -1864,9 +1864,9 @@
 /api/v1/provisioning/policies/export	policies[].routes[].group_by	array	done	
 /api/v1/provisioning/policies/export	policies[].routes[].group_interval	string	done	
 /api/v1/provisioning/policies/export	policies[].routes[].group_wait	string	done	
-/api/v1/provisioning/policies/export	policies[].routes[].match	object	done	
-/api/v1/provisioning/policies/export	policies[].routes[].match_re	object	done	
-/api/v1/provisioning/policies/export	policies[].routes[].matchers	array	done	
+/api/v1/provisioning/policies/export	policies[].routes[].match	object	n/a	read, and answered as object_matchers
+/api/v1/provisioning/policies/export	policies[].routes[].match_re	object	n/a	read, and answered as object_matchers
+/api/v1/provisioning/policies/export	policies[].routes[].matchers	array	n/a	read, and answered as object_matchers
 /api/v1/provisioning/policies/export	policies[].routes[].mute_time_intervals	array	done	
 /api/v1/provisioning/policies/export	policies[].routes[].object_matchers	array	done	
 /api/v1/provisioning/policies/export	policies[].routes[].receiver	string	done	
