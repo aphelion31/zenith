@@ -222,7 +222,7 @@ async fn change(
             message: Some("Arranged panels".into()),
             overwrite: false,
         };
-        store::save(me, State(pool), Json(save)).await?;
+        let _ = store::save(me, State(pool), Json(save)).await?;
         Ok::<_, Error>(())
     };
     match done.await {
