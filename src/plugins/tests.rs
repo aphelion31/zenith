@@ -1,5 +1,7 @@
 use std::io::{Cursor, Write as _};
 
+use axum::http::{HeaderMap, header};
+
 use pgp::{
     composed::{CleartextSignedMessage, KeyType, SecretKeyParamsBuilder, SignedSecretKey},
     crypto::ecc_curve::ECCCurve,
@@ -132,15 +134,110 @@ async fn an_unsigned_plugin_is_installed_only_when_named(pool: PgPool) {
     let key = key();
     let archive = zipped(&[("plugin.json", PANEL), ("module.js", "define([])")]);
     let (no, yes) = (policy(&key, &[]), policy(&key, &["acme-clock-panel"]));
-    assert!(install(&pool, &no, "acme-clock-panel", &archive).await.is_err());
-    assert!(install(&pool, &yes, "acme-other-panel", &archive).await.is_err());
-    let done = install(&pool, &yes, "acme-clock-panel", &archive).await.unwrap();
+    assert!(install(&pool, &no, Some("acme-clock-panel"), &archive).await.is_err());
+    assert!(install(&pool, &yes, Some("acme-other-panel"), &archive).await.is_err());
+    let done = install(&pool, &yes, Some("acme-clock-panel"), &archive).await.unwrap();
     assert_eq!(done["signature"], "unsigned");
     // Again is an update.
-    install(&pool, &yes, "acme-clock-panel", &archive).await.unwrap();
+    install(&pool, &yes, Some("acme-clock-panel"), &archive).await.unwrap();
     let kept: i64 = sqlx::query_scalar("SELECT count(*) FROM plugin")
         .fetch_one(&pool)
         .await
         .unwrap();
     assert_eq!(kept, 1);
+}
+
+const APP: &str = r#"{"id":"acme-desk-app","type":"app","name":"Desk","info":{"logos":{"small":"img/a.svg"}},
+    "routes":[{"path":"x","url":"https://x.example"}]}"#;
+const INNER: &str = r#"{"id":"acme-inner-panel","type":"panel","name":"Inner","info":{"version":"1.0.0"}}"#;
+
+#[sqlx::test]
+async fn installed_files_and_settings_reach_the_frontend(pool: PgPool) {
+    let key = key();
+    let yes = policy(&key, &["acme-desk-app", "acme-inner-panel"]);
+    let archive = zipped(&[
+        ("desk/plugin.json", APP),
+        ("desk/module.js", "define([])"),
+        ("desk/img/a.svg", "<svg/>"),
+        ("desk/page.html", "<p>"),
+        ("desk/inner/plugin.json", INNER),
+    ]);
+    install(&pool, &yes, None, &archive).await.unwrap();
+    // A plugin may not take the id of one inside another.
+    let taken = zipped(&[("plugin.json", INNER)]);
+    assert!(install(&pool, &yes, None, &taken).await.is_err());
+
+    let org: i64 = sqlx::query_scalar("INSERT INTO org (name) VALUES ('plugins') RETURNING id")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let all = catalog::installed(&pool, &yes, org).await.unwrap();
+    assert_eq!(all[0]["module"], "public/plugins/acme-desk-app/module.js");
+    assert_eq!(
+        all[0]["info"]["logos"]["small"],
+        "public/plugins/acme-desk-app/img/a.svg"
+    );
+    assert_eq!(all[0]["loadingStrategy"], "script");
+    assert_eq!(all[0]["enabled"], false);
+    assert!(all[0].get("routes").is_none());
+    assert_eq!(all[1]["baseUrl"], "public/plugins/acme-desk-app/inner");
+    // Unsigned and no longer named: neither listed nor served.
+    assert!(
+        catalog::installed(&pool, &policy(&key, &[]), org)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    let file = async |policy: &Policy, name: &str, tag: Option<&str>| {
+        let mut asked = HeaderMap::new();
+        if let Some(tag) = tag {
+            asked.insert(header::IF_NONE_MATCH, tag.parse().unwrap());
+        }
+        files::file_of(&pool, policy, "acme-desk-app", name, &asked).await
+    };
+    let found = file(&yes, "module.js", None).await.unwrap();
+    assert_eq!(found.headers()[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+    assert_eq!(found.headers()[header::CONTENT_TYPE], "text/javascript; charset=utf-8");
+    let tag = found.headers()[header::ETAG].to_str().unwrap().to_owned();
+    assert_eq!(
+        axum::body::to_bytes(found.into_body(), 100).await.unwrap(),
+        "define([])"
+    );
+    assert_eq!(file(&yes, "module.js", Some(&tag)).await.unwrap().status(), 304);
+    let drawing = file(&yes, "img/a.svg", None).await.unwrap();
+    assert!(
+        drawing.headers()[header::CONTENT_SECURITY_POLICY]
+            .to_str()
+            .unwrap()
+            .starts_with("sandbox")
+    );
+    let page = file(&yes, "page.html", None).await.unwrap();
+    assert_eq!(page.headers()[header::CONTENT_DISPOSITION], "attachment");
+    for gone in ["none.js", "../module.js"] {
+        assert!(file(&yes, gone, None).await.is_err(), "{gone}");
+    }
+    assert!(file(&policy(&key, &[]), "module.js", None).await.is_err());
+
+    let sealed = crate::data::Key::from_env();
+    let chosen = serde_json::from_value(json!({ "enabled": true, "jsonData": { "a": 1 },
+        "secureJsonData": { "token": "secret" } }))
+    .unwrap();
+    catalog::save(&pool, org, "acme-desk-app", &sealed, chosen)
+        .await
+        .unwrap();
+    let kept = catalog::settings(&pool, &yes, org, "acme-desk-app", &sealed)
+        .await
+        .unwrap();
+    assert_eq!((&kept["enabled"], &kept["jsonData"]["a"]), (&json!(true), &json!(1)));
+    assert_eq!(kept["secureJsonFields"], json!({ "token": true }));
+    assert!(!kept.to_string().contains("secret\""));
+}
+
+#[test]
+fn plugin_files_are_routed_beside_the_frontend_files() {
+    // The router refuses at once two routes it cannot tell apart.
+    let _: axum::Router = axum::Router::new()
+        .route("/public/{*file}", axum::routing::get(async || {}))
+        .route("/public/plugins/{id}/{*file}", axum::routing::get(async || {}));
 }

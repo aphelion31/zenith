@@ -27,6 +27,7 @@ pub(crate) const OUTSIDE: &[(&str, &str, &str)] = &[
     ("GET", "/avatar/{hash}", "-:shell"),
     ("GET", "/public/{*file}", "-:shell"),
     ("GET", "/public/img/attachments/{name}", "-:open"),
+    ("GET", "/public/plugins/{id}/{*file}", "-:shell"),
     ("POST", "/ofrep/v1/evaluate/flags", "-:shell"),
     ("GET", "/goto/{uid}", "-:own"),
     ("GET", "/render/d/{uid}/{slug}", "dashboards:read"),
