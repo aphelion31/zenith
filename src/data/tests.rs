@@ -383,6 +383,29 @@ async fn loki_answers_in_dataplane_form_when_asked(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn prometheus_heatmaps_stay_cumulative_for_the_frontend(pool: PgPool) {
+    let bucket = |le: &str, count: &str| json!({ "metric": { "le": le }, "values": [[1700000000, count]] });
+    let (url, _) = stub(json!({ "status": "success", "data": { "resultType": "matrix",
+        "result": [bucket("1", "3"), bucket("+Inf", "5")] } }))
+    .await;
+    let uid = create(&pool, json!({ "name": "P", "type": "prometheus", "url": url })).await;
+    let (status, out) = query(
+        &pool,
+        json!([{ "refId": "A", "datasource": { "uid": uid }, "expr": "h_bucket", "format": "heatmap",
+                 "legendFormat": "{{le}}" }]),
+    )
+    .await;
+    assert_eq!(status, 200, "{out}");
+    let frames = &out["results"]["A"]["frames"];
+    assert_eq!(frames[1]["data"]["values"][1], json!([5.0]), "{out}");
+    assert!(frames[1]["schema"].get("name").is_none(), "{out}");
+    assert_eq!(
+        frames[1]["schema"]["fields"][1]["config"]["displayNameFromDS"], "+Inf",
+        "{out}"
+    );
+}
+
+#[sqlx::test]
 async fn loki_and_prometheus_resources_reach_their_api(pool: PgPool) {
     let (url, seen) = stub(json!({ "status": "success", "data": [] })).await;
     let loki = create(&pool, json!({ "name": "L", "type": "loki", "url": url })).await;
@@ -698,7 +721,14 @@ async fn graphite_targets(pool: PgPool) {
     .await;
     let source = json!({ "type": "graphite", "url": url });
     let out = roundtrip(&pool, source, json!({ "target": "aliasByNode(servers.*.cpu, 1)" })).await;
-    assert_eq!(out["results"]["A"]["frames"][0]["schema"]["name"], "cpu");
+    // The shape of upstream's `successful_single_query_with_tags` golden file.
+    let schema = &out["results"]["A"]["frames"][0]["schema"];
+    assert_eq!(schema["name"], "", "{out}");
+    assert_eq!(schema["meta"]["type"], "timeseries-multi", "{out}");
+    assert_eq!(schema["fields"][0]["name"], "time", "{out}");
+    assert_eq!(schema["fields"][1]["name"], "value", "{out}");
+    assert_eq!(schema["fields"][1]["labels"], json!({ "name": "cpu" }), "{out}");
+    assert_eq!(schema["fields"][1]["config"]["displayNameFromDS"], "cpu", "{out}");
     assert_eq!(
         values(&out, "A"),
         json!([[1700000000000_i64, 1700000010000_i64], [1.5, null]])

@@ -264,7 +264,7 @@ pub async fn handle(
     let asked: Vec<&str> = request.queries.iter().filter_map(source_uid).collect();
     let kinds: Vec<(String, String, Value)> = sqlx::query_as(
         "SELECT uid, kind, json_data FROM data_source WHERE org_id = $1 AND uid = ANY($2)
-         AND kind IN ('loki', 'prometheus')",
+         AND kind IN ('loki', 'prometheus', 'graphite')",
     )
     .bind(me.org_id)
     .bind(&asked)
@@ -281,6 +281,18 @@ pub async fn handle(
             Some((ref_id, dataplane::Shape::new(kind, json_data, query, range)))
         })
         .collect();
+    // The frontend takes the bounds of a heatmap apart itself, so it gets the counts as they are.
+    // The shapes above keep the format that was asked for.
+    for query in &mut request.queries {
+        let prometheus = source_uid(query).is_some_and(|uid| {
+            kinds
+                .iter()
+                .any(|(found, kind, _)| found == uid && kind == "prometheus")
+        });
+        if prometheus && query["format"] == "heatmap" {
+            query["format"] = json!("time_series");
+        }
+    }
     let mut results = run_for(&pool, &me, std::mem::take(&mut request.queries), range).await?;
     if !request.transformations.is_empty()
         && let Err(message) = transform_results(&mut results, &request.transformations)
