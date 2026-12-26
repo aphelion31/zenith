@@ -490,6 +490,7 @@ where
         return Ok(());
     }
     let receiver = note.receiver.clone();
+    let started = std::time::Instant::now();
     let outcome = tokio::time::timeout(
         TIMEOUT,
         deliver(stored.org_id, stored.integration.clone(), note.clone()),
@@ -498,7 +499,20 @@ where
     .unwrap_or_else(|_| Err("The contact point did not answer in time".into()));
     let error = outcome.as_ref().err().map_or("", String::as_str);
     // The message is out by now: failing here would send it again.
-    if let Err(problem) = deliveries::record(pool, stored.org_id, &stored.integration, &note, now, error).await {
+    let duration_ns = i64::try_from(started.elapsed().as_nanos()).unwrap_or(i64::MAX);
+    if let Err(problem) = deliveries::record(
+        pool,
+        stored.org_id,
+        &stored.integration,
+        &note,
+        now,
+        error,
+        &stored.key,
+        duration_ns,
+        stored.attempts > 0,
+    )
+    .await
+    {
         tracing::warn!(error = %problem, "notification history was not stored");
     }
     if let Err(problem) = deliveries::push(pool, stored.org_id, &stored.integration, &note, now, error).await {
@@ -699,6 +713,14 @@ mod tests {
                 .unwrap();
         assert!(labels.unwrap().is_object());
 
+        let metadata: (Option<String>, Option<i64>, Option<bool>) =
+            sqlx::query_as("SELECT group_key, duration_ns, retry FROM notification_history ORDER BY at LIMIT 1")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert!(metadata.0.is_some());
+        assert!(metadata.1.is_some_and(|n| n >= 0));
+        assert_eq!(metadata.2, Some(false));
         let history = "/api/v1/notifications/history";
         let (status, all) = call(&pool, "GET", history, ADMIN, None).await;
         assert_eq!((status, all.as_array().map(Vec::len)), (200, Some(2)), "{all}");
