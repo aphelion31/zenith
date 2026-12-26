@@ -132,7 +132,7 @@ pub(crate) async fn create(
     Path(uid): Path<String>,
     Json(new): Json<Settings>,
 ) -> Result<Json<Value>, Error> {
-    me.require_editor()?;
+    me.require_org_admin()?;
     new.check()?;
     let dashboard = permissions::dashboard(&pool, &me, &uid, permissions::EDIT).await?;
     refuse_restricted(&pool, dashboard, &new).await?;
@@ -168,7 +168,7 @@ pub(crate) async fn update(
     Path((uid, link)): Path<(String, String)>,
     Json(new): Json<Settings>,
 ) -> Result<Json<Value>, Error> {
-    me.require_editor()?;
+    me.require_org_admin()?;
     new.check()?;
     let dashboard = permissions::dashboard(&pool, &me, &uid, permissions::EDIT).await?;
     refuse_restricted(&pool, dashboard, &new).await?;
@@ -205,7 +205,7 @@ pub(crate) async fn remove(
     State(pool): State<PgPool>,
     Path((uid, link)): Path<(String, String)>,
 ) -> Result<Json<Value>, Error> {
-    me.require_editor()?;
+    me.require_org_admin()?;
     let dashboard = permissions::dashboard(&pool, &me, &uid, permissions::EDIT).await?;
     let deleted = sqlx::query("DELETE FROM public_dashboard WHERE org_id = $1 AND dashboard_id = $2 AND uid = $3")
         .bind(me.org_id)

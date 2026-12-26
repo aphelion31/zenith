@@ -244,7 +244,7 @@ async fn table_query(
         Values::Number(v) => v[row].map(|n| n.to_string()),
         Values::Bool(v) => v[row].map(|b| b.to_string()),
         Values::Time(v) => v[row].map(|t| t.to_string()),
-        Values::Nested(_) => None,
+        Values::Json(_) | Values::Nested(_) => None,
     };
     let named = |chosen: &Value, usual: &str| {
         let chosen = chosen

@@ -8,7 +8,13 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const locales = join(process.argv[2], 'public/locales');
-const product = /\bGrafana\b(?![ -](Cloud|Labs|Enterprise|OnCall|Incident|IRM|SIFT|Assistant|Play|Alloy|Agent|Faro|Pro)\b)/g;
+// No site of that name is ours.
+const foreign = (file, text) => {
+  if (/\bZenith\.com\b/i.test(text)) throw new Error(`${file}: names a site that is not Zenith's`);
+  return text;
+};
+// "Grafana.com" is the real site dashboards are imported from, so it keeps its name.
+const product = /\bGrafana\b(?!\.com\b)(?![ -](Cloud|Labs|Enterprise|OnCall|Incident|IRM|SIFT|Assistant|Play|Alloy|Agent|Faro|Pro)\b)/g;
 const named = (value) => {
   if (typeof value === 'string') return value.replace(product, 'Zenith');
   return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, named(inner)]));
@@ -17,7 +23,7 @@ for (const locale of readdirSync(locales)) {
   const file = join(locales, locale, 'grafana.json');
   // Some folders there hold texts of editions this build does not carry.
   if (!existsSync(file)) continue;
-  writeFileSync(file, `${JSON.stringify(named(JSON.parse(readFileSync(file, 'utf8'))), null, 2)}\n`);
+  writeFileSync(file, foreign(file, `${JSON.stringify(named(JSON.parse(readFileSync(file, 'utf8'))), null, 2)}\n`));
 }
 
 // English is not read from those files: each `t('key', 'text')` carries its own.
@@ -31,6 +37,7 @@ for (const root of ['public/app', 'packages/grafana-ui/src']) {
     const after = before
       .replace(call, (_, head, text) => head + text.replace(product, 'Zenith'))
       .replace(trans, (block) => block.replace(product, 'Zenith'));
+    foreign(file, after);
     if (after !== before) writeFileSync(file, after);
   }
 }
@@ -102,11 +109,15 @@ swap(
 // The device id library reports how it is used to its maker. Zenith never calls out.
 swap('public/app/core/services/backend_srv.ts', 'FingerprintJS.load()', 'FingerprintJS.load({ monitoring: false })');
 
-// The mascot wears the upstream logo, so every picture of it becomes Zenith's mark.
-const mark = readFileSync(join(import.meta.dirname, '../static/zenith-mark.svg'), 'utf8')
-  .replace('<svg ', '<svg width="120" height="120" ');
+// The mascot wears the upstream logo, so every picture of it becomes Zenith's mark. Each keeps the
+// size of the picture it replaces, so that nothing around it moves.
+const mark = readFileSync(join(import.meta.dirname, '../static/zenith-mark.svg'), 'utf8');
 for (const root of ['public/img', 'packages/grafana-ui/src']) {
   for (const name of readdirSync(join(process.argv[2], root), { recursive: true })) {
-    if (/grot[^/]*\.svg$/i.test(name)) writeFileSync(join(process.argv[2], root, name), mark);
+    if (!/grot[^/]*\.svg$/i.test(name)) continue;
+    const file = join(process.argv[2], root, name);
+    const [tag] = readFileSync(file, 'utf8').match(/<svg\b[^>]*>/);
+    const size = tag.match(/\b(width|height|viewBox)="[^"]*"/g).join(' ');
+    writeFileSync(file, `<svg xmlns="http://www.w3.org/2000/svg" ${size}>${mark}</svg>\n`);
   }
 }

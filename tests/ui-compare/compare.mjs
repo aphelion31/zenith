@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 import { PNG } from 'pngjs';
 import pixelmatch from 'pixelmatch';
-import { mkdir, writeFile, appendFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, appendFile } from 'node:fs/promises';
 
 const routes = [
   '/', '/dashboards', '/dashboards/f/compare-folder', '/d/compare-dashboard/comparison-dashboard',
@@ -60,8 +60,9 @@ try {
             let visibleText = [];
             const errors = [];
             const requests = [];
+            const crashes = [];
             page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
-            page.on('pageerror', (error) => errors.push(error.message));
+            page.on('pageerror', (error) => { errors.push(error.message); crashes.push(error.message); });
             page.on('response', (response) => { if (response.status() >= 400) requests.push(`${response.status()} ${response.url()}`); });
             page.on('requestfailed', (request) => requests.push(`failed ${request.url()}`));
             const external = new Set();
@@ -73,7 +74,11 @@ try {
             });
             await page.route('**/*', async (route) => {
               const url = new URL(route.request().url());
-              if (['http:', 'https:'].includes(url.protocol) && url.origin !== servers[side]) {
+              // The list of visited pages is written when a tab closes, so what the home page
+              // shows of it depends on timing. Both sides read an empty one.
+              if (url.pathname.includes('/user-storage/grafana-page-history')) {
+                await route.fulfill({ status: 404, json: { kind: 'Status', code: 404 } });
+              } else if (['http:', 'https:'].includes(url.protocol) && url.origin !== servers[side]) {
                 await route.abort('blockedbyclient');
               } else {
                 await route.continue();
@@ -104,7 +109,7 @@ try {
                     }
                   });
                   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-                  while (walker.nextNode()) walker.currentNode.nodeValue = walker.currentNode.nodeValue.replace(/Grafana/g, 'Zenith');
+                  while (walker.nextNode()) walker.currentNode.nodeValue = walker.currentNode.nodeValue.replace(/Grafana(?!\.com)/g, 'Zenith');
                 });
                 await page.evaluate(() => Promise.all([...document.images].map((img) => img.decode().catch(() => {}))));
               }
@@ -124,7 +129,7 @@ try {
               errors.push(`navigation: ${error.message}`);
               images.push(null);
             }
-            observations.push({ errors, requests, external: [...external], text: visibleText ?? [] });
+            observations.push({ errors, requests, crashes, external: [...external], text: visibleText ?? [] });
             await page.close();
           }
           let pixels = null;
@@ -160,6 +165,19 @@ for (const row of rows) {
 }
 await writeFile(`${output}/report.md`, lines.join('\n') + '\n');
 if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
-// Rendering noise: equal Grafana servers differed by at most 27 of 1.3 million pixels.
-const noiseFloor = 40;
-if (rows.some((row) => row.pixels === null || row.pixels > noiseFloor)) process.exitCode = 1;
+// Red means something got worse: a page that could not be captured, that crashed only on Zenith,
+// or that differs by more than the limit recorded for it. Rendering noise between equal Grafana
+// servers was at most 27 pixels, so a page without a limit of its own is allowed 40.
+const limits = JSON.parse(await readFile(new URL('limits.json', import.meta.url)));
+const failures = [];
+for (const row of rows) {
+  const where = `${row.route.split('?')[0]} ${row.theme} ${row.width}`;
+  const limit = limits[row.route.split('?')[0]]?.[row.width] ?? 40;
+  const crashes = row.observations[1].crashes.filter((crash) => !row.observations[0].crashes.includes(crash));
+  if (row.pixels === null) failures.push(`${where}: capture failed`);
+  else if (row.pixels > limit) failures.push(`${where}: ${row.pixels} pixels differ, limit ${limit}`);
+  if (crashes.length) failures.push(`${where}: page error ${crashes[0].split('\n')[0]}`);
+}
+console.log(failures.join('\n') || 'Every page is within its limit');
+if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, `\n${failures.join('\n\n')}\n`);
+if (failures.length) process.exitCode = 1;
