@@ -104,6 +104,10 @@ async fn receivers(pool: &PgPool, me: &Session) -> Result<Vec<Value>, Error> {
     let marks = provenance(pool, me.org_id, "contact").await?;
     let (routes, rules) = uses(pool, me.org_id).await?;
     let found = contact_points::receivers(pool, me.org_id).await?;
+    let mut levels = std::collections::HashMap::new();
+    for title in found.keys() {
+        levels.insert(title.clone(), contact_points::level(me, pool, title).await?);
+    }
     Ok(found
         .into_iter()
         .map(|(title, integrations)| {
@@ -111,6 +115,14 @@ async fn receivers(pool: &PgPool, me: &Session) -> Result<Vec<Value>, Error> {
             let spec = json!({ "title": title, "integrations": integrations });
             let mut made = resource(me, "Receiver", &URL_SAFE_NO_PAD.encode(&title), from, spec);
             let notes = &mut made["metadata"]["annotations"];
+            let may = levels.get(&title).copied().unwrap_or(0);
+            if may >= 2 {
+                notes["grafana.com/access/canWrite"] = json!("true");
+                notes["grafana.com/access/canDelete"] = json!("true");
+            }
+            if may >= 4 {
+                notes["grafana.com/access/canAdmin"] = json!("true");
+            }
             notes["grafana.com/inUse/routes"] = json!(routes.get(&title).unwrap_or(&0).to_string());
             notes["grafana.com/inUse/rules"] = json!(rules.get(&title).unwrap_or(&0).to_string());
             notes["grafana.com/canUse"] = json!("true");
@@ -291,7 +303,10 @@ const TAKEN: Error = Error::new(StatusCode::CONFLICT, "A resource of this name e
 /// The resource a change is about. Refused for what provisioning made, and for a writer who read an
 /// older version.
 async fn changeable(pool: &PgPool, me: &Session, plural: &str, name: &str, read: &str) -> Result<Value, Error> {
-    me.require_editor()?;
+    // A contact point has permissions of its own, which the change itself asks for.
+    if plural != "receivers" {
+        me.require_editor()?;
+    }
     let found = find(pool, me, plural, name).await?;
     if plural == "inhibitionrules" || found["metadata"]["annotations"]["grafana.com/provenance"] != "none" {
         return Err(Error::new(
