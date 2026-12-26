@@ -116,9 +116,12 @@ async fn receivers(pool: &PgPool, me: &Session) -> Result<Vec<Value>, Error> {
             let mut made = resource(me, "Receiver", &URL_SAFE_NO_PAD.encode(&title), from, spec);
             let notes = &mut made["metadata"]["annotations"];
             let may = levels.get(&title).copied().unwrap_or(0);
-            if may >= 2 {
-                notes["grafana.com/access/canWrite"] = json!("true");
-                notes["grafana.com/access/canDelete"] = json!("true");
+            // `resource` goes by the org role, which may have lost this.
+            for mark in ["grafana.com/access/canWrite", "grafana.com/access/canDelete"] {
+                match may >= 2 {
+                    true => notes[mark] = json!("true"),
+                    false => _ = notes.as_object_mut().and_then(|notes| notes.remove(mark)),
+                }
             }
             if may >= 4 {
                 notes["grafana.com/access/canAdmin"] = json!("true");

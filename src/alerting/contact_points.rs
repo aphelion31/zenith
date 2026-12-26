@@ -262,7 +262,9 @@ pub async fn create(
     State(pool): State<PgPool>,
     Json(mut point): Json<ContactPoint>,
 ) -> Result<(StatusCode, Json<Value>), Error> {
-    crate::access::editor_or(&me, &pool, "alert.notifications:write").await?;
+    if !every(&me, &pool).await?.0 {
+        return Err(refused());
+    }
     allowed(&pool, &point.kind).await?;
     if !valid_uid(&point.uid) {
         return Err(Error::new(
@@ -392,15 +394,31 @@ pub async fn remove(me: Session, State(pool): State<PgPool>, Path(uid): Path<Str
     Ok(StatusCode::ACCEPTED)
 }
 
+/// Whether the session may change every contact point, by its org role unless that was taken from
+/// it, or by a custom role. Also whether its role lost it.
+async fn every(me: &Session, pool: &PgPool) -> Result<(bool, bool), Error> {
+    const WRITE: &str = "alert.notifications:write";
+    let lost: bool = sqlx::query_scalar("SELECT role_removed($1, $2, $3, ARRAY[$4])")
+        .bind(me.org_id)
+        .bind(&me.org_role)
+        .bind(me.account_id)
+        .bind(WRITE)
+        .fetch_one(pool)
+        .await?;
+    let by_role = !lost && me.require_editor().is_ok();
+    Ok((by_role || crate::access::granted(me, pool, WRITE, "").await?, lost))
+}
+
 /// What the session may do with one contact point: 0 nothing, 2 change it, 4 also say who may. The
 /// org role or a custom role gives that for all of them, a permission on the contact point for one.
 pub(crate) async fn level(me: &Session, pool: &PgPool, name: &str) -> Result<i32, Error> {
-    if me.org_role == "Admin" {
+    let (all, lost) = every(me, pool).await?;
+    let admin = me.org_role == "Admin";
+    if admin && !lost {
         return Ok(4);
     }
-    let all = crate::access::editor_or(me, pool, "alert.notifications:write")
-        .await
-        .is_ok();
+    // An Admin who lost it keeps only what names them or their teams.
+    let role = if admin { "" } else { me.org_role.as_str() };
     let own: Option<i32> = sqlx::query_scalar(
         "SELECT resource_level(org_id, 'receivers', id, $3, $4) FROM receiver_resource
          WHERE org_id = $1 AND name = $2",
@@ -408,27 +426,25 @@ pub(crate) async fn level(me: &Session, pool: &PgPool, name: &str) -> Result<i32
     .bind(me.org_id)
     .bind(name)
     .bind(me.account_id)
-    .bind(&me.org_role)
+    .bind(role)
     .fetch_optional(pool)
     .await?;
     Ok(own.unwrap_or(0).max(if all { 2 } else { 0 }))
 }
 
+fn refused() -> Error {
+    Error::new(StatusCode::FORBIDDEN, "You may not change this contact point")
+}
+
 /// Refuses unless the session may change this contact point. Says whether it may change any.
 async fn permit(me: &Session, pool: &PgPool, name: &str) -> Result<bool, Error> {
-    if crate::access::editor_or(me, pool, "alert.notifications:write")
-        .await
-        .is_ok()
-    {
+    if every(me, pool).await?.0 {
         return Ok(true);
     }
     if level(me, pool, name).await? >= 2 {
         return Ok(false);
     }
-    Err(Error::new(
-        StatusCode::FORBIDDEN,
-        "You may not change this contact point",
-    ))
+    Err(refused())
 }
 
 /// The integrations of every receiver by name, as the pages of the frontend read them: a credential
@@ -560,7 +576,8 @@ pub async fn save_receiver(
             ));
         }
         Some(_) => {}
-        None => crate::access::editor_or(me, pool, "alert.notifications:write").await?,
+        None if !every(me, pool).await?.0 => return Err(refused()),
+        None => {}
     }
     let all = rows(pool, me.org_id).await?;
     let before: Vec<&Row> = all.iter().filter(|row| Some(row.name.as_str()) == old).collect();

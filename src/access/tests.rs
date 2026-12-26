@@ -1387,3 +1387,33 @@ async fn a_permission_on_one_contact_point_changes_that_one_only(pool: PgPool) {
     assert_eq!(status(&pool, "POST", points, ROOT, point("ops", "ops")).await, 202);
     assert_eq!(status(&pool, "PUT", ops, USER, point("ops", "ops")).await, 403);
 }
+
+#[sqlx::test]
+async fn an_admin_who_lost_writing_notifications_changes_no_contact_point(pool: PgPool) {
+    let id = viewer(&pool).await;
+    sqlx::query("UPDATE org_member SET role = 'Admin' WHERE account_id = $1")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let body = json!({ "uid": "ops", "name": "ops", "type": "webhook", "settings": { "url": "http://127.0.0.1:1" } });
+    root(&pool, "POST", "/api/v1/provisioning/contact-points", body.clone()).await;
+    let base = "/apis/notifications.alerting.grafana.app/v1beta1/namespaces/default/receivers";
+    let ops = format!("{base}/b3Bz");
+    let marks = |of: &Value| {
+        ["canWrite", "canDelete", "canAdmin"]
+            .map(|may| of["metadata"]["annotations"][format!("grafana.com/access/{may}")] == "true")
+    };
+    let before = call(&pool, "GET", &ops, USER, None).await.1;
+    assert_eq!(marks(&before), [true; 3]);
+
+    take(&pool, "admin", &["alert.notifications:write"]).await;
+    let after = call(&pool, "GET", &ops, USER, None).await.1;
+    assert_eq!(marks(&after), [false; 3]);
+    let one = "/api/v1/provisioning/contact-points/ops";
+    assert_eq!(status(&pool, "PUT", one, USER, body.clone()).await, 403);
+    assert_eq!(status(&pool, "DELETE", one, USER, Value::Null).await, 403);
+    assert_eq!(status(&pool, "PUT", &ops, USER, after.clone()).await, 403);
+    let trial = json!({ "integration": { "type": "webhook", "settings": { "url": "http://127.0.0.1:1" } } });
+    assert_eq!(status(&pool, "POST", &format!("{ops}/test"), USER, trial).await, 403);
+}
