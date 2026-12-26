@@ -45,17 +45,15 @@ async fn import_alertmanager(
 ) -> Result<(StatusCode, Json<Value>), Error> {
     crate::access::require(&me, &pool, "alert.notifications:write").await?;
     let sent = document(&pool, &body).await?;
-    if sent["template_files"]
-        .as_object()
-        .is_some_and(|files| !files.is_empty())
-    {
-        return Err(refuse(
-            "Template files are not imported, add them as notification templates",
-        ));
-    }
     let Some(config) = sent["alertmanager_config"].as_str() else {
         return Err(refuse("The body needs alertmanager_config"));
     };
+    // With template files the importer reads the whole body, which holds both.
+    let whole = sent["template_files"]
+        .as_object()
+        .is_some_and(|files| !files.is_empty())
+        .then(|| sent.to_string());
+    let config = whole.as_deref().unwrap_or(config);
     // One label pair picks the imported policy, by default the name of the configuration.
     let matcher = text(&headers, "x-grafana-alerting-merge-matchers");
     let (label, value) = match matcher.split_once('=') {
@@ -65,11 +63,21 @@ async fn import_alertmanager(
             text(&headers, "x-grafana-alerting-config-identifier"),
         ),
     };
+    let identifier = text(&headers, "x-grafana-alerting-config-identifier");
+    // The preview of a promote sends the summary back, which is already in place.
+    if text(&headers, "x-grafana-alerting-dry-run") == "true"
+        && text(&headers, "x-grafana-alerting-promote") == "true"
+        && staged::summary(&pool, me.org_id)
+            .await?
+            .is_some_and(|staged| staged["identifier"] == identifier)
+    {
+        return Ok(success());
+    }
     if text(&headers, "x-grafana-alerting-dry-run") == "true" {
         alertmanager::check(&me, &pool, config, label.trim(), value.trim()).await?;
     } else {
         let (org_id, value) = (me.org_id, value.trim());
-        let (points, timings) = alertmanager::import(me, pool.clone(), config, label.trim(), value).await?;
+        let (points, timings, templates) = alertmanager::import(me, pool.clone(), config, label.trim(), value).await?;
         // Until it is promoted, what came with the import is read only on the pages.
         if text(&headers, "x-grafana-alerting-promote") != "true" {
             let identifier = match text(&headers, "x-grafana-alerting-config-identifier") {
@@ -78,6 +86,15 @@ async fn import_alertmanager(
             };
             provenance::mark(&pool, org_id, "contact", &points, "converted_prometheus", identifier).await?;
             provenance::mark(&pool, org_id, "mute", &timings, "converted_prometheus", identifier).await?;
+            provenance::mark(
+                &pool,
+                org_id,
+                "template",
+                &templates,
+                "converted_prometheus",
+                identifier,
+            )
+            .await?;
             let route = [format!("{}={value}", label.trim())];
             provenance::mark(&pool, org_id, "route", &route, "converted_prometheus", identifier).await?;
         }
@@ -110,7 +127,10 @@ async fn promote(
 
 pub fn router() -> Router<AppState> {
     let base = Router::new()
-        .route("/api/convert/api/v1/alerts", post(import_alertmanager))
+        .route(
+            "/api/convert/api/v1/alerts",
+            post(import_alertmanager).delete(staged::revert),
+        )
         .route("/api/convert/api/v1/alerts/{identifier}/promote", post(promote));
     PREFIXES.iter().fold(base, |router, prefix| {
         router
@@ -666,7 +686,7 @@ async fn stored(
     let rows: Vec<(String, String, Value)> = sqlx::query_as(
         "SELECT f.title, r.rule_group, r.prometheus
          FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
-         WHERE r.org_id = $1 AND r.prometheus IS NOT NULL AND access_level(NULL, f.id, $2, $3) > 0
+         WHERE r.org_id = $1 AND r.prometheus IS NOT NULL AND may_rules(f.id, $2, $3, 'alert.rules:read')
            AND ($4::text IS NULL OR f.title = $4) AND ($5::text IS NULL OR r.rule_group = $5)
          ORDER BY f.title, f.id, r.rule_group, r.position",
     )
@@ -742,7 +762,7 @@ async fn delete(
     me.require_editor()?;
     let folders: Vec<String> = sqlx::query_scalar(
         "SELECT DISTINCT f.uid FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
-         WHERE r.org_id = $1 AND r.prometheus IS NOT NULL AND access_level(NULL, f.id, $2, $3) > 0
+         WHERE r.org_id = $1 AND r.prometheus IS NOT NULL AND may_rules(f.id, $2, $3, 'alert.rules:read')
            AND f.title = $4 AND ($5::text IS NULL OR r.rule_group = $5)",
     )
     .bind(me.org_id)
@@ -756,7 +776,7 @@ async fn delete(
         return Err(NO_SUCH_RULES);
     }
     for folder in &folders {
-        rules::require_folder(pool, me, folder, EDIT).await?;
+        rules::require_folder(pool, me, folder, rules::Verb::Delete).await?;
     }
     sqlx::query(
         "DELETE FROM alert_rule WHERE org_id = $1 AND prometheus IS NOT NULL AND folder_uid = ANY($2)
@@ -787,5 +807,6 @@ async fn delete_group(
 }
 
 pub mod alertmanager;
+pub(crate) mod staged;
 #[cfg(test)]
 pub(crate) mod tests;

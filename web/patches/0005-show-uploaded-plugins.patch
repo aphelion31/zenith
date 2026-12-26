@@ -1,0 +1,30 @@
+diff --git a/public/app/features/plugins/admin/routes.tsx b/public/app/features/plugins/admin/routes.tsx
+index 4a198f2..b268bba 100644
+--- a/public/app/features/plugins/admin/routes.tsx
++++ b/public/app/features/plugins/admin/routes.tsx
+@@ -5,6 +5,7 @@ import { AccessControlAction } from 'app/types/accessControl';
+ 
+ import { PluginAdminRoutes } from './types';
+ 
++// Changed by Zenith: its plugins are uploaded, there is no catalogue to browse.
+ const DEFAULT_ROUTES = [
+   {
+     path: '/plugins',
+@@ -14,7 +15,7 @@ const DEFAULT_ROUTES = [
+       ['Admin', 'ServerAdmin']
+     ),
+     routeName: PluginAdminRoutes.Home,
+-    component: SafeDynamicImport(() => import(/* webpackChunkName: "PluginListPage" */ './pages/Browse')),
++    component: SafeDynamicImport(() => import(/* webpackChunkName: "ZenithPlugins" */ 'app/zenith/plugins/PluginsPage')),
+   },
+   {
+     path: '/plugins/browse',
+@@ -24,7 +25,7 @@ const DEFAULT_ROUTES = [
+       ['Admin', 'ServerAdmin']
+     ),
+     routeName: PluginAdminRoutes.Browse,
+-    component: SafeDynamicImport(() => import(/* webpackChunkName: "PluginListPage" */ './pages/Browse')),
++    component: SafeDynamicImport(() => import(/* webpackChunkName: "ZenithPlugins" */ 'app/zenith/plugins/PluginsPage')),
+   },
+   {
+     path: '/plugins/:pluginId/',
