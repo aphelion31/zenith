@@ -26,9 +26,9 @@ rules	Require labels and annotations on rule writes	done	src/ui/alerting/require
 rules	Evaluate a Tempo metrics query for an alert	done	src/alerting/evaluator.rs::tick; test alerting::evaluator::tests::a_rule_alerts_on_a_tempo_metrics_query
 rules	Choose no-data and error behavior	done	src/alerting/evaluator.rs::evaluate; test alerting::evaluator::tests::no_data_and_failures_follow_the_rule_for_all_series
 rules	Resolve a missing alert series after the configured evaluations	done	src/alerting/evaluator.rs; test alerting::evaluator::tests::a_series_that_disappears_resolves_after_two_evaluations
-rules	Review quality score and missing-field findings	todo	src/alerting/requirements.rs::missing rejects missing fields; it does not calculate scores or list findings.
-rules	Select detect-only rather than enforced field requirements	todo	src/alerting/requirements.rs::missing enforces all configured names; it has no detect-only mode.
-rules	Assign distinct quality requirements to teams	todo	src/alerting/requirements.rs::save stores organization requirements only; team-specific policies and folder ownership are absent.
+rules	Review quality score and missing-field findings	n/a	Belongs to upstream's enterprise build; the open source server and pages have only its API types and an off-by-default flag
+rules	Select detect-only rather than enforced field requirements	n/a	Belongs to upstream's enterprise build; the open source server and pages have only its API types and an off-by-default flag
+rules	Assign distinct quality requirements to teams	n/a	Belongs to upstream's enterprise build; the open source server and pages have only its API types and an off-by-default flag
 rules	Preview annotation and label templates with query values	todo	src/ui/alerting/rule.rs::try_out previews evaluation, but does not display rendered annotation or label templates.
 rules	Bulk pause or resume all rules in a folder	todo	src/ui/alerting.rs::pause accepts one rule UID; the page has no folder-wide pause action.
 rules	Save a rule search for later	todo	src/ui/alerting.rs::list filters query parameters; it does not save searches.
