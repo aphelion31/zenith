@@ -3,8 +3,8 @@
 # area	feature	state	note
 install	Install Zenith from a Debian package repository	todo	Dockerfile builds an Alpine image; the repo has no Debian package or APT repository definition.
 install	Install Zenith from an RPM package repository	todo	Dockerfile builds an Alpine image; the repo has no RPM package or repository definition.
-install	Install Zenith with a Helm chart	todo	Dockerfile provides an image; there is no Helm chart or values file in the repo.
-install	Perform a Kubernetes rolling upgrade	todo	Dockerfile provides an image; the repo has no Kubernetes Deployment or rolling-upgrade manifest.
+install	Install Zenith with a Helm chart	done	charts/zenith; workflow helm.yml installs it in a kind cluster
+install	Perform a Kubernetes rolling upgrade	done	charts/zenith; workflow helm.yml upgrades two servers and fails on any unanswered request
 install	Back up the database and server configuration	todo	README.md identifies PostgreSQL and the encryption key; scripts contain no full server backup command.
 install	Restore a complete server from backup	todo	src/dashboards/trash.rs::restore restores individual dashboards; there is no full database and configuration restore workflow.
 install	Migrate an existing Grafana instance	todo	src/provision.rs imports selected dashboard and data source files; it does not migrate users, permissions and server settings together.
