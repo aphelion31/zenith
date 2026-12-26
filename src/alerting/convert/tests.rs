@@ -562,7 +562,7 @@ async fn a_revert_that_cannot_finish_changes_nothing(pool: PgPool) {
         ("by-name", json!({ "receiver": "hook" })),
         (
             "by-time",
-            json!({ "receiver": "grafana-default-email", "mute_time_intervals": ["nights"] }),
+            json!({ "receiver": "default", "mute_time_intervals": ["nights"] }),
         ),
     ] {
         let rule = json!({ "uid": uid, "title": uid, "folderUID": "infra", "ruleGroup": "g", "condition": "A",
