@@ -336,6 +336,38 @@ pub(crate) async fn run_for(
     for query in queries {
         let kind = query["queryType"].as_str().filter(|_| is_builtin(&query));
         let ref_id = query["refId"].as_str().unwrap_or("A").to_owned();
+        let scenario = query["scenarioId"].as_str().unwrap_or_default();
+        if matches!(scenario, "query_meta" | "grafana_api")
+            && let Some(uid) = source_uid(&query)
+        {
+            let source = match find_uid(pool, me.org_id, uid).await {
+                Err(_) if query["datasource"].is_string() => find_name(pool, me.org_id, uid).await?,
+                found => found?,
+            };
+            if matches!(source.kind.as_str(), "testdata" | "grafana-testdata-datasource") {
+                access::require_sources(
+                    pool,
+                    me.org_id,
+                    me.account_id,
+                    &me.org_role,
+                    std::slice::from_ref(&query),
+                )
+                .await?;
+                let outcome = if scenario == "query_meta" {
+                    Ok(vec![Frame::new(
+                        "",
+                        vec![
+                            Field::new("keys", Values::Text(vec![Some("username".into())])),
+                            Field::new("values", Values::Text(vec![Some(me.name.clone())])),
+                        ],
+                    )])
+                } else {
+                    testdata_api(pool, me, &query).await
+                };
+                answered.push((ref_id, outcome));
+                continue;
+            }
+        }
         match kind {
             Some("annotations") => answered.push((ref_id, annotations(pool, me, &query, range).await)),
             Some("search") => answered.push((ref_id, search(pool, me, &query).await)),
@@ -345,6 +377,39 @@ pub(crate) async fn run_for(
     let mut results = run_queries(pool, me.org_id, rest, range).await?;
     results.extend(answered);
     Ok(results)
+}
+
+/// Grafana's test editor only offers these local read endpoints. Reuse their ACL-aware handlers.
+async fn testdata_api(pool: &PgPool, me: &Session, query: &Value) -> Outcome {
+    let path = query["stringInput"].as_str().unwrap_or_default();
+    let result = match path {
+        "datasources" => super::list(person(me), State(pool.clone()), axum::Extension(Key::from_env())).await,
+        "search" => {
+            crate::dashboards::search::search(person(me), State(pool.clone()), axum::extract::Query(vec![])).await
+        }
+        "annotations" => {
+            crate::dashboards::annotations::list(person(me), State(pool.clone()), axum::extract::Query(vec![])).await
+        }
+        _ => return Err("The test source only supports local datasource, search and annotation APIs".into()),
+    }
+    .map_err(|error| error.to_string())?;
+    let rows = result.0.as_array().cloned().unwrap_or_default();
+    let names: std::collections::BTreeSet<String> = rows
+        .iter()
+        .filter_map(Value::as_object)
+        .flat_map(|row| row.keys().cloned())
+        .collect();
+    let fields = names
+        .into_iter()
+        .map(|name| {
+            let cells = rows
+                .iter()
+                .map(|row| row.get(&name).cloned().unwrap_or(Value::Null))
+                .collect();
+            Field::new(name, Values::Json(cells))
+        })
+        .collect();
+    Ok(vec![Frame::new("", fields)])
 }
 
 async fn search(pool: &PgPool, me: &Session, query: &Value) -> Outcome {

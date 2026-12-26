@@ -59,12 +59,22 @@ jobs:
       ZENITH_TEST_MYSQL_URL: mysql://root:zenith@127.0.0.1:3306/zenith
       ZENITH_TEST_REDIS: 127.0.0.1:6379
       ZENITH_TEST_NATS: 127.0.0.1:4222
+      ZENITH_TEST_INFLUX3_URL: http://127.0.0.1:8181
     steps:
       # Not services, which cannot be given the arguments that switch on a password.
       - name: Redis and NATS
         run: |
           docker run -d -p 6379:6379 redis:7-alpine redis-server --requirepass zenith
           docker run -d -p 4222:4222 nats:2-alpine --auth zenith
+      - name: Temporary InfluxDB 3
+        run: |
+          docker run -d --name influx3 -p 127.0.0.1:8181:8181 influxdb:3-core influxdb3 serve --node-id ci --object-store memory --without-auth --disable-telemetry-upload
+          for attempt in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:8181/health >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          docker logs influx3
+          exit 1
       - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
         with:
