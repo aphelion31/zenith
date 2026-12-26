@@ -20,6 +20,7 @@ mod folders;
 mod search;
 mod shell;
 mod status;
+pub(crate) use status::refusals;
 mod trash;
 
 use crate::{
@@ -68,10 +69,6 @@ pub fn router() -> Router<AppState> {
         .route("/apis/{group}/", get(group))
         .route("/ofrep/v1/evaluate/flags", post(shell::flags))
         .route("/apis/discovery/v1alpha2/manifests", get(shell::manifests))
-        .route(
-            "/apis/provisioning.grafana.app/v0alpha1/namespaces/{namespace}/settings",
-            get(shell::provisioning),
-        )
         .route(
             "/apis/quotas.grafana.app/v0alpha1/namespaces/{namespace}/usage",
             get(shell::usage),
@@ -171,7 +168,7 @@ pub fn namespace(org_id: i64) -> String {
     }
 }
 
-fn within(me: &Session, asked: &str) -> Result<(), Error> {
+pub(crate) fn within(me: &Session, asked: &str) -> Result<(), Error> {
     if asked == namespace(me.org_id) {
         return Ok(());
     }
@@ -297,6 +294,20 @@ async fn resource(pool: &PgPool, me: &Session, version: &str, uid: &str) -> Resu
     if about.managed {
         annotations["grafana.app/managedBy"] = json!("classic-file-provisioning");
         annotations["grafana.app/managerAllowsEdits"] = json!((!about.locked).to_string());
+    }
+    // One a repository made is edited through the repository.
+    let repository: Option<(String, String)> = sqlx::query_as(
+        "SELECT coalesce(s.name, 'repository-' || s.id), m.path FROM git_sync_dashboard m
+         JOIN git_sync s ON s.id = m.sync_id WHERE s.org_id = $1 AND m.uid = $2 LIMIT 1",
+    )
+    .bind(me.org_id)
+    .bind(uid)
+    .fetch_optional(pool)
+    .await?;
+    if let Some((name, path)) = repository {
+        annotations["grafana.app/managedBy"] = json!("repo");
+        annotations["grafana.app/managerId"] = json!(name);
+        annotations["grafana.app/sourcePath"] = json!(path);
     }
     let spec = match about.v2 {
         Some(kept) if version == "v2" => kept,
