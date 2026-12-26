@@ -716,7 +716,8 @@ mod tests {
                 .unwrap();
         assert!(labels.unwrap().is_object());
 
-        let metadata: (Option<String>, Option<i64>, Option<bool>, Option<i64>, Option<String>) =
+        type Metadata = (Option<String>, Option<i64>, Option<bool>, Option<i64>, Option<String>);
+        let metadata: Metadata =
             sqlx::query_as("SELECT group_key, duration_ns, retry, integration_index, integration_kind FROM notification_history ORDER BY at LIMIT 1")
                 .fetch_one(&pool)
                 .await
