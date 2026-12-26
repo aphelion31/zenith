@@ -16,6 +16,7 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest as _, Sha256};
 use sqlx::PgPool;
 
+mod alert_rules;
 mod folders;
 mod notifications;
 mod search;
@@ -77,6 +78,10 @@ const BAD: Error = Error::new(StatusCode::BAD_REQUEST, "The request is not one t
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/apis", get(groups))
+        .route(
+            "/apis/rules.alerting.grafana.app/v0alpha1/namespaces/{namespace}/{kind}/{uid}",
+            get(alert_rules::rule),
+        )
         .route("/apis/{group}", get(group))
         .route("/apis/{group}/", get(group))
         .route("/ofrep/v1/evaluate/flags", post(shell::flags))
