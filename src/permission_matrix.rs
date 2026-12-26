@@ -98,7 +98,11 @@ fn scan(folder: &Path, prefix: &str, out: &mut BTreeSet<(String, String)>) {
                         out.insert((method.to_uppercase(), path.clone()));
                     }
                 }
-                assert!(out.len() > before, "no method read for {path} in {name}");
+                if out.len() == before {
+                    // A handler built elsewhere. Only the `/api` table needs its methods.
+                    assert!(prefix != "/api/", "no method read for {path} in {name}");
+                    out.insert(("GET".into(), path.clone()));
+                }
             }
         }
     }
@@ -824,4 +828,96 @@ fn every_route_names_the_grafana_action_it_stands_for() {
     }
     assert_eq!(without.into_iter().collect::<Vec<_>>(), WITHOUT_ACTION);
     assert_eq!(wider, WIDER_THAN_GRAFANA);
+}
+
+/// Over the whole table: an action taken from the role closes every route that stands for it.
+#[sqlx::test]
+async fn a_route_is_closed_once_its_action_is_taken_from_the_role(pool: PgPool) {
+    ask(&pool, "GET", "/api/user", Some("admin"), &Value::Null).await;
+    sqlx::query(
+        "UPDATE org_member m SET role = 'Admin' FROM account a
+         WHERE a.id = m.account_id AND a.email = 'admin@example.com'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let mut open = Vec::new();
+    for line in include_str!("route_access.tsv")
+        .lines()
+        .filter(|line| !line.starts_with('#'))
+    {
+        let column: Vec<&str> = line.split('\t').collect();
+        let (method, route, least, actions) = (column[0], column[1], column[2], column[3]);
+        if least == "server" || least == "open" || actions.starts_with('-') {
+            continue;
+        }
+        let path: Vec<&str> = route
+            .split('/')
+            .map(|part| match part {
+                "{resource}" => "folders",
+                part if part.starts_with('{') => "1",
+                part => part,
+            })
+            .collect();
+        let gone: Vec<&str> = match actions {
+            "*resource" => vec!["folders.permissions:read", "folders.permissions:write"],
+            actions => actions.split(['|', ',']).collect(),
+        };
+        sqlx::query("DELETE FROM basic_role_removed")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO basic_role_removed (org_id, role, action) SELECT 1, 'Admin', unnest($1::text[])")
+            .bind(&gone)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let body = column
+            .get(4)
+            .and_then(|b| serde_json::from_str(b).ok())
+            .unwrap_or(json!({}));
+        let (status, _) = asked(&pool, method, &path.join("/"), Some("admin"), body).await;
+        if status != 403 {
+            open.push(format!("{status} {method} {route}"));
+        }
+    }
+    assert!(open.is_empty(), "{open:#?}");
+}
+
+/// A route outside `/api` that is in neither list would be refused to every role an org changed,
+/// without anyone having decided that.
+#[test]
+fn every_route_outside_the_api_is_listed() {
+    let mut found = BTreeSet::new();
+    scan(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), "/", &mut found);
+    let pages = table(include_str!("page_access.tsv"));
+    let missing: Vec<_> = found
+        .iter()
+        .filter(|(_, path)| !path.starts_with("/api/") && !path.starts_with("/apis"))
+        .filter(|route| !pages.contains_key(*route))
+        .filter(|(method, path)| {
+            !crate::access::basic::OUTSIDE
+                .iter()
+                .any(|(of, route, _)| of == method && route == path)
+        })
+        .collect();
+    assert!(missing.is_empty(), "add to OUTSIDE in basic.rs: {missing:?}");
+}
+
+/// The same for `/apis`, where the action is read off the path.
+#[test]
+fn every_route_under_apis_is_understood_by_the_gate() {
+    let mut found = BTreeSet::new();
+    scan(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), "/apis", &mut found);
+    let unknown: Vec<_> = found
+        .iter()
+        .filter(|(method, path)| {
+            let method = method.parse().unwrap();
+            crate::access::basic::apis(&method, path).is_none()
+        })
+        .collect();
+    assert!(
+        !found.is_empty() && unknown.is_empty(),
+        "add to apis() in basic.rs: {unknown:?}"
+    );
 }
