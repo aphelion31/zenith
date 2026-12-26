@@ -84,7 +84,7 @@ pub(crate) async fn removed(pool: &PgPool, org_id: i64, role: &str) -> Result<Ha
 }
 
 /// The actions under `/apis`, from the group, the kind and the method. `None` is an unknown route.
-fn apis(method: &Method, path: &str) -> Option<String> {
+pub(crate) fn apis(method: &Method, path: &str) -> Option<String> {
     let mut parts = path
         .trim_start_matches("/apis")
         .split('/')
@@ -108,7 +108,8 @@ fn apis(method: &Method, path: &str) -> Option<String> {
             | "userstorage.grafana.app"
             | "collections.grafana.app"
             | "iam.grafana.app"
-            | "quotas.grafana.app",
+            | "quotas.grafana.app"
+            | "shorturl.grafana.app",
             _,
         ) => Some("-".into()),
         ("dashboard.grafana.app", "search") => Some("dashboards:read|folders:read".into()),

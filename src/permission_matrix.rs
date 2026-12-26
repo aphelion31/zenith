@@ -900,3 +900,21 @@ fn every_route_outside_the_api_is_listed() {
         .collect();
     assert!(missing.is_empty(), "add to page_access.tsv: {missing:?}");
 }
+
+/// The same for `/apis`, where the action is read off the path.
+#[test]
+fn every_route_under_apis_is_understood_by_the_gate() {
+    let mut found = BTreeSet::new();
+    scan(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), "/apis", &mut found);
+    let unknown: Vec<_> = found
+        .iter()
+        .filter(|(method, path)| {
+            let method = method.parse().unwrap();
+            crate::access::basic::apis(&method, path).is_none()
+        })
+        .collect();
+    assert!(
+        !found.is_empty() && unknown.is_empty(),
+        "add to apis() in basic.rs: {unknown:?}"
+    );
+}
