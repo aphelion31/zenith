@@ -486,6 +486,7 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         ("snapshots.enabled", "/snapshotEnabled"),
         ("expressions.enabled", "/expressionsEnabled"),
         ("provisioning.enabled", "/provisioningEnabled"),
+        ("unified_alerting.enabled", "/unifiedAlertingEnabled"),
     ] {
         if let Some(value) = crate::platform::stored(pool, key)
             .await
@@ -1073,6 +1074,7 @@ mod tests {
             ("date_formats.default_timezone", "UTC"),
             ("date_formats.use_browser_locale", "true"),
             ("explore.enabled", "false"),
+            ("unified_alerting.enabled", "false"),
         ] {
             sqlx::query(
                 "INSERT INTO server_setting (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = $2",
@@ -1101,6 +1103,7 @@ mod tests {
             assert_eq!(settings["dateFormats"]["defaultTimezone"], "UTC");
             assert_eq!(settings["dateFormats"]["useBrowserLocale"], true);
             assert_eq!(settings["exploreEnabled"], false);
+            assert_eq!(settings["unifiedAlertingEnabled"], false);
         }
         sqlx::query(
             "INSERT INTO server_setting (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = $2",
