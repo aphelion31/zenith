@@ -165,7 +165,13 @@ def dashboards():
     board("demo-map", "Business map", "demo-shop-folder", ["demo", "business"], [
         panel("geomap", "Customers by country", table(
             "country,customers\nIndonesia,4200\nSingapore,1200\nMalaysia,900\nJapan,760\n"
-            "Australia,540\nIndia,480\nUnited States,310\nGermany,120\n"), 24, 14),
+            "Australia,540\nIndia,480\nUnited States,310\nGermany,120\n"), 24, 14, options={
+            "view": {"id": "coords", "lat": 5, "lon": 100, "zoom": 3},
+            "layers": [{"type": "markers", "name": "Customers", "tooltip": True,
+                        "location": {"mode": "lookup", "lookup": "country", "gazetteer": "public/gazetteer/countries.json"},
+                        "config": {"showLegend": False, "style": {
+                            "opacity": 0.6, "color": {"fixed": "purple"}, "symbol": {"mode": "fixed", "fixed": "img/icons/marker/circle.svg"},
+                            "size": {"field": "customers", "min": 6, "max": 30, "fixed": 6}}}}]}),
         panel("barchart", "Customers by city", table(
             "city,customers\nJakarta,2100\nSurabaya,980\nBandung,640\nSingapore,1200\n"), 16, 8),
         panel("text", "About this map", [], 8, 8, options={

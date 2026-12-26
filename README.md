@@ -44,7 +44,7 @@
 
 - **Nothing new to learn.** The pages, the panel editor and the shortcuts are the ones people know from Grafana.
 - **One process.** The Rust server answers every request and hands out the built interface. No Node.js in production, no separate image renderer, no cache server.
-- **Nothing calls home.** No telemetry, no CDN, no requests to grafana.com.
+- **Nothing calls home.** No telemetry, no CDN, no requests to grafana.com. Only a map panel fetches its background tiles, from the map server you choose.
 - **Your files keep working.** Dashboards, alert rules and API calls keep the shape they already have.
 
 ---

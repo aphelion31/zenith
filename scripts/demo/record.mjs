@@ -38,6 +38,7 @@ let shown = '';
 for (const [name, path, wanted] of pictures) {
   if (wanted !== shown) await theme((shown = wanted));
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: wanted, timezoneId: 'Asia/Jakarta' });
+  page.on('console', (message) => message.type() === 'error' && console.log(`${name}: ${message.text().slice(0, 300)}`));
   page.on('pageerror', (error) => failures.push(`${name}: ${error.message}`));
   await page.goto(base + path);
   await settled(page);
@@ -70,7 +71,11 @@ cdp.on('Page.screencastFrame', async ({ data, metadata, sessionId }) => {
   await cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
 });
 const wait = (time) => page.waitForTimeout(time);
-const go = async (path) => { await page.goto(base + path); await settled(page); };
+// Moves inside the running app, as a click on a link does, so that no blank page is recorded.
+const go = async (path) => {
+  await page.evaluate((to) => { history.pushState({}, '', to); dispatchEvent(new PopStateEvent('popstate', { state: {} })); }, path);
+  await settled(page);
+};
 const move = async (target) => {
   const box = await target.first().boundingBox({ timeout: 8000 });
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 25 });
@@ -81,7 +86,8 @@ const scroll = async (by) => { for (let i = 0; i < 24; i++) { await page.mouse.w
 // One step that fails is reported at the end, the others are still recorded.
 const chapter = async (name, steps) => { try { await steps(); } catch (error) { failures.push(`${name}: ${error.message.split('\n')[0]}`); } };
 
-await go('/d/demo-shop');
+await page.goto(`${base}/d/demo-shop`);
+await settled(page);
 await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, everyNthFrame: 1 });
 await chapter('dashboard', async () => {
   await wait(1000);
@@ -103,7 +109,7 @@ await chapter('hosts', async () => { await go('/d/demo-hosts'); await scroll(700
 await chapter('explore', async () => { await go(explore({ scenarioId: 'logs', lines: 40, labels: 'service=shop' })); await scroll(400); await wait(800); });
 await chapter('alerting', async () => { await go('/alerting/list'); await wait(1800); await go('/alerting/notifications'); await wait(1500); });
 await chapter('map', async () => { await go('/d/demo-map'); await wait(1500); });
-await chapter('light', async () => { await theme('light'); await go('/d/demo-shop'); await wait(2000); });
+await chapter('light', async () => { await theme('light'); await page.goto(`${base}/d/demo-shop`); await settled(page); await wait(2000); });
 await cdp.send('Page.stopScreencast');
 await browser.close();
 
