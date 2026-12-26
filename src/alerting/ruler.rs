@@ -244,22 +244,17 @@ async fn grafana_save(
                 .fetch_optional(&pool)
                 .await?;
             if let Some(old) = old {
-                if definition
-                    .get("title")
-                    .and_then(Value::as_str)
-                    .is_none_or(str::is_empty)
+                if definition.get("title").is_none_or(|value| value.as_str() == Some(""))
                     && let Some(value) = old.get("title")
                 {
                     definition.insert("title".into(), value.clone());
                 }
                 if definition
                     .get("condition")
-                    .and_then(Value::as_str)
-                    .is_none_or(str::is_empty)
+                    .is_none_or(|value| value.as_str() == Some(""))
                     || definition
                         .get("data")
-                        .and_then(Value::as_array)
-                        .is_none_or(Vec::is_empty)
+                        .is_none_or(|value| value.as_array().is_some_and(Vec::is_empty))
                 {
                     for key in ["condition", "data"] {
                         if let Some(value) = old.get(key) {
@@ -271,6 +266,11 @@ async fn grafana_save(
                     && let Some(value) = old.get("metadata")
                 {
                     definition.insert("metadata".into(), value.clone());
+                } else if let Some(metadata) = definition.get_mut("metadata").and_then(Value::as_object_mut)
+                    && !metadata.contains_key("editor_settings")
+                    && let Some(value) = old.get("metadata").and_then(|metadata| metadata.get("editor_settings"))
+                {
+                    metadata.insert("editor_settings".into(), value.clone());
                 }
                 for (incoming, stored) in [
                     ("is_paused", "isPaused"),
