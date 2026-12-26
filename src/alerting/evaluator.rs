@@ -994,6 +994,60 @@ mod tests {
         assert_eq!(seen.unwrap().values().copied().collect::<Vec<_>>(), [Some(5.0)]);
     }
 
+    #[sqlx::test]
+    async fn prometheus_instant_vectors_are_numbers_only_inside_expressions(pool: PgPool) {
+        let app = axum::Router::new().fallback(|uri: axum::http::Uri| async move {
+            let kind = if uri.path().ends_with("query_range") {
+                "matrix"
+            } else {
+                "vector"
+            };
+            let sample = if kind == "vector" {
+                json!({"metric":{"host":"a"}, "value":[1,"5"]})
+            } else {
+                json!({"metric":{"host":"a"}, "values":[[1,"5"],[2,"6"]]})
+            };
+            axum::Json(json!({"status":"success", "data":{"resultType":kind,"result":[sample]}}))
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let source = call(
+            &pool,
+            "POST",
+            "/api/datasources",
+            ADMIN,
+            Some(json!({"uid":"prom", "name":"Prom", "type":"prometheus", "url":url})),
+        )
+        .await;
+        assert_eq!(source.0, 200);
+        let query = |instant: bool| {
+            json!({"refId":"A", "datasourceUid":"prom", "relativeTimeRange":{"from":600,"to":0},
+            "model":{"expr":"up", "instant":instant, "range":!instant}})
+        };
+        let threshold = json!({"refId":"B", "datasourceUid":"__expr__", "model":{"type":"threshold", "expression":"A", "conditions":[{"evaluator":{"type":"gt", "params":[1]}}]}});
+        let math = json!({"refId":"B", "datasourceUid":"__expr__", "model":{"type":"math", "expression":"$A > 1"}});
+        let imported = json!({"refId":"B", "datasourceUid":"__expr__", "model":{"type":"math", "expression":"is_number($A) || is_nan($A) || is_inf($A) || is_null($A)"}});
+        let rule = |a: Value, b: Option<Value>| {
+            let mut data = vec![a];
+            if let Some(b) = b {
+                data.push(b);
+            }
+            serde_json::from_value::<Rule>(
+                json!({"title":"test", "condition": if data.len() == 1 {"A"} else {"B"}, "data":data}),
+            )
+            .unwrap()
+        };
+        for expression in [threshold.clone(), math, imported] {
+            let (seen, _) = observe(&pool, 1, &rule(query(true), Some(expression)), Utc::now(), TIMEOUT).await;
+            assert_eq!(seen.unwrap().values().copied().collect::<Vec<_>>(), [Some(1.0)]);
+        }
+        for (a, b) in [(query(true), None), (query(false), Some(threshold))] {
+            let (seen, _) = observe(&pool, 1, &rule(a, b), Utc::now(), TIMEOUT).await;
+            assert!(seen.unwrap_err().contains("looks like time series data"));
+        }
+    }
+
     #[test]
     fn a_series_that_disappears_resolves_after_two_evaluations() {
         let firing = advance(&BTreeMap::new(), &seen(&[("a", 1.0), ("b", 0.0)]), &POLICY, 10);
