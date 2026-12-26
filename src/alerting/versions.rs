@@ -24,6 +24,7 @@ pub fn router() -> Router<AppState> {
 
 #[derive(sqlx::FromRow)]
 struct Version {
+    id: i64,
     rule_uid: String,
     folder_uid: String,
     rule_group: String,
@@ -37,7 +38,7 @@ struct Version {
 /// gone, only an Admin does.
 async fn versions(pool: &PgPool, me: &Session, uid: Option<&str>) -> Result<Vec<Value>, Error> {
     let rows: Vec<Version> = sqlx::query_as(
-        "SELECT v.rule_uid, v.folder_uid, v.rule_group, v.interval_seconds, v.spec, v.deleted, v.at
+        "SELECT v.id, v.rule_uid, v.folder_uid, v.rule_group, v.interval_seconds, v.spec, v.deleted, v.at
          FROM alert_rule_version v LEFT JOIN folder f ON f.org_id = v.org_id AND f.uid = v.folder_uid
          WHERE v.org_id = $1
            AND CASE WHEN f.id IS NULL THEN $3 = 'Admin' ELSE access_level(NULL, f.id, $2, $3) > 0 END
@@ -61,7 +62,7 @@ async fn versions(pool: &PgPool, me: &Session, uid: Option<&str>) -> Result<Vec<
             let mut rule = rules::from_row(me.org_id, (row.rule_uid, row.spec));
             rule.folder_uid = row.folder_uid;
             rule.rule_group = row.rule_group;
-            json!({ "at": row.at, "deleted": row.deleted, "interval": row.interval_seconds, "rule": rule })
+            json!({ "id": row.id, "at": row.at, "deleted": row.deleted, "interval": row.interval_seconds, "rule": rule })
         })
         .collect())
 }

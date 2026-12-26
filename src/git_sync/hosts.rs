@@ -114,11 +114,45 @@ pub(super) async fn tarball(address: &str, token: &str, branch: &str) -> Result<
         .map_err(|_| "The repository host was not reached".into())
 }
 
+/// The names of the first hundred branches.
+pub(super) async fn branches(address: &str, token: &str) -> Result<Vec<String>, String> {
+    let api = Api::open(address, token).await?;
+    let found = api.ask(Method::GET, "branches?per_page=100", None).await?;
+    let found = found.as_array().ok_or("The repository host sent no list")?;
+    Ok(found
+        .iter()
+        .filter_map(|branch| branch["name"].as_str().map(str::to_owned))
+        .collect())
+}
+
+/// Asks the host to call `url` at every push, and returns the id of the hook.
+pub(super) async fn add_hook(address: &str, token: &str, url: &str, secret: &str) -> Result<i64, String> {
+    let api = Api::open(address, token).await?;
+    let hook = json!({ "name": "web", "active": true, "events": ["push"],
+                       "config": { "url": url, "secret": secret, "content_type": "json" } });
+    let made = api.ask(Method::POST, "hooks", Some(hook)).await?;
+    made["id"]
+        .as_i64()
+        .ok_or_else(|| "The repository host gave no hook".into())
+}
+
+pub(super) async fn remove_hook(address: &str, token: &str, id: i64) -> Result<(), String> {
+    let api = Api::open(address, token).await?;
+    let answer = api.send(Method::DELETE, &format!("hooks/{id}"), None).await?;
+    match answer.status().as_u16() {
+        200..300 | 404 => Ok(()),
+        status => Err(format!("The repository host answered {status}")),
+    }
+}
+
 /// What one write is: the file, its new content and where it goes.
 pub(super) struct Change<'a> {
     pub path: &'a str,
-    pub content: &'a str,
+    /// `None` deletes the file.
+    pub content: Option<&'a str>,
     pub message: &'a str,
+    /// Name and address of who wrote it, the owner of the token when `None`.
+    pub author: Option<(&'a str, &'a str)>,
     /// The branch that is read.
     pub base: &'a str,
     /// Another branch to write to, made from `base` and offered as a pull request.
@@ -133,8 +167,11 @@ pub(super) async fn put(address: &str, token: &str, change: Change<'_>) -> Resul
         let base = api
             .ask(Method::GET, &format!("git/ref/heads/{}", change.base), None)
             .await?;
-        let new = json!({ "ref": format!("refs/heads/{branch}"), "sha": base["object"]["sha"] });
-        api.ask(Method::POST, "git/refs", Some(new)).await?;
+        let there = api.send(Method::GET, &format!("git/ref/heads/{branch}"), None).await?;
+        if !there.status().is_success() {
+            let new = json!({ "ref": format!("refs/heads/{branch}"), "sha": base["object"]["sha"] });
+            api.ask(Method::POST, "git/refs", Some(new)).await?;
+        }
     }
     let target = branch.unwrap_or(change.base);
     let mut file = Url::parse("http://path").map_err(|_| "Not an address")?;
@@ -143,21 +180,35 @@ pub(super) async fn put(address: &str, token: &str, change: Change<'_>) -> Resul
         .extend(change.path.split('/'));
     let contents = format!("contents{}", file.path());
     let found = api.send(Method::GET, &format!("{contents}?ref={target}"), None).await?;
-    let mut body = json!({
-        "message": change.message,
-        "content": STANDARD.encode(change.content),
-        "branch": target,
-    });
+    let mut body = json!({ "message": change.message, "branch": target });
+    if let Some((name, email)) = change.author {
+        body["author"] = json!({ "name": name, "email": email });
+    }
     if found.status().is_success() {
         let found: Value = found.json().await.map_err(|_| "The repository host sent no JSON")?;
         body["sha"] = found["sha"].clone();
     }
-    api.ask(Method::PUT, &contents, Some(body)).await?;
+    let method = match change.content {
+        Some(content) => {
+            body["content"] = json!(STANDARD.encode(content));
+            Method::PUT
+        }
+        None => Method::DELETE,
+    };
+    api.ask(method, &contents, Some(body)).await?;
     let Some(branch) = branch else {
         return Ok(None);
     };
     let request = json!({ "title": change.message, "head": branch, "base": change.base });
-    let opened = api.ask(Method::POST, "pulls", Some(request)).await?;
+    let opened = api.send(Method::POST, "pulls", Some(request)).await?;
+    // The branch has its pull request already.
+    if opened.status().as_u16() == 422 {
+        return Ok(None);
+    }
+    if !opened.status().is_success() {
+        return Err(format!("The repository host answered {}", opened.status().as_u16()));
+    }
+    let opened: Value = opened.json().await.map_err(|_| "The repository host sent no JSON")?;
     Ok(opened["html_url"].as_str().map(str::to_owned))
 }
 
@@ -230,16 +281,19 @@ pub(super) async fn read_folder(
     Ok(found)
 }
 
-pub(super) async fn write_folder(pool: &PgPool, name: &str, file: &str, content: &str) -> Result<(), String> {
+pub(super) async fn write_folder(pool: &PgPool, name: &str, file: &str, content: Option<&str>) -> Result<(), String> {
     let root = folder(pool, name).await?;
     if !inside(file) {
         return Err("That is not a file name".into());
     }
     let path = root.join(file);
-    let written = path
-        .parent()
-        .map_or(Ok(()), std::fs::create_dir_all)
-        .and_then(|()| std::fs::write(&path, content));
+    let written = match content {
+        Some(content) => path
+            .parent()
+            .map_or(Ok(()), std::fs::create_dir_all)
+            .and_then(|()| std::fs::write(&path, content)),
+        None => std::fs::remove_file(&path),
+    };
     written.map_err(|_| "The file cannot be written".into())
 }
 
@@ -268,4 +322,27 @@ pub(super) async fn history(address: &str, token: &str, branch: &str, path: &str
             ]
         })
         .collect())
+}
+
+#[cfg(test)]
+mod hook_tests {
+    #[tokio::test]
+    async fn a_webhook_is_added_and_a_missing_one_counts_as_removed() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("http://{}/team/boards", listener.local_addr().unwrap());
+        let host = axum::Router::new().route(
+            "/api/v3/repos/team/boards/hooks",
+            axum::routing::post(async |body: String| {
+                assert!(
+                    body.contains("https://z.example/hook") && body.contains("push"),
+                    "{body}"
+                );
+                (axum::http::StatusCode::CREATED, r#"{"id":42}"#)
+            }),
+        );
+        tokio::spawn(async move { axum::serve(listener, host).await });
+        let added = super::add_hook(&address, "t", "https://z.example/hook", "s").await;
+        assert_eq!(added, Ok(42));
+        assert_eq!(super::remove_hook(&address, "t", 42).await, Ok(()));
+    }
 }

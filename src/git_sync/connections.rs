@@ -26,7 +26,7 @@ use crate::{
 /// How a repository names a connection in place of a token.
 pub(super) const REFERENCE: &str = "$connection:";
 
-fn sealed_for(org_id: i64, name: &str) -> String {
+pub(super) fn sealed_for(org_id: i64, name: &str) -> String {
     format!("git-connection:{org_id}:{name}")
 }
 
@@ -35,14 +35,14 @@ pub(super) async fn resolve(pool: &PgPool, org_id: i64, typed: String, url: &str
     let Some(name) = typed.strip_prefix(REFERENCE) else {
         return Ok(typed);
     };
-    let found: Option<(String, Vec<u8>)> =
-        sqlx::query_as("SELECT url, token FROM git_connection WHERE org_id = $1 AND name = $2")
+    let found: Option<(String, Vec<u8>, String, Option<Value>)> =
+        sqlx::query_as("SELECT url, token, kind, spec FROM git_connection WHERE org_id = $1 AND name = $2")
             .bind(org_id)
             .bind(name)
             .fetch_optional(pool)
             .await
             .map_err(|_| "The database did not answer")?;
-    let (address, sealed) = found.ok_or("There is no connection of that name")?;
+    let (address, sealed, kind, spec) = found.ok_or("There is no connection of that name")?;
     // Compared after parsing, so that `..` cannot leave the address.
     let under = reqwest::Url::parse(url).is_ok_and(|url| url.as_str().starts_with(&format!("{address}/")));
     if !under {
@@ -51,6 +51,13 @@ pub(super) async fn resolve(pool: &PgPool, org_id: i64, typed: String, url: &str
     let mut secrets = Key::from_env()
         .open(&sealed_for(org_id, name), &sealed)
         .map_err(|_| "The stored token cannot be read")?;
+    // A GitHub App has no token of its own, one is made each time.
+    if kind == "githubApp" {
+        let spec = spec.unwrap_or_default();
+        let id = |name: &str| spec["github"][name].as_str().unwrap_or_default().to_owned();
+        let key = secrets.get("private_key").ok_or("The connection has no private key")?;
+        return super::app::installation_token(&address, &id("appID"), &id("installationID"), key).await;
+    }
     // Some hosts give tokens that end after a while, with another one to get the next.
     let due = secrets
         .get("expires")
@@ -199,19 +206,24 @@ pub(crate) async fn authorized(
     if code.is_empty() || state_of(secret, me, name) != state {
         return Err(wrong());
     }
-    let host = Host::of(pool, me.org_id, name).await?;
-    let mut secrets = Key::from_env().open(&sealed_for(me.org_id, name), &host.token)?;
     let back = callback(pool).await?;
+    exchange_code(pool, me.org_id, name, code, &back).await
+}
+
+/// Trades the code of an authorization that was checked to be the caller's for the token.
+pub(super) async fn exchange_code(pool: &PgPool, org_id: i64, name: &str, code: &str, back: &str) -> Result<(), Error> {
+    let host = Host::of(pool, org_id, name).await?;
+    let mut secrets = Key::from_env().open(&sealed_for(org_id, name), &host.token)?;
     let grant = [
         ("grant_type", "authorization_code"),
         ("code", code),
-        ("redirect_uri", back.as_str()),
+        ("redirect_uri", back),
     ];
     host.exchange(&mut secrets, &grant).await.map_err(|problem| {
         tracing::warn!(%problem, "authorizing at a Git host");
         Error::new(StatusCode::BAD_GATEWAY, "The Git host did not give a token")
     })?;
-    host.keep(pool, me.org_id, name, &secrets).await
+    host.keep(pool, org_id, name, &secrets).await
 }
 
 /// Names, types and addresses, never tokens.
