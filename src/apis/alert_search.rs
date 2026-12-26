@@ -102,6 +102,8 @@ async fn search(
                     "totalsNoData",
                     "totalsError",
                     "notificationType",
+                    "metric",
+                    "targetDatasourceUID",
                 ]
                 .contains(&name)
             })
@@ -132,8 +134,12 @@ async fn search(
             .collect();
         let mut data = json!({"title":rule.title,"folder":rule.folder_uid,"paused":rule.is_paused,"labels":labels,
             "annotations":serde_json::to_string(&rule.annotations).map_err(|_| BAD)?,
-            "datasourceUIDs":rule.data.iter().map(|q| &q.datasource_uid).collect::<Vec<_>>(),
+            "datasourceUIDs":rule.data.iter().map(|q| &q.datasource_uid).filter(|uid| !uid.is_empty() && !["__expr__", "-100", "__ml__"].contains(&uid.as_str())).collect::<Vec<_>>(),
             "dashboardUID":rule.annotations.get("__dashboardUid__"), "panelID":rule.annotations.get("__panelId__")});
+        if let Some(record) = &rule.record {
+            data["metric"] = json!(record.metric);
+            data["targetDatasourceUID"] = json!(record.target_datasource_uid);
+        }
         if let Some(settings) = &rule.notification_settings {
             data["receiver"] = json!(settings.receiver);
             data["routingTree"] = json!(settings.policy);
@@ -147,6 +153,7 @@ async fn search(
             data["health"] = json!("Paused");
         } else if !state["lastEvaluation"].is_null() {
             data["health"] = json!(match state["health"].as_str().unwrap_or("") {
+                "ok" if recording => "Recording",
                 "ok" => "OK",
                 "error" => "Error",
                 "nodata" => "NoData",
@@ -268,6 +275,8 @@ fn matches_where(node: &Value, data: &Value, depth: usize) -> Result<bool, Error
             "routingTree",
             "state",
             "health",
+            "metric",
+            "targetDatasourceUID",
         ]
         .contains(&field)
         {
@@ -366,5 +375,32 @@ mod tests {
                 .0,
             403
         );
+        assert_eq!(
+            call(
+                &pool,
+                "POST",
+                "/api/datasources",
+                admin,
+                Some(json!({"uid":"target", "name":"Target", "type":"prometheus", "url":"http://localhost:9090"}))
+            )
+            .await
+            .0,
+            200
+        );
+        let record = json!({"uid":"rec", "title":"Record", "folderUID":"open", "ruleGroup":"g",
+            "data":[{"refId":"A", "datasourceUid":"__expr__"}], "record":{"metric":"load:sum", "from":"A", "targetDatasourceUid":"target"}});
+        assert_eq!(
+            call(&pool, "POST", "/api/v1/provisioning/alert-rules", admin, Some(record))
+                .await
+                .0,
+            201
+        );
+        let path = path.replace("searchAlertRules", "searchRecordingRules");
+        let query = json!({"fields":["title","metric","targetDatasourceUID","datasourceUIDs"],
+            "where":{"filter":{"field":"metric","operator":"In","values":["load:sum"]}}});
+        let (status, result) = call(&pool, "POST", &path, Some("user"), Some(query)).await;
+        assert_eq!(status, 200, "{result}");
+        assert_eq!(result["items"][0]["fields"]["metric"], "load:sum");
+        assert_eq!(result["items"][0]["fields"]["datasourceUIDs"], json!([]));
     }
 }
