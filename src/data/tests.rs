@@ -1454,6 +1454,65 @@ async fn denied_hosts_and_listed_headers_apply_to_data_sources(pool: PgPool) {
     assert_eq!(said(&seen), "");
 }
 
+#[tokio::test]
+async fn a_redirect_to_a_denied_host_is_not_followed() {
+    // 127.0.0.1 answers with a redirect to the denied address or name.
+    let hits = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let count = hits.clone();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let app = Router::new()
+        .route(
+            "/target",
+            axum::routing::get(move || async move {
+                count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            }),
+        )
+        .route(
+            "/to/{host}",
+            axum::routing::get(
+                move |axum::extract::Path(host): axum::extract::Path<String>| async move {
+                    axum::response::Redirect::temporary(&format!("http://{host}:{port}/target"))
+                },
+            ),
+        );
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    for denied in ["localhost", "127.0.0.2"] {
+        let url = format!("http://127.0.0.1:{port}/to/{denied}");
+        let asked = async {
+            let client = super::http::guarded_client(&url).await.unwrap();
+            client.get(&url).send().await.unwrap().status().as_u16()
+        };
+        let status = limited(|l| l.deny_hosts = "localhost, 127.0.0.2".into(), asked).await;
+        assert_eq!(status, 307, "{denied}");
+    }
+    assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 0);
+}
+
+#[sqlx::test]
+async fn the_header_drop_list_also_takes_off_the_azure_token(pool: PgPool) {
+    let (url, seen) = stub(json!({ "access_token": "t", "data": [] })).await;
+    let uid = create(
+        &pool,
+        json!({ "name": "P", "type": "prometheus", "url": url,
+                "jsonData": { "azureAuth": true, "cloudName": "near", "tenantId": "t1", "clientId": "c1",
+                              "azureEndpointResourceId": "https://own.test/" },
+                "secureJsonData": { "clientSecret": "hidden-secret" } }),
+    )
+    .await;
+    let clouds = json!([{ "name": "near", "aadAuthority": url,
+                          "properties": { "resourceManager": url, "logAnalytics": url } }])
+    .to_string();
+    let path = format!("/api/datasources/proxy/uid/{uid}/api/v1/labels");
+    let allowed = |l: &mut super::Limits| {
+        (l.azure_auth, l.azure_clouds) = (true, clouds);
+        l.drop_headers = "Authorization".into();
+    };
+    limited(allowed, call(&pool, "GET", &path, ADMIN, None)).await;
+    let seen = seen.lock().unwrap().concat();
+    assert!(seen.contains("/api/v1/labels") && !seen.contains("Bearer"), "{seen}");
+}
+
 #[sqlx::test]
 async fn server_limits_apply_to_queries(pool: PgPool) {
     let (url, seen) = stub(

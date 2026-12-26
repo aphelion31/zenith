@@ -13,7 +13,7 @@ use std::{
 
 use axum::{
     extract::{MatchedPath, Request},
-    http::Method,
+    http::{Method, StatusCode},
     middleware::Next,
     response::Response,
 };
@@ -138,6 +138,43 @@ pub async fn record(request: Request, next: Next) -> Response {
     }
 }
 
+/// The record of a change under way. It is written when it goes, so that a request the client gave
+/// up on, whose work may already be stored, is recorded too.
+struct Pending {
+    trail: mpsc::Sender<Value>,
+    /// Shared with the request, the session fills it in later.
+    caller: data::Caller,
+    method: Method,
+    route: String,
+    resource: String,
+    /// `None` while the request has no answer.
+    status: Option<StatusCode>,
+}
+
+impl Drop for Pending {
+    fn drop(&mut self) {
+        let outcome = match self.status {
+            None => "cancelled",
+            Some(status) if status.is_client_error() || status.is_server_error() => "failure",
+            Some(_) => "success",
+        };
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+        let found = json!({
+            "time": chrono::Utc::now().to_rfc3339(),
+            "timeNanos": now.as_nanos().to_string(),
+            "actor": { "login": self.caller.login.get(), "id": self.caller.account.get() },
+            "method": self.method.as_str(),
+            "route": self.route,
+            "resource": self.resource,
+            "status": self.status.map(|status| status.as_u16()),
+            "outcome": outcome,
+        });
+        if self.trail.try_send(found).is_err() {
+            tracing::warn!("an audit record was dropped, the trail cannot keep up");
+        }
+    }
+}
+
 async fn audit(trail: &mpsc::Sender<Value>, request: Request, next: Next) -> Response {
     let method = request.method().clone();
     let route = request.extensions().get::<MatchedPath>().cloned();
@@ -145,34 +182,26 @@ async fn audit(trail: &mpsc::Sender<Value>, request: Request, next: Next) -> Res
     if !changes(&method, route) {
         return next.run(request).await;
     }
-    // The path of no route could hold anything.
-    let path = match route {
-        "unmatched" => String::new(),
-        _ => masked(route, request.uri().path()),
+    let mut pending = Pending {
+        trail: trail.clone(),
+        caller: data::caller(),
+        method,
+        route: route.to_owned(),
+        // The path of no route could hold anything.
+        resource: match route {
+            "unmatched" => String::new(),
+            _ => masked(route, request.uri().path()),
+        },
+        status: None,
     };
     let response = next.run(request).await;
-    let status = response.status();
-    let caller = data::caller();
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
-    let found = json!({
-        "time": chrono::Utc::now().to_rfc3339(),
-        "timeNanos": now.as_nanos().to_string(),
-        "actor": { "login": caller.login.get(), "id": caller.account.get() },
-        "method": method.as_str(),
-        "route": route,
-        "resource": path,
-        "status": status.as_u16(),
-        "outcome": if status.is_client_error() || status.is_server_error() { "failure" } else { "success" },
-    });
-    if trail.try_send(found).is_err() {
-        tracing::warn!("an audit record was dropped, the trail cannot keep up");
-    }
+    pending.status = Some(response.status());
     response
 }
 
 #[cfg(test)]
 mod tests {
-    use axum::{Router, body::Body, http::StatusCode, routing::post};
+    use axum::{Router, body::Body, routing::post};
     use tower::ServiceExt as _;
 
     use super::*;
@@ -217,6 +246,30 @@ mod tests {
             (json!(403), json!("failure"))
         );
         assert!(records.try_recv().is_err(), "a read was recorded");
+    }
+
+    #[tokio::test]
+    async fn a_change_the_client_gave_up_on_is_recorded() {
+        let (send, mut records) = mpsc::channel(10);
+        let slow = || async {
+            data::signed_in("ana", 7);
+            std::future::pending::<StatusCode>().await
+        };
+        let app = Router::new()
+            .route("/api/slow", post(slow))
+            .layer(axum::middleware::from_fn(move |request: Request, next: Next| {
+                let send = send.clone();
+                async move { audit(&send, request, next).await }
+            }))
+            .layer(axum::middleware::from_fn(data::calling));
+        let gave_up = tokio::time::timeout(std::time::Duration::from_millis(100), ask(&app, "POST", "/api/slow"));
+        assert!(gave_up.await.is_err());
+        let found = records.try_recv().unwrap();
+        assert_eq!(
+            (&found["outcome"], &found["status"]),
+            (&json!("cancelled"), &Value::Null)
+        );
+        assert_eq!(found["actor"]["login"], "ana");
     }
 
     #[tokio::test]

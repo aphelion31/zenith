@@ -1,0 +1,16 @@
+{
+  "zenithBrand": {
+    "sortAsc": "Urutkan A–Z",
+    "sortDesc": "Urutkan Z–A",
+    "search": "Cari berdasarkan nama atau jenis",
+    "name": "Nama",
+    "lastActive": "Terakhir aktif",
+    "origin": "Asal",
+    "provisioned": "Disediakan",
+    "belongsTo": "Anggota dari",
+    "role": "Peran",
+    "secrets": "Rahasia",
+    "customKinds": "Jenis khusus",
+    "managed": "Dikelola Zenith"
+  }
+}
