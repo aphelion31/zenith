@@ -39,15 +39,25 @@ pub async fn graphite(source: &DataSource, secrets: &Secrets, query: &Value, ran
     Ok(all
         .iter()
         .map(|one| {
+            let target = one["target"].as_str().unwrap_or_default();
             let labels = one["tags"]
                 .as_object()
                 .into_iter()
                 .flatten()
-                .filter_map(|(name, value)| Some((name.clone(), value.as_str()?.to_owned())))
+                .filter_map(|(name, value)| {
+                    let value = match value {
+                        // Metrictank puts the whole series key here, only its metric is the name.
+                        _ if name == "name" => target.split(';').next()?.to_owned(),
+                        Value::String(text) => text.clone(),
+                        Value::Number(number) => number.to_string(),
+                        _ => return None,
+                    };
+                    Some((name.clone(), value))
+                })
                 .collect();
             let points = one["datapoints"].as_array().into_iter().flatten();
             let points = points.map(|p| (p[1].as_i64().map(|secs| secs * 1000), p[0].as_f64()));
-            series(one["target"].as_str().unwrap_or_default().to_owned(), labels, points)
+            series(target.to_owned(), labels, points)
         })
         .collect())
 }

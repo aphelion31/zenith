@@ -338,18 +338,107 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         item["meta"] = metadata;
         datasources.insert(name.to_owned(), item);
     }
+    // The sources built into the frontend, which dashboards name without adding them.
+    for (id, uid, plugin, name) in [
+        (-1, "grafana", "grafana", "-- Grafana --"),
+        (-2, "-- Mixed --", "mixed", "-- Mixed --"),
+        (-3, "-- Dashboard --", "dashboard", "-- Dashboard --"),
+    ] {
+        let mut meta = plugins
+            .iter()
+            .find(|p| p["id"] == plugin)
+            .cloned()
+            .unwrap_or_else(|| source_meta(plugin, name));
+        meta["builtIn"] = true.into();
+        meta["annotations"] = (plugin == "grafana").into();
+        meta["mixed"] = (plugin == "mixed").into();
+        datasources.insert(
+            name.to_owned(),
+            json!({ "id": id, "uid": uid, "name": name, "type": "datasource", "meta": meta,
+                    "jsonData": {}, "access": "proxy", "readOnly": true }),
+        );
+    }
     let configured = std::env::var("ZENITH_BASE_PATH").unwrap_or_default();
     let prefix = base_path(&configured);
-    Ok(json!({
+    let mut result = json!({
         "appSubUrl":prefix, "appUrl":format!("{prefix}/"), "windowTitlePrefix":"Zenith - ",
         "buildInfo":{"version":env!("CARGO_PKG_VERSION"),"versionString":env!("CARGO_PKG_VERSION"),"commit":"","commitShort":"","buildstamp":0,"env":"production","edition":"Open Source","latestVersion":"","hasUpdate":false,"hideVersion":false},
         "datasources":datasources,"defaultDatasource":default,"panels":plugins.into_iter().filter(|p| p["type"] == "panel").filter_map(|p| Some((p["id"].as_str()?.to_owned(),p))).collect::<Map<String,Value>>(),"apps":{},"auth":{},"oauth":{},
-        "featureToggles":{},"unifiedAlertingEnabled":true,"unifiedAlerting":{"minInterval":"10s"},"licenseInfo":{},"exploreEnabled":true,"queryHistoryEnabled":true,
+        "featureToggles":feature_toggles(),"unifiedAlertingEnabled":true,"unifiedAlerting":{"minInterval":"10s"},"licenseInfo":{},"exploreEnabled":true,"queryHistoryEnabled":true,
         "profileEnabled":true,"newsFeedEnabled":false,"helpEnabled":false,"pluginAdminEnabled":false,
         "pluginCatalogURL":"","pluginsCDNBaseURL":"","feedbackLinksEnabled":false,"liveEnabled":false,
         "disableLoginForm":true,"disableUserSignUp":true,"allowOrgCreate":false,
         "grafanaJavascriptAgent":{"enabled":false,"apiKey":"","customEndpoint":""}
-    }))
+    });
+    let defaults = json!({
+        "GoogleAnalytics4SendManualPageViews":false,"analytics":{"enabled":false},"analyticsConsoleReporting":false,
+        "annotationAppPlatformEnabled":false,"anonymousDeviceLimit":0,"anonymousEnabled":false,
+        "applicationInsightsAutoRouteTracking":false,"applicationInsightsConnectionString":"","applicationInsightsEndpointUrl":"",
+        "authProxyEnabled":false,"autoAssignOrg":true,"awsAllowedAuthProviders":[],"awsAssumeRoleEnabled":true,
+        "awsPerDatasourceHTTPProxyEnabled":false,"azure":{"cloud":"AzureCloud"},"azureAuthEnabled":false,
+        "caching":{"enabled":false,"cleanCacheEnabled":false,"defaultTTLMs":300000},
+        "cloudMigrationEnabled":false,"cloudMigrationIsTarget":false,"cloudMigrationPollIntervalMs":2000
+    });
+    result
+        .as_object_mut()
+        .unwrap()
+        .extend(defaults.as_object().unwrap().clone());
+    let defaults = json!({
+        "cspReportOnlyEnabled":false,"dashboardDefaultPreload":false,"dashboardPerformanceMetrics":[],
+        "dateFormats":{"defaultTimezone":"browser","defaultWeekStart":"browser","fullDate":"YYYY-MM-DD HH:mm:ss","useBrowserLocale":false,
+            "interval":{"day":"MM/DD","hour":"MM/DD HH:mm","millisecond":"HH:mm:ss.SSS","minute":"HH:mm","month":"YYYY-MM","second":"HH:mm:ss","year":"YYYY"}},
+        "defaultAllowRecordingRulesTargetAlertsUiToggle":false,"defaultDatasourceManageAlertsUiToggle":false,
+        "disableSanitizeHtml":false,"enableFrontendSandboxForPlugins":null,"exploreDefaultTimeOffset":"1h",
+        "exploreHideLogsDownload":false,"expressionsEnabled":true,"externalUserMngAnalytics":false,
+        "externalUserMngAnalyticsParams":"","externalUserMngInfo":"","externalUserMngLinkName":"",
+        "externalUserMngLinkUrl":"","externalUserUpgradeLinkUrl":"","geomapDisableCustomBaseLayer":false,
+        "googleAnalytics4Id":"","googleAnalyticsId":"","http2Enabled":false,"jwtHeaderName":"","jwtUrlLogin":false,
+        "ldapEnabled":false,"listDashboardScopesEndpoint":"","listScopesEndpoint":"","liveMessageSizeLimit":8388608
+    });
+    result
+        .as_object_mut()
+        .unwrap()
+        .extend(defaults.as_object().unwrap().clone());
+    let defaults = json!({
+        "liveNamespaced":false,"localFileSystemAvailable":false,"loginHint":"","minRefreshInterval":"5s","namespace":"default",
+        "navigation":{},"openFeatureContext":{"grafana_version":"13.4.1","namespace":"default"},"panelSeriesLimit":0,
+        "passwordHint":"","pluginAdminExternalManageEnabled":false,"pluginCatalogHiddenPlugins":[]
+    });
+    result
+        .as_object_mut()
+        .unwrap()
+        .extend(defaults.as_object().unwrap().clone());
+    let defaults = json!({
+        "pluginCatalogPreinstalledAutoUpdate":false,"pluginCatalogPreinstalledPlugins":[],"pluginImportTelemetryPackages":[],
+        "pluginRestrictedAPIsAllowList":{},"pluginRestrictedAPIsBlockList":{},"postHogHost":"","postHogToken":"",
+        "provisioningEnabled":true,"publicDashboardAccessToken":"","publicDashboardsEnabled":true,"rbacEnabled":true,
+        "recordedQueries":{"enabled":false},"rendererAvailable":false,"rendererDefaultImageHeight":500,
+        "rendererDefaultImageScale":1,"rendererDefaultImageWidth":1000,"rendererVersion":"","reporting":{"enabled":true}
+    });
+    result
+        .as_object_mut()
+        .unwrap()
+        .extend(defaults.as_object().unwrap().clone());
+    let defaults = json!({
+        "reportingStaticContext":{},"rootFolderUID":"general","rudderstackBatchInterval":0,"rudderstackConfigUrl":"",
+        "rudderstackDataPlaneUrl":"","rudderstackIntegrationsUrl":"","rudderstackSdkUrl":"","rudderstackV3SdkUrl":"",
+        "rudderstackWriteKey":"","samlEnabled":false,"samlName":"","secureSocksDSProxyEnabled":false,
+        "sharedWithMeFolderUID":"sharedwithme","sigV4AuthEnabled":false,"snapshotEnabled":true,
+        "sqlConnectionLimits":{"connMaxLifetime":14400,"maxIdleConns":100,"maxOpenConns":100},
+        "supportBundlesEnabled":false,"tokenExpirationDayLimit":"","trustedTypesDefaultPolicyEnabled":false,
+        "unifiedAlerting":{"alertStateHistoryBackend":"annotations","minInterval":"10s","notificationHistoryEnabled":false,
+            "recordingRulesEnabled":false,"stateHistory":{"backend":"annotations","prometheusMetricName":"GRAFANA_ALERTS"}},
+        "unifiedAlertingEnabled":true,"verifyEmailEnabled":false,"viewersCanEdit":false
+    });
+    result
+        .as_object_mut()
+        .unwrap()
+        .extend(defaults.as_object().unwrap().clone());
+    Ok(result)
+}
+
+pub(crate) fn feature_toggles() -> Value {
+    serde_json::from_str(include_str!("boot_features.json")).expect("valid bundled feature defaults")
 }
 
 async fn frontend_settings(
@@ -363,7 +452,14 @@ async fn frontend_settings(
 fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str) -> Value {
     let editor = matches!(role, "Editor" | "Admin") || superadmin;
     let admin = role == "Admin" || superadmin;
-    let node = |id: &str, text: &str, icon: &str, path: &str| json!({"id":id,"text":text,"icon":icon,"url":format!("{prefix}{path}")});
+    let node = |id: &str, text: &str, icon: &str, path: &str| {
+        let mut item =
+            json!({"id":id,"text":text,"url":if path == "#" { "#".to_owned() } else { format!("{prefix}{path}") }});
+        if !icon.is_empty() {
+            item["icon"] = icon.into();
+        }
+        item
+    };
     let mut dashboard = vec![
         node("dashboards/playlists", "Playlists", "presentation-play", "/playlists"),
         node("dashboards/snapshots", "Snapshots", "camera", "/dashboard/snapshots"),
@@ -374,12 +470,27 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
             "/library-panels",
         ),
         node(
+            "dashboards/variables",
+            "Cross-dashboard variables",
+            "gf-variable",
+            "/dashboards/variables",
+        ),
+        node(
+            "dashboards/public",
+            "Public dashboards",
+            "library-panel",
+            "/dashboard/public",
+        ),
+        node(
             "dashboards/recently-deleted",
             "Recently deleted",
             "",
             "/dashboard/recently-deleted",
         ),
     ];
+    if admin {
+        dashboard.push(node("reports", "Reporting", "", "/reports"));
+    }
     if editor {
         for (id, text, path) in [
             ("dashboards/new", "New dashboard", "/dashboard/new"),
@@ -395,24 +506,17 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
     dashboards["children"] = dashboard.into();
     let mut alert = node("alerting", "Alerting", "bell", "/alerting");
     let mut alerts = vec![
-        node("alert-list", "Alert rules", "list-ul", "/alerting/list"),
+        node("alert-rules", "Alert rules", "list-ul", "/alerting/list"),
         node(
-            "receivers",
-            "Contact points",
+            "notification-config",
+            "Notification configuration",
             "comment-alt-share",
             "/alerting/notifications",
         ),
-        node("am-routes", "Notification policies", "sitemap", "/alerting/routes"),
         node("silences", "Silences", "bell-slash", "/alerting/silences"),
         node("groups", "Alert groups", "layer-group", "/alerting/groups"),
     ];
     if admin {
-        alerts.push(node(
-            "alerts/recently-deleted",
-            "Recently deleted",
-            "",
-            "/alerting/recently-deleted",
-        ));
         alerts.push(node("alerting-admin", "Settings", "cog", "/alerting/admin"));
     }
     if editor {
@@ -427,11 +531,35 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
         node("bookmarks", "Bookmarks", "bookmark", "/bookmarks"),
         node("starred", "Starred", "star", "/dashboards?starred"),
         dashboards,
-        node("explore", "Explore", "compass", "/explore"),
-        alert,
     ];
     tree[1]["emptyMessageId"] = "bookmarks-empty".into();
     tree[2]["emptyMessageId"] = "starred-empty".into();
+    if editor {
+        tree.push(node("explore", "Explore", "compass", "/explore"));
+        let mut drilldown = node("drilldown", "Drilldown", "drilldown", "/drilldown");
+        drilldown["children"] = json!([
+            node(
+                "plugin-page-grafana-exploretraces-app",
+                "Traces",
+                "",
+                "/a/grafana-exploretraces-app/"
+            ),
+            node(
+                "plugin-page-grafana-pyroscope-app",
+                "Profiles",
+                "",
+                "/a/grafana-pyroscope-app/explore"
+            )
+        ]);
+        tree.push(drilldown);
+    }
+    tree.push(node(
+        "plugin-page-grafana-assistant-app",
+        "Assistant",
+        "ai-sparkle",
+        "/a/grafana-assistant-app",
+    ));
+    tree.push(alert);
     if admin {
         let mut connections = node("connections", "Connections", "adjust-circle", "/connections");
         connections["children"] = json!([
@@ -455,6 +583,19 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
             general_children.push(node("server-settings", "Settings", "sliders-v-alt", "/admin/settings"));
             general_children.push(node("global-orgs", "Organizations", "building", "/admin/orgs"));
         }
+        general_children.push(node(
+            "provisioning",
+            "Provisioning",
+            "code-branch",
+            "/admin/provisioning",
+        ));
+        for (id, text, path) in [
+            ("banner-settings", "Announcement banner", "/admin/banner"),
+            ("secrets", "Secrets", "/admin/secrets"),
+            ("custom-kinds", "Custom kinds", "/admin/custom"),
+        ] {
+            general_children.push(node(id, text, "", path));
+        }
         general["children"] = general_children.into();
         let mut access = node("cfg/access", "Users and access", "shield", "/admin/access");
         access["children"] = json!([
@@ -476,9 +617,18 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
             "gf-glue",
             "/datasources/correlations"
         )]);
-        administration["children"] = json!([general, plugin_data, access]);
+        let mut sections = vec![general, plugin_data, access];
+        if superadmin {
+            sections.push(node(
+                "authentication",
+                "Authentication",
+                "key-skeleton-alt",
+                "/admin/authentication",
+            ));
+        }
+        administration["children"] = sections.into();
         tree.push(administration);
-    } else {
+    } else if editor {
         let mut plugin_data = node("cfg/plugins", "Plugins and data", "shield", "/admin/plugins");
         plugin_data["children"] = json!([node(
             "correlations",
@@ -500,9 +650,11 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
             "Notification history",
             "bell",
             "/profile/notifications"
-        )
+        ),
+        node("profile/password", "Change password", "lock", "/profile/password")
     ]);
     tree.push(profile);
+    tree.push(node("help", "Help", "question-circle", "#"));
     tree.into()
 }
 
@@ -561,11 +713,15 @@ pub(crate) async fn bootdata(me: Session, State(pool): State<PgPool>) -> Result<
     let permissions = actions(&pool, &me).await?;
     let language = crate::platform::stored(&pool, "users.default_language").await;
     let language = language.filter(|tag| tag != "detect").unwrap_or_else(|| "en-US".into());
+    let theme = setting("theme", "dark");
+    let locale = setting("language", &language);
+    let configured = std::env::var("ZENITH_BASE_PATH").unwrap_or_default();
+    let avatar = format!("{}/static/user-avatar.svg", base_path(&configured));
     let user = json!({"isSignedIn":true,"id":me.account_id,"uid":me.account_id.to_string(),"externalUserId":"",
         "login":me.email,"email":me.email,"name":me.name,"orgId":me.org_id,"orgName":org_name,"orgCount":orgs.len(),
-        "orgRole":me.org_role,"isGrafanaAdmin":me.is_admin,"theme":setting("theme","dark"),
+        "orgRole":me.org_role,"isGrafanaAdmin":me.is_admin,"theme":theme,"lightTheme":theme == "light",
         "timezone":setting("timezone","browser"),"weekStart":setting("weekStart","monday"),
-        "language":setting("language",&language),"gravatarUrl":"","permissions":permissions,"analytics":{},"authenticatedBy":"Orbit"});
+        "language":locale,"locale":locale,"gravatarUrl":avatar,"permissions":permissions,"analytics":{},"authenticatedBy":"Orbit"});
     let settings = settings(&pool, &me, &key).await?;
     let prefix = settings["appSubUrl"].as_str().unwrap_or_default();
     let nav = navigation(prefix, &me.org_role, me.is_admin, &me.name, org_name);
@@ -581,6 +737,85 @@ mod tests {
     use crate::tests::call;
     use serde_json::json;
     use sqlx::PgPool;
+
+    // These are product decisions, not an escape hatch for unimplemented upstream entries.
+    const NAV_DIFFERENCES: &[(&str, &str)] = &[
+        ("support-bundles", "unsupported support bundles"),
+        ("profile/sessions", "Orbit owns sessions"),
+        ("ldap", "Orbit owns authentication"),
+        ("saml", "Orbit owns authentication"),
+        ("plugins", "plugin catalogue is disabled"),
+        ("migrate-to-cloud", "cloud migration is unsupported"),
+        ("upgrading", "licensing is unsupported"),
+        ("reports", "Zenith reporting page"),
+        ("banner-settings", "Zenith banner page"),
+        ("secrets", "Zenith secrets page"),
+        ("custom-kinds", "Zenith custom kinds page"),
+    ];
+
+    fn comparable_navigation(nodes: &Value) -> Value {
+        Value::Array(
+            nodes
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|node| {
+                    let id = node["id"].as_str().unwrap_or_default();
+                    if NAV_DIFFERENCES.iter().any(|(excluded, _)| *excluded == id) {
+                        return None;
+                    }
+                    let mut item = Map::new();
+                    for key in ["id", "text", "url", "icon"] {
+                        item.insert(key.to_owned(), node.get(key).cloned().unwrap_or(Value::Null));
+                    }
+                    if let Some(children) = node.get("children").filter(|v| v.is_array()) {
+                        item.insert("children".to_owned(), comparable_navigation(children));
+                    } else {
+                        item.insert("children".to_owned(), json!([]));
+                    }
+                    Some(Value::Object(item))
+                })
+                .collect(),
+        )
+    }
+
+    #[test]
+    fn navigation_matches_recorded_grafana_for_each_role() {
+        for (fixture, role, admin, name) in [
+            (
+                include_str!("../tests/grafana-fixtures/recorded/viewer.json"),
+                "Viewer",
+                false,
+                "fixture-viewer",
+            ),
+            (
+                include_str!("../tests/grafana-fixtures/recorded/editor.json"),
+                "Editor",
+                false,
+                "fixture-editor",
+            ),
+            (
+                include_str!("../tests/grafana-fixtures/recorded/org-admin.json"),
+                "Admin",
+                false,
+                "fixture-admin",
+            ),
+            (
+                include_str!("../tests/grafana-fixtures/recorded/server-admin.json"),
+                "Admin",
+                true,
+                "admin",
+            ),
+        ] {
+            let reference: Value = serde_json::from_str(fixture).unwrap();
+            let actual = navigation("", role, admin, name, "Main Org.");
+            assert_eq!(
+                comparable_navigation(&actual),
+                comparable_navigation(&reference["navTree"]),
+                "role {role}, server admin {admin}"
+            );
+        }
+    }
 
     #[test]
     fn plugin_catalog_preserves_upstream_metadata_and_resolves_modules() {
@@ -607,7 +842,18 @@ mod tests {
         assert!(!viewer.to_string().contains("dashboards/new"));
         assert!(editor.to_string().contains("dashboards/new"));
         assert!(!viewer.to_string().contains("cfg/access"));
-        assert!(viewer.to_string().contains("correlations"));
+        assert!(!viewer.to_string().contains("correlations"));
+        assert!(editor.to_string().contains("correlations"));
+        assert!(!viewer.to_string().contains("\"id\":\"reports\""));
+        assert!(!editor.to_string().contains("\"id\":\"reports\""));
+        assert!(admin.to_string().contains("\"id\":\"reports\""));
+        assert!(root.to_string().contains("\"id\":\"reports\""));
+        for id in ["banner-settings", "secrets", "custom-kinds"] {
+            assert!(!viewer.to_string().contains(id));
+            assert!(!editor.to_string().contains(id));
+            assert!(admin.to_string().contains(id), "missing {id}");
+            assert!(root.to_string().contains(id), "missing {id}");
+        }
         assert!(admin.to_string().contains("cfg/access"));
         assert!(!admin.to_string().contains("global-orgs"));
         assert!(root.to_string().contains("global-orgs"));
@@ -646,6 +892,12 @@ mod tests {
         let (status, boot) = call(&pool, "GET", "/bootdata", Some("user"), None).await;
         assert_eq!(status, 200);
         assert_eq!(boot["user"]["isSignedIn"], true);
+        assert!(
+            boot["user"]["gravatarUrl"]
+                .as_str()
+                .unwrap()
+                .ends_with("/static/user-avatar.svg")
+        );
         assert_eq!(boot["user"]["orgRole"], "Viewer");
         let may = &boot["user"]["permissions"];
         assert_eq!(may["dashboards:read"], true);
@@ -654,7 +906,7 @@ mod tests {
             "{may}"
         );
         assert!(boot["navTree"].is_array());
-        assert!(boot["settings"]["datasources"].is_object());
+        assert_eq!(boot["settings"]["datasources"]["-- Grafana --"]["uid"], "grafana");
         assert_eq!(boot["settings"]["newsFeedEnabled"], false);
         assert_eq!(boot["settings"]["pluginAdminEnabled"], false);
         let (status, settings) = call(&pool, "GET", "/api/frontend/settings", Some("user"), None).await;
@@ -662,6 +914,32 @@ mod tests {
         assert_eq!(settings["buildInfo"], boot["settings"]["buildInfo"]);
         assert_eq!(settings["unifiedAlertingEnabled"], true);
         assert_eq!(settings["grafanaJavascriptAgent"]["enabled"], json!(false));
+        let fixture: Value =
+            serde_json::from_str(include_str!("../tests/grafana-fixtures/recorded/viewer.json")).unwrap();
+        for (key, expected) in fixture["user"].as_object().unwrap() {
+            let actual = boot["user"]
+                .get(key)
+                .unwrap_or_else(|| panic!("missing boot user field {key}"));
+            assert_eq!(
+                std::mem::discriminant(actual),
+                std::mem::discriminant(expected),
+                "boot user {key}"
+            );
+        }
+        let mut expected_permissions = fixture["user"]["permissions"].clone();
+        expected_permissions["dashboards:read"] = true.into();
+        assert_eq!(boot["user"]["permissions"], expected_permissions);
+        assert_eq!(settings["featureToggles"], fixture["settings"]["featureToggles"]);
+        for (key, expected) in fixture["settings"].as_object().unwrap() {
+            let actual = settings
+                .get(key)
+                .unwrap_or_else(|| panic!("missing frontend setting {key}"));
+            assert_eq!(
+                std::mem::discriminant(actual),
+                std::mem::discriminant(expected),
+                "frontend setting {key}"
+            );
+        }
     }
 
     #[sqlx::test]
@@ -702,6 +980,94 @@ mod tests {
         let boot = call(&pool, "GET", "/bootdata", Some("user"), None).await.1;
         assert_eq!(boot["user"]["language"], "id-ID");
         assert_eq!(boot["user"]["permissions"]["datasources:write"], true);
+    }
+
+    #[sqlx::test]
+    async fn boot_user_matches_recorded_types_and_role_permissions(pool: PgPool) {
+        for (who, role, fixture, extras, omitted) in [
+            (
+                "user",
+                "Viewer",
+                include_str!("../tests/grafana-fixtures/recorded/viewer.json"),
+                &["dashboards:read"][..],
+                &[][..],
+            ),
+            (
+                "user",
+                "Editor",
+                include_str!("../tests/grafana-fixtures/recorded/editor.json"),
+                &[
+                    "dashboards:delete",
+                    "dashboards:read",
+                    "dashboards:write",
+                    "folders:delete",
+                    "folders:write",
+                ][..],
+                &[][..],
+            ),
+            (
+                "user",
+                "Admin",
+                include_str!("../tests/grafana-fixtures/recorded/org-admin.json"),
+                &[][..],
+                &[][..],
+            ),
+            (
+                "superadmin",
+                "Admin",
+                include_str!("../tests/grafana-fixtures/recorded/server-admin.json"),
+                &[][..],
+                &[
+                    "ldap.config:reload",
+                    "ldap.status:read",
+                    "ldap.user:read",
+                    "ldap.user:sync",
+                    "migrationassistant:migrate",
+                    "plugins:install",
+                    "support.bundles:create",
+                    "support.bundles:delete",
+                    "support.bundles:read",
+                ][..],
+            ),
+        ] {
+            sqlx::query(
+                "UPDATE org_member SET role = $1 WHERE account_id = (SELECT id FROM account WHERE NOT is_admin)",
+            )
+            .bind(role)
+            .execute(&pool)
+            .await
+            .unwrap();
+            let actual = call(&pool, "GET", "/bootdata", Some(who), None).await.1;
+            let reference: Value = serde_json::from_str(fixture).unwrap();
+            for (key, expected) in reference["user"].as_object().unwrap() {
+                let value = actual["user"]
+                    .get(key)
+                    .unwrap_or_else(|| panic!("missing {role} user field {key}"));
+                assert_eq!(
+                    std::mem::discriminant(value),
+                    std::mem::discriminant(expected),
+                    "{role} user {key}"
+                );
+            }
+            let mut permissions = reference["user"]["permissions"].clone();
+            // Fixture sanitization redacts permission values whose names contain "secret".
+            for value in permissions.as_object_mut().unwrap().values_mut() {
+                if value == "[redacted]" {
+                    *value = true.into();
+                }
+            }
+            for action in extras {
+                permissions[*action] = true.into();
+            }
+            for action in omitted {
+                permissions.as_object_mut().unwrap().remove(*action);
+            }
+            assert_eq!(actual["user"]["permissions"], permissions, "{who} {role}");
+            assert_eq!(actual["user"]["orgRole"], role);
+            assert_eq!(actual["user"]["isGrafanaAdmin"], who == "superadmin");
+            assert!(actual["user"]["orgCount"].as_u64().unwrap() > 0);
+            assert!(!actual["user"]["theme"].as_str().unwrap().is_empty());
+        }
     }
 
     #[test]

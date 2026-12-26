@@ -4,6 +4,7 @@
 GET	/api/alert-notifiers	member
 GET	/api/alertmanager/grafana/config/api/v1/alerts	member
 GET	/api/alertmanager/grafana/config/api/v1/receivers	member
+POST	/api/alertmanager/grafana/config/api/v1/templates/test	editor	{"name":"a","template":"x"}
 GET	/api/frontend/settings	member
 GET	/api/plugins	member
 GET	/api/plugins/{id}/settings	member
@@ -44,9 +45,22 @@ POST	/api/admin/users	server
 DELETE	/api/admin/users/{id}	server
 POST	/api/admin/users/{id}/disable	server
 POST	/api/admin/users/{id}/enable	server
+GET	/api/admin/users/{id}/auth-tokens	server
+POST	/api/admin/users/{id}/logout	server
+POST	/api/admin/users/{id}/revoke-auth-token	server
 GET	/api/admin/users/{id}/quotas	server
 PUT	/api/admin/users/{id}/quotas/{target}	server
 GET	/api/advisor/checks	admin
+GET	/api/alertmanager/{uid}/api/v2/alerts	member
+GET	/api/alertmanager/{uid}/api/v2/alerts/groups	member
+DELETE	/api/alertmanager/{uid}/api/v2/silence/{id}	editor
+GET	/api/alertmanager/{uid}/api/v2/silence/{id}	member
+GET	/api/alertmanager/{uid}/api/v2/silences	member
+POST	/api/alertmanager/{uid}/api/v2/silences	editor	{}
+GET	/api/alertmanager/{uid}/api/v2/status	member
+DELETE	/api/alertmanager/{uid}/config/api/v1/alerts	editor
+GET	/api/alertmanager/{uid}/config/api/v1/alerts	editor
+POST	/api/alertmanager/{uid}/config/api/v1/alerts	editor	{}
 GET	/api/alertmanager/grafana/api/v2/alerts	member
 GET	/api/alertmanager/grafana/api/v2/alerts/groups	member
 DELETE	/api/alertmanager/grafana/api/v2/silence/{id}	editor
@@ -152,6 +166,7 @@ GET	/api/datasources/uid/{uid}/health	member
 GET	/api/datasources/uid/{uid}/lbac/teams	admin
 PUT	/api/datasources/uid/{uid}/lbac/teams	admin
 GET	/api/datasources/uid/{uid}/resources/{*path}	member
+POST	/api/datasources/uid/{uid}/resources/{*path}	editor
 GET	/api/datasources/uid/{uid}/usage	editor
 GET	/api/datasources/{uid}/cache	admin
 POST	/api/datasources/{uid}/cache	admin
@@ -223,6 +238,7 @@ GET	/api/org/quotas	admin
 GET	/api/org/users	admin
 POST	/api/org/users	admin
 GET	/api/org/users/lookup	admin
+GET	/api/org/users/search	admin
 DELETE	/api/org/users/{user_id}	admin
 PATCH	/api/org/users/{user_id}	admin
 GET	/api/orgs	server
@@ -367,6 +383,7 @@ GET	/api/v1/provisioning/alert-rules/{uid}/export	member
 GET	/api/v1/provisioning/contact-points	member
 POST	/api/v1/provisioning/contact-points	editor
 GET	/api/v1/provisioning/contact-points/export	member
+GET	/api/v1/provisioning/contact-points/export/	member
 DELETE	/api/v1/provisioning/contact-points/{uid}	editor
 PUT	/api/v1/provisioning/contact-points/{uid}	editor
 DELETE	/api/v1/provisioning/folder/{folder}/rule-groups/{group}	editor
@@ -376,14 +393,17 @@ GET	/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	member
 GET	/api/v1/provisioning/mute-timings	member
 POST	/api/v1/provisioning/mute-timings	editor
 GET	/api/v1/provisioning/mute-timings/export	member
+GET	/api/v1/provisioning/mute-timings/export/	member
 DELETE	/api/v1/provisioning/mute-timings/{name}	editor
 GET	/api/v1/provisioning/mute-timings/{name}	member
 PUT	/api/v1/provisioning/mute-timings/{name}	editor
 GET	/api/v1/provisioning/mute-timings/{name}/export	member
+GET	/api/v1/provisioning/mute-timings/{name}/export/	member
 DELETE	/api/v1/provisioning/policies	editor
 GET	/api/v1/provisioning/policies	member
 PUT	/api/v1/provisioning/policies	editor
 GET	/api/v1/provisioning/policies/export	member
+GET	/api/v1/provisioning/policies/export/	member
 GET	/api/v1/provisioning/policy-trees	member
 DELETE	/api/v1/provisioning/policy-trees/{name}	editor
 GET	/api/v1/provisioning/policy-trees/{name}	member

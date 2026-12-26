@@ -291,7 +291,16 @@ async fn prometheus_range_query_and_health(pool: PgPool) {
     .await;
     assert_eq!(status, 200, "{out}");
     let frame = &out["results"]["A"]["frames"][0];
-    assert_eq!(frame["schema"]["name"], "job api");
+    assert_eq!(frame["schema"]["fields"][1]["config"]["displayNameFromDS"], "job api");
+    assert_eq!(frame["schema"]["fields"][1]["name"], "up");
+    assert_eq!(frame["schema"]["fields"][0]["config"]["interval"], 15_000);
+    assert_eq!(frame["schema"]["meta"]["type"], "timeseries-multi");
+    assert_eq!(frame["schema"]["meta"]["custom"]["resultType"], "matrix");
+    let executed = frame["schema"]["meta"]["executedQueryString"].as_str().unwrap();
+    assert!(
+        executed.starts_with("Expr: rate(up[") && executed.contains("\nStep: "),
+        "{executed}"
+    );
     assert_eq!(
         frame["schema"]["fields"][1]["labels"],
         json!({ "__name__": "up", "job": "api" })
@@ -328,10 +337,18 @@ async fn loki_log_lines_with_a_custom_header(pool: PgPool) {
     )
     .await;
     assert_eq!(status, 200, "{out}");
+    let found = values(&out, "A");
     assert_eq!(
-        values(&out, "A"),
-        json!([[1700000001000_i64], ["hello"], ["1700000001000000000"]])
+        json!([found[0], found[1], found[2], found[3]]),
+        json!([[{ "app": "web" }], [1700000001000_i64], ["hello"], ["1700000001000000000"]])
     );
+    assert!(
+        found[4][0].as_str().unwrap().starts_with("1700000001000000000_"),
+        "{out}"
+    );
+    let meta = &out["results"]["A"]["frames"][0]["schema"]["meta"];
+    assert_eq!(meta["custom"]["frameType"], "LabeledTimeValues", "{out}");
+    assert_eq!(meta["executedQueryString"], "Expr: {app=\"web\"}", "{out}");
     let health = call(&pool, "GET", &format!("/api/datasources/uid/{uid}/health"), ADMIN, None).await;
     assert_eq!(health.0, 200, "{}", health.1);
     let seen = seen.lock().unwrap().join("\n");
@@ -363,6 +380,48 @@ async fn loki_answers_in_dataplane_form_when_asked(pool: PgPool) {
     assert_eq!(found[1][0], "hello", "{out}");
     assert_eq!(found[2][0], "warn", "{out}");
     assert_eq!(found[4][0], json!({ "level": "warn" }), "{out}");
+}
+
+#[sqlx::test]
+async fn prometheus_heatmaps_stay_cumulative_for_the_frontend(pool: PgPool) {
+    let bucket = |le: &str, count: &str| json!({ "metric": { "le": le }, "values": [[1700000000, count]] });
+    let (url, _) = stub(json!({ "status": "success", "data": { "resultType": "matrix",
+        "result": [bucket("1", "3"), bucket("+Inf", "5")] } }))
+    .await;
+    let uid = create(&pool, json!({ "name": "P", "type": "prometheus", "url": url })).await;
+    let (status, out) = query(
+        &pool,
+        json!([{ "refId": "A", "datasource": { "uid": uid }, "expr": "h_bucket", "format": "heatmap",
+                 "legendFormat": "{{le}}" }]),
+    )
+    .await;
+    assert_eq!(status, 200, "{out}");
+    let frames = &out["results"]["A"]["frames"];
+    assert_eq!(frames[1]["data"]["values"][1], json!([5.0]), "{out}");
+    assert!(frames[1]["schema"].get("name").is_none(), "{out}");
+    assert_eq!(
+        frames[1]["schema"]["fields"][1]["config"]["displayNameFromDS"], "+Inf",
+        "{out}"
+    );
+}
+
+#[sqlx::test]
+async fn loki_and_prometheus_resources_reach_their_api(pool: PgPool) {
+    let (url, seen) = stub(json!({ "status": "success", "data": [] })).await;
+    let loki = create(&pool, json!({ "name": "L", "type": "loki", "url": url })).await;
+    let prom = create(&pool, json!({ "name": "P", "type": "prometheus", "url": url })).await;
+    let path = format!("/api/datasources/uid/{loki}/resources/label/app/values");
+    let (status, out) = call(&pool, "GET", &path, ADMIN, None).await;
+    assert_eq!(status, 200, "{out}");
+    assert!(said(&seen).contains("/loki/api/v1/label/app/values"));
+    let path = format!("/api/datasources/uid/{prom}/resources/api/v1/query_exemplars");
+    let (status, out) = call(&pool, "POST", &path, Some("user"), None).await;
+    assert_eq!(status, 200, "{out}");
+    assert!(said(&seen).contains("/api/v1/query_exemplars"));
+    let path = format!("/api/datasources/uid/{prom}/resources/api/v1/admin/tsdb/delete_series");
+    let (status, out) = call(&pool, "POST", &path, Some("user"), None).await;
+    assert_eq!(status, 403, "{out}");
+    assert_eq!(said(&seen), "");
 }
 
 #[sqlx::test]
@@ -662,7 +721,14 @@ async fn graphite_targets(pool: PgPool) {
     .await;
     let source = json!({ "type": "graphite", "url": url });
     let out = roundtrip(&pool, source, json!({ "target": "aliasByNode(servers.*.cpu, 1)" })).await;
-    assert_eq!(out["results"]["A"]["frames"][0]["schema"]["name"], "cpu");
+    // The shape of upstream's `successful_single_query_with_tags` golden file.
+    let schema = &out["results"]["A"]["frames"][0]["schema"];
+    assert_eq!(schema["name"], "", "{out}");
+    assert_eq!(schema["meta"]["type"], "timeseries-multi", "{out}");
+    assert_eq!(schema["fields"][0]["name"], "time", "{out}");
+    assert_eq!(schema["fields"][1]["name"], "value", "{out}");
+    assert_eq!(schema["fields"][1]["labels"], json!({ "name": "cpu" }), "{out}");
+    assert_eq!(schema["fields"][1]["config"]["displayNameFromDS"], "cpu", "{out}");
     assert_eq!(
         values(&out, "A"),
         json!([[1700000000000_i64, 1700000010000_i64], [1.5, null]])

@@ -470,19 +470,55 @@ fn manual(query: &Value) -> Result<Frame, String> {
     Ok(series(query, times, values))
 }
 
-/// A column takes the narrowest type all its filled cells have.
-fn column(name: &str, cells: &[String]) -> Field {
-    let filled = || cells.iter().filter(|c| !c.is_empty() && *c != "null");
-    let values = if name.eq_ignore_ascii_case("time") && filled().all(|c| moment(c).is_some()) {
+/// A column takes the narrowest type all its filled cells have. A header such as `a{foo=bar}`
+/// also gives it labels.
+fn column(header: &str, cells: &[String], index: usize) -> Field {
+    let (name, labels) = labelled(header, index);
+    let null = |cell: &str| cell.is_empty() || cell.eq_ignore_ascii_case("null");
+    let filled = || cells.iter().filter(|c| !null(c));
+    let truth = |cell: &str| match cell.to_ascii_lowercase().as_str() {
+        "t" | "true" => Some(true),
+        "f" | "false" => Some(false),
+        _ => None,
+    };
+    let time = name.to_ascii_lowercase().contains("time") && filled().all(|c| moment(c).is_some());
+    let values = if time {
         Values::Time(cells.iter().map(|c| moment(c)).collect())
     } else if filled().next().is_some() && filled().all(|c| c.parse::<f64>().is_ok()) {
         Values::Number(cells.iter().map(|c| c.parse().ok()).collect())
-    } else if filled().next().is_some() && filled().all(|c| c.parse::<bool>().is_ok()) {
-        Values::Bool(cells.iter().map(|c| c.parse().ok()).collect())
+    } else if filled().next().is_some() && filled().all(|c| truth(c).is_some()) {
+        Values::Bool(cells.iter().map(|c| truth(c)).collect())
     } else {
-        Values::Text(cells.iter().map(|c| (c != "null").then(|| c.clone())).collect())
+        Values::Text(
+            cells
+                .iter()
+                .map(|c| (!c.eq_ignore_ascii_case("null")).then(|| c.clone()))
+                .collect(),
+        )
     };
-    Field::new(name, values)
+    let mut field = Field::new(name, values);
+    field.labels = labels;
+    field
+}
+
+/// The name and labels of a header. `$seriesIndex` stands for the place of the column.
+fn labelled(header: &str, index: usize) -> (&str, Labels) {
+    let Some((name, written)) = header.strip_suffix('}').and_then(|h| h.split_once('{')) else {
+        return (header, Labels::new());
+    };
+    let labels: Labels = written
+        .split(',')
+        .filter_map(|pair| {
+            let (key, value) = pair.split_once('=')?;
+            let value = value.trim().trim_matches('"');
+            let value = value.replace("$seriesIndex", &index.to_string());
+            Some((key.trim().to_owned(), value))
+        })
+        .collect();
+    match labels.is_empty() {
+        true => (header, labels),
+        false => (name, labels),
+    }
 }
 
 /// Milliseconds, or a written date and time.
@@ -512,7 +548,8 @@ fn csv_frame(content: &str) -> Result<Frame, String> {
     let fields = names
         .iter()
         .zip(&cells)
-        .map(|(name, cells)| column(name, cells))
+        .enumerate()
+        .map(|(index, (name, cells))| column(name, cells, index))
         .collect();
     Ok(Frame::new("", fields))
 }

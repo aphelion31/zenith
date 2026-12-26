@@ -116,3 +116,24 @@ async fn the_query_editor_gets_its_list_of_scenarios(pool: sqlx::PgPool) {
     assert_eq!(status, 200, "{found}");
     assert_eq!(found[0]["id"], "random_walk");
 }
+
+/// The CSV inputs of upstream's `testdata` golden files, with the columns those files hold.
+#[tokio::test]
+async fn csv_content_matches_the_upstream_golden_files() {
+    let read = async |content: &str| {
+        let query = json!({ "scenarioId": "csv_content", "csvContent": content });
+        run(&query, RANGE).await.unwrap().remove(0).to_json("A")
+    };
+    let mixed = read("Field1,Field2,Field3,123\nTrue,Hello,6,\nFalse,6,World,6").await;
+    assert_eq!(
+        mixed["data"]["values"],
+        json!([[true, false], ["Hello", "6"], ["6", "World"], [null, 6.0]])
+    );
+    let labels = read("\"a{foo=bar,x=y}\",b{foo=baz},\"{foo=x, no=name, idx=$seriesIndex}\"\n1,2,3\n4,5,6").await;
+    let fields = &labels["schema"]["fields"];
+    assert_eq!(fields[0]["name"], "a");
+    assert_eq!(fields[0]["labels"], json!({ "foo": "bar", "x": "y" }));
+    assert_eq!(fields[1]["labels"], json!({ "foo": "baz" }));
+    assert_eq!(fields[2]["name"], "");
+    assert_eq!(fields[2]["labels"], json!({ "foo": "x", "idx": "2", "no": "name" }));
+}
