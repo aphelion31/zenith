@@ -42,7 +42,7 @@ security	Block link-local and metadata endpoints in outbound requests	done	src/d
 security	Log resource changes with actor and outcome	done	src/audit.rs, tests audit::tests::changes_are_recorded_with_actor_and_outcome_and_without_secrets
 security	Export structured audit records to Loki	done	auditing.loki.url, test audit::tests::records_reach_the_file_and_loki
 security	Export structured audit records to a dedicated file	done	auditing.file.path, test audit::tests::records_reach_the_file_and_loki
-security	Detect exposed service-account tokens and revoke them	todo	src/access/tokens.rs::revoke revokes a named token manually; it has no public-leak detection or automatic revocation.
+security	Detect exposed service-account tokens and revoke them	done	src/access/leaks.rs, test access::leaks::tests::an_exposed_token_is_revoked_and_told (stub scanning service)
 security	Encrypt the database key with AWS KMS	done	src/data/wrapping.rs, test data::wrapping::tests::every_provider_opens_what_it_sealed (HTTP stubs only, not tried against the service); zenith rotate-data-key
 security	Encrypt the database key with Azure Key Vault	done	src/data/wrapping.rs, test data::wrapping::tests::every_provider_opens_what_it_sealed (HTTP stubs only, not tried against the service); zenith rotate-data-key
 security	Encrypt the database key with Google Cloud KMS	done	src/data/wrapping.rs, test data::wrapping::tests::every_provider_opens_what_it_sealed (HTTP stubs only, not tried against the service); zenith rotate-data-key
@@ -57,7 +57,7 @@ monitoring	Install ready-made server health alerts	todo	src/obs.rs::exposition e
 live	Receive dashboard change notifications over a WebSocket	done	src/live.rs::Hub::listen; test live::tests::dashboard_changes_reach_those_who_may_see_the_dashboard
 live	Publish metrics to an organization live stream	done	src/live.rs::push; test live::tests::pushed_metrics_stay_in_their_org_and_need_an_editor
 live	Reject a WebSocket from another origin	done	src/live.rs::connect; test live::tests::another_origin_and_too_many_sockets_are_refused
-security	Send a webhook when a service token is exposed	todo	src/access/tokens.rs::revoke handles manual revocation, but there is no leak-detection webhook.
+security	Send a webhook when a service token is exposed	done	src/access/leaks.rs, test access::leaks::tests::an_exposed_token_is_revoked_and_told (stub scanning service)
 security	Use a HashiCorp Vault key to encrypt database credentials	done	src/data/wrapping.rs, test data::wrapping::tests::every_provider_opens_what_it_sealed (HTTP stubs only, not tried against the service); zenith rotate-data-key
 security	Rotate an encrypted data key without replacing the root key	done	src/data/wrapping.rs, test data::wrapping::tests::every_provider_opens_what_it_sealed (HTTP stubs only, not tried against the service); zenith rotate-data-key
 admin	View the server version from the command line	todo	src/platform.rs::USAGE lists serve, migrate, create-org, set-role and rotate-key; it has no version command.
