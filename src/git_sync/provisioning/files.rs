@@ -55,6 +55,9 @@ async fn level(pool: &PgPool, me: &Session, kept: &Kept, found: &Repository, pat
     if me.require_org_admin().is_ok() {
         return Ok(4);
     }
+    if !hosts::inside(path) {
+        return Err(bad("That is not a file name"));
+    }
     let directory = path.rsplit_once('/').map_or("", |(above, _)| above);
     let level: i32 = sqlx::query_scalar(
         "SELECT coalesce(
@@ -70,7 +73,7 @@ async fn level(pool: &PgPool, me: &Session, kept: &Kept, found: &Repository, pat
     .bind(me.org_id)
     .bind(me.account_id)
     .bind(&me.org_role)
-    .bind(full(found, path)?)
+    .bind(path)
     .bind(directory)
     .bind(&kept.name)
     .fetch_one(pool)
