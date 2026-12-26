@@ -1073,7 +1073,7 @@ mod tests {
             "POST",
             "/api/datasources",
             ADMIN,
-            Some(json!({"uid":"prom", "name":"Prom", "type":"prometheus", "url":url})),
+            Some(json!({"uid":"prom", "name":"Prom", "type":"prometheus", "url":url, "jsonData":{"httpMode":"GET"}})),
         )
         .await;
         assert_eq!(source.0, 200);
