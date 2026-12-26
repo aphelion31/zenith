@@ -32,6 +32,20 @@ fn items(frames: &[Frame]) -> Vec<Item> {
     let mut items = Vec::new();
     // Exemplars are single observations, not series to compute or alert on.
     for frame in frames.iter().filter(|frame| !frame.exemplar) {
+        if frame.prometheus_vector {
+            if let [time, value] = frame.fields.as_slice()
+                && matches!(&time.values, Values::Time(times) if times.len() == 1)
+                && let Values::Number(values) = &value.values
+                && values.len() == 1
+            {
+                items.push(Item {
+                    labels: value.labels.clone(),
+                    times: None,
+                    values: values.clone(),
+                });
+            }
+            continue;
+        }
         let times = frame.fields.iter().find_map(|f| match &f.values {
             Values::Time(times) => Some(times),
             _ => None,

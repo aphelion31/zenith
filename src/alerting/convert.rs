@@ -336,16 +336,12 @@ fn rule(group: &Group, from: &PromRule, title: &str, options: &Options) -> Resul
         spec["record"] = json!({ "metric": from.record, "from": "A", "target_datasource_uid": options.target });
     } else {
         data.push(json!({
-            "refId": "B", "datasourceUid": "__expr__",
-            "model": { "type": "reduce", "expression": "A", "reducer": "last" },
-        }));
-        data.push(json!({
-            "refId": "C",
+            "refId": "B",
             "datasourceUid": "__expr__",
-            "model": { "type": "math", "expression": ANY_SAMPLE.replace("$A", "$B") },
+            "model": { "type": "math", "expression": ANY_SAMPLE },
         }));
         spec["isPaused"] = json!(options.pause_alerts);
-        spec["condition"] = json!("C");
+        spec["condition"] = json!("B");
         if let Some(notify) = &options.notify {
             spec["notification_settings"] = notify.clone();
         }

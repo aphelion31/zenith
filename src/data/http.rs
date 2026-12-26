@@ -613,7 +613,14 @@ pub async fn prometheus(source: &DataSource, secrets: &Secrets, query: &Value, r
     let mut frames = if query["instant"] == true && query["range"] != true {
         let form = [("query", expr), ("time", seconds(range.to))];
         let request = asked(source, &client, format!("{base}/api/v1/query"), &form);
-        samples(&send(source, secrets, request).await?, legend)
+        let data = send(source, secrets, request).await?;
+        let mut frames = samples(&data, legend);
+        if data["resultType"] == "vector" {
+            for frame in &mut frames {
+                frame.prometheus_vector = true;
+            }
+        }
+        frames
     } else {
         let window = Window::new(source, &expr, legend, step, range);
         let form = [

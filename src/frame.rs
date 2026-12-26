@@ -57,6 +57,8 @@ pub struct Frame {
     pub notice: Option<String>,
     /// The rows are exemplars, single observations drawn as points over a chart.
     pub exemplar: bool,
+    /// Prometheus instant vector, interpreted as a number by server-side expressions.
+    pub prometheus_vector: bool,
 }
 
 impl Frame {
@@ -67,6 +69,7 @@ impl Frame {
             fields,
             notice: None,
             exemplar: false,
+            prometheus_vector: false,
         }
     }
 

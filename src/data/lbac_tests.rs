@@ -398,7 +398,7 @@ fn alert_rule(uid: &str, source: &str, record: bool) -> Value {
     let mut rule = json!({ "uid": uid, "folderUID": "f", "ruleGroup": "g", "title": uid, "condition": "B",
         "data": [{ "refId": "A", "datasourceUid": source, "model": { "expr": "up", "instant": true },
             "relativeTimeRange": { "from": 600, "to": 0 } },
-            { "refId": "B", "datasourceUid": "__expr__", "model": { "type": "reduce", "expression": "A", "reducer": "last" } }],
+            { "refId": "B", "datasourceUid": "__expr__", "model": { "type": "math", "expression": "$A > 0" } }],
         "noDataState": "OK", "execErrState": "OK", "for": "0s" });
     if record {
         rule["record"] = json!({ "metric": "recorded", "from": "A", "target_datasource_uid": source });

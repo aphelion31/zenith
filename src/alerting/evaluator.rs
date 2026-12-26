@@ -1046,6 +1046,32 @@ mod tests {
             let (seen, _) = observe(&pool, 1, &rule(a, b), Utc::now(), TIMEOUT).await;
             assert!(seen.unwrap_err().contains("looks like time series data"));
         }
+        assert_eq!(
+            call(
+                &pool,
+                "POST",
+                "/api/datasources",
+                ADMIN,
+                Some(json!({"uid":"loki", "name":"Loki", "type":"loki", "url":url}))
+            )
+            .await
+            .0,
+            200
+        );
+        let loki = json!({"refId":"A", "datasourceUid":"loki", "relativeTimeRange":{"from":600,"to":0},
+            "model":{"expr":"rate({job=\"test\"}[1m])", "queryType":"instant"}});
+        let (seen, _) = observe(
+            &pool,
+            1,
+            &rule(
+                loki,
+                Some(json!({"refId":"B", "datasourceUid":"__expr__", "model":{"type":"math", "expression":"$A > 1"}})),
+            ),
+            Utc::now(),
+            TIMEOUT,
+        )
+        .await;
+        assert!(seen.unwrap_err().contains("looks like time series data"));
     }
 
     #[test]
