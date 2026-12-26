@@ -133,22 +133,6 @@ async fn query(
             "Notification history query exceeds 10000 attempts; narrow the time range",
         ));
     }
-    if kind == "entries"
-        && rows
-            .iter()
-            .any(|row| row.7.is_none() || row.8.is_none() || row.9.is_none() || row.10.is_none() || row.11.is_none())
-    {
-        return Err(Error::new(
-            StatusCode::UNPROCESSABLE_ENTITY,
-            "Older notification attempts lack delivery metadata; narrow the time range",
-        ));
-    }
-    if !group_matchers.is_empty() && rows.iter().any(|row| row.7.is_none()) {
-        return Err(Error::new(
-            StatusCode::UNPROCESSABLE_ENTITY,
-            "Older notification attempts do not contain group labels",
-        ));
-    }
     let mut entries = Vec::new();
     let mut buckets = std::collections::BTreeMap::<i64, i64>::new();
     let mut count = 0;
@@ -168,6 +152,9 @@ async fn query(
     ) in rows
     {
         let visible = alerts.as_array().ok_or(INVALID)?;
+        if !group_matchers.is_empty() && group_labels.is_none() {
+            continue;
+        }
         let labels: super::routing::Labels =
             serde_json::from_value(group_labels.clone().unwrap_or(json!({}))).map_err(|_| INVALID)?;
         if !group_matchers.iter().all(|m| m.accepts(&labels)) {
@@ -199,7 +186,7 @@ async fn query(
                 "It did not arrive".into()
             };
             let pipeline_time = at - chrono::Duration::nanoseconds(duration.unwrap_or_default());
-            entries.push(json!({"uuid":id.to_string(),"timestamp":at,"pipelineTime":pipeline_time,"integrationIndex":integration_index,"receiver":receiver,"integration":integration,"status":status,"outcome":outcome,"error":error,"alertCount":visible.len(),"alerts":[],"ruleUIDs":rules,"groupLabels":group_labels,"groupKey":group_key,"duration":duration,"retry":retry}));
+            entries.push(json!({"uuid":id.to_string(),"timestamp":at,"pipelineTime":pipeline_time,"integrationIndex":integration_index.unwrap_or_default(),"receiver":receiver,"integration":integration,"status":status,"outcome":outcome,"error":error,"alertCount":visible.len(),"alerts":[],"ruleUIDs":rules,"groupLabels":group_labels.unwrap_or(json!({})),"groupKey":group_key.unwrap_or_default(),"duration":duration.unwrap_or_default(),"retry":retry.unwrap_or_default()}));
         }
     }
     let counts = match kind {

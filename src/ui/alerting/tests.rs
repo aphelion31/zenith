@@ -691,22 +691,33 @@ async fn sent_notifications_are_listed_only_for_folders_one_may_see(pool: PgPool
             .0,
         200
     );
-    let old = sqlx::query("UPDATE notification_history SET integration_index = $1 WHERE id = $2")
-        .bind(Option::<i64>::None)
-        .bind(id)
-        .execute(&pool)
-        .await
+    let old_id: i64 = sqlx::query_scalar("INSERT INTO notification_history (org_id, at, receiver, integration, status, alerts, error) SELECT org_id, at - interval '1 second', receiver, integration, status, alerts, error FROM notification_history WHERE id = $1 RETURNING id")
+        .bind(id).fetch_one(&pool).await.unwrap();
+    let both = crate::tests::call(&pool, "POST", listing, ADMIN, Some(json!({}))).await;
+    assert_eq!(both.0, 200);
+    let entries = both.1["entries"].as_array().unwrap();
+    assert_eq!(entries.len(), 2);
+    let old = entries
+        .iter()
+        .find(|entry| entry["uuid"] == old_id.to_string())
         .unwrap();
-    assert_eq!(old.rows_affected(), 1);
-    assert_eq!(
-        crate::tests::call(&pool, "POST", listing, ADMIN, Some(json!({})))
-            .await
-            .0,
-        422
-    );
-    sqlx::query("UPDATE notification_history SET integration_index = $1 WHERE id = $2")
-        .bind(0_i64)
-        .bind(id)
+    assert_eq!(old["groupLabels"], json!({}));
+    assert_eq!(old["groupKey"], "");
+    assert_eq!(old["duration"], 0);
+    assert_eq!(old["retry"], false);
+    assert_eq!(old["integrationIndex"], 0);
+    let filtered = crate::tests::call(
+        &pool,
+        "POST",
+        listing,
+        ADMIN,
+        Some(json!({"groupLabels":[{"label":"team","type":"=","value":"ops"}]})),
+    )
+    .await;
+    assert_eq!(filtered.0, 200);
+    assert_eq!(filtered.1["entries"].as_array().unwrap().len(), 1);
+    sqlx::query("DELETE FROM notification_history WHERE id = $1")
+        .bind(old_id)
         .execute(&pool)
         .await
         .unwrap();
