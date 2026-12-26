@@ -1324,3 +1324,35 @@ async fn only_the_superadmin_changes_the_admin_role_which_keeps_managing_roles(p
     let none = json!({ "permissions": [] });
     assert_eq!(status(&pool, "PUT", path, ROOT, none).await, 400);
 }
+
+#[sqlx::test]
+async fn a_custom_role_gives_rule_actions_in_its_folder_only(pool: PgPool) {
+    let id = viewer(&pool).await;
+    for uid in ["a", "b"] {
+        root(&pool, "POST", "/api/folders", json!({ "uid": uid, "title": uid })).await;
+    }
+    let source = json!({ "uid": "one", "name": "one", "type": "prometheus", "url": "http://127.0.0.1:1",
+        "access": "proxy" });
+    root(&pool, "POST", "/api/datasources", source).await;
+    let rule = |folder: &str| {
+        json!({ "uid": format!("in-{folder}"), "folderUID": folder, "ruleGroup": "g", "title": folder,
+            "condition": "A", "data": [{ "refId": "A", "datasourceUid": "one", "model": {} }] })
+    };
+    let rules = "/api/v1/provisioning/alert-rules";
+    assert_eq!(status(&pool, "POST", rules, USER, rule("a")).await, 403);
+
+    let role = json!({ "name": "rule maker", "uid": "maker", "permissions": [
+        { "action": "alert.rules:create", "scope": "folders:uid:a" },
+        { "action": "alert.rules:read", "scope": "folders:uid:a" }] });
+    root(&pool, "POST", "/api/access-control/roles", role).await;
+    let give = json!({ "roleUid": "maker" });
+    root(&pool, "POST", &format!("/api/access-control/users/{id}/roles"), give).await;
+
+    assert_eq!(status(&pool, "POST", rules, USER, rule("a")).await, 201);
+    assert_eq!(status(&pool, "POST", rules, USER, rule("b")).await, 403);
+    // Creating is neither changing nor deleting.
+    let one = "/api/v1/provisioning/alert-rules/in-a";
+    assert_eq!(status(&pool, "PUT", one, USER, rule("a")).await, 403);
+    assert_eq!(status(&pool, "DELETE", one, USER, Value::Null).await, 403);
+    assert_eq!(status(&pool, "GET", one, USER, Value::Null).await, 200);
+}

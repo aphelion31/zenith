@@ -41,7 +41,7 @@ async fn versions(pool: &PgPool, me: &Session, uid: Option<&str>) -> Result<Vec<
         "SELECT v.id, v.rule_uid, v.folder_uid, v.rule_group, v.interval_seconds, v.spec, v.deleted, v.at
          FROM alert_rule_version v LEFT JOIN folder f ON f.org_id = v.org_id AND f.uid = v.folder_uid
          WHERE v.org_id = $1
-           AND CASE WHEN f.id IS NULL THEN $3 = 'Admin' ELSE access_level(NULL, f.id, $2, $3) > 0 END
+           AND CASE WHEN f.id IS NULL THEN $3 = 'Admin' ELSE rule_level(f.id, $2, $3) > 0 END
            AND CASE WHEN $4::text IS NULL
                THEN v.deleted AND NOT EXISTS
                    (SELECT 1 FROM alert_rule r WHERE r.org_id = v.org_id AND r.uid = v.rule_uid)

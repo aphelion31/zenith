@@ -170,12 +170,28 @@ pub(crate) async fn gate(pool: &PgPool, me: &Session, parts: &Parts, removed: &[
         return Ok(());
     }
     for action in wanted.iter().filter(|action| gone(action)) {
-        if granted(me, pool, action, "").await? || (per_object(action) && listed(pool, me).await?) {
+        // A role may give a rule action on one folder, which the handler decides.
+        if granted(me, pool, action, "").await?
+            || (per_object(action) && listed(pool, me).await?)
+            || (action.starts_with("alert.rules:") && named(pool, me, action).await?)
+        {
             continue;
         }
         return Err(refused());
     }
     Ok(())
+}
+
+/// Whether a custom role of this person, or of one of their teams, names the action on anything.
+async fn named(pool: &PgPool, me: &Session, action: &str) -> Result<bool, Error> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM role_permission p WHERE p.action = $3 AND role_allows($1, $2, $3, p.scope))",
+    )
+    .bind(me.org_id)
+    .bind(me.account_id)
+    .bind(action)
+    .fetch_one(pool)
+    .await?)
 }
 
 /// Whether any permission list or custom role names this person, their role or one of their teams.

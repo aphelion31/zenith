@@ -12,11 +12,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::{PgConnection, PgPool};
 
-use super::rules::{Row, Rule, from_row, refused, require_folder, require_savable};
+use super::rules::{Row, Rule, Verb, from_row, refused, require_folder, require_savable};
 use super::settings::Settings;
 use crate::{
     AppState,
-    dashboards::permissions::{self, EDIT, VIEW},
+    dashboards::permissions::{self, EDIT},
     error::Error,
     session::Session,
 };
@@ -74,7 +74,7 @@ pub async fn read(
     State(pool): State<PgPool>,
     Path((folder, group)): Path<(String, String)>,
 ) -> Result<Json<Group>, Error> {
-    require_folder(&pool, &me, &folder, VIEW).await?;
+    require_folder(&pool, &me, &folder, Verb::Read).await?;
     load(&mut *pool.acquire().await?, me.org_id, folder, group).await
 }
 
@@ -92,7 +92,7 @@ pub async fn save(
     Path((folder, title)): Path<(String, String)>,
     Json(group): Json<Group>,
 ) -> Result<Json<Group>, Error> {
-    require_folder(&pool, &me, &folder, EDIT).await?;
+    require_folder(&pool, &me, &folder, Verb::Replace).await?;
     let refuse = |problem| Error::new(StatusCode::BAD_REQUEST, problem);
     if group.interval <= 0 || group.interval % TICK_SECONDS != 0 {
         return Err(refuse("The interval must be a multiple of 10 seconds"));
@@ -113,7 +113,7 @@ pub async fn save(
     let mut tx = pool.begin().await?;
     // A rule sent with the uid of one elsewhere moves here, which changes that folder too.
     let least: Option<i32> = sqlx::query_scalar(
-        "SELECT min(access_level(NULL, f.id, $3, $4))
+        "SELECT min(rule_level(f.id, $3, $4))
          FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
          WHERE r.org_id = $1 AND r.uid = ANY($2)",
     )
@@ -170,7 +170,7 @@ pub async fn remove(
     State(pool): State<PgPool>,
     Path((folder, group)): Path<(String, String)>,
 ) -> Result<StatusCode, Error> {
-    require_folder(&pool, &me, &folder, EDIT).await?;
+    require_folder(&pool, &me, &folder, Verb::Delete).await?;
     let done = sqlx::query("DELETE FROM alert_rule WHERE org_id = $1 AND folder_uid = $2 AND rule_group = $3")
         .bind(me.org_id)
         .bind(folder)

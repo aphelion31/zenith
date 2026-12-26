@@ -12,7 +12,7 @@ use serde_json::{Map, Value, json};
 use sqlx::PgPool;
 
 use super::{contact_points::Row as ContactRow, policies, rules};
-use crate::{AppState, dashboards::permissions::VIEW, data::Key, error::Error, session::Session};
+use crate::{AppState, data::Key, error::Error, session::Session};
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -122,7 +122,7 @@ async fn groups(
     let rows: Vec<RuleRow> = sqlx::query_as(
         "SELECT r.uid, r.spec, r.interval_seconds, f.title AS folder
          FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
-         WHERE r.org_id = $1 AND access_level(NULL, f.id, $2, $3) > 0
+         WHERE r.org_id = $1 AND rule_level(f.id, $2, $3) > 0
            AND (cardinality($4::text[]) = 0 OR r.folder_uid = ANY($4))
            AND ($5::text IS NULL OR r.rule_group = $5)
            AND ($6::text IS NULL OR r.uid = $6)
@@ -238,7 +238,7 @@ async fn all_rules(
         return Err(Error::new(StatusCode::BAD_REQUEST, "group needs exactly one folderUid"));
     }
     for folder in &folders {
-        rules::require_folder(&pool, &me, folder, VIEW).await?;
+        rules::require_folder(&pool, &me, folder, rules::Verb::Read).await?;
     }
     let groups = groups(&pool, &me, &folders, group, uid).await?;
     let file = if folders.is_empty() && uid.is_none() {
@@ -282,7 +282,7 @@ async fn one_group(
     Path((folder, group)): Path<(String, String)>,
     Query(options): Query<Options>,
 ) -> Result<Response, Error> {
-    rules::require_folder(&pool, &me, &folder, VIEW).await?;
+    rules::require_folder(&pool, &me, &folder, rules::Verb::Read).await?;
     found(groups(&pool, &me, &[folder], Some(&group), None).await?)?.reply(&options)
 }
 

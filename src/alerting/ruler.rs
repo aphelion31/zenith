@@ -65,13 +65,12 @@ async fn grafana_preview(
     State(pool): State<PgPool>,
     Json(payload): Json<Value>,
 ) -> Result<Json<Vec<Value>>, Error> {
-    me.require_editor()?;
     let bad = || Error::new(StatusCode::BAD_REQUEST, "The preview rule could not be read");
     let folder = payload["folderUid"]
         .as_str()
         .filter(|folder| !folder.is_empty())
         .ok_or_else(bad)?;
-    super::rules::require_folder(&pool, &me, folder, crate::dashboards::permissions::EDIT).await?;
+    super::rules::require_folder(&pool, &me, folder, super::rules::Verb::Write).await?;
     let item = &payload["rule"];
     let mut definition = item["grafana_alert"].as_object().cloned().ok_or_else(bad)?;
     if let Some(value) = definition.remove("no_data_state") {
@@ -207,7 +206,7 @@ async fn grafana_namespace(
     State(pool): State<PgPool>,
     Path(namespace): Path<String>,
 ) -> Result<Json<Namespaces>, Error> {
-    super::rules::require_folder(&pool, &me, &namespace, crate::dashboards::permissions::VIEW).await?;
+    super::rules::require_folder(&pool, &me, &namespace, super::rules::Verb::Read).await?;
     grafana_list(pool, me, Some(namespace)).await
 }
 
@@ -217,7 +216,7 @@ async fn grafana_save(
     Path(namespace): Path<String>,
     Json(payload): Json<Value>,
 ) -> Result<StatusCode, Error> {
-    super::rules::require_folder(&pool, &me, &namespace, crate::dashboards::permissions::EDIT).await?;
+    super::rules::require_folder(&pool, &me, &namespace, super::rules::Verb::Delete).await?;
     let bad = || Error::new(StatusCode::BAD_REQUEST, "The rule group could not be read");
     let name = payload["name"]
         .as_str()
@@ -334,7 +333,7 @@ async fn grafana_delete(
     } else {
         group
     };
-    super::rules::require_folder(&pool, &me, &namespace, crate::dashboards::permissions::EDIT).await?;
+    super::rules::require_folder(&pool, &me, &namespace, super::rules::Verb::Replace).await?;
     super::provenance::unlocked_group(&pool, me.org_id, &namespace, &group).await?;
     super::groups::remove(me, State(pool), Path((namespace, group))).await?;
     Ok(StatusCode::ACCEPTED)

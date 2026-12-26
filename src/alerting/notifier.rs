@@ -91,7 +91,7 @@ pub async fn active(pool: &PgPool, viewer: Option<&Session>) -> Result<BTreeMap<
          JOIN alert_rule r ON r.org_id = i.org_id AND r.uid = i.rule_uid
          JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
          WHERE i.state ->> 'state' IN ('Firing', 'Recovering')
-         AND ($1::bigint IS NULL OR (r.org_id = $1 AND access_level(NULL, f.id, $2, $3) > 0))",
+         AND ($1::bigint IS NULL OR (r.org_id = $1 AND rule_level(f.id, $2, $3) > 0))",
     )
     .bind(viewer.map(|me| me.org_id))
     .bind(viewer.map(|me| me.account_id))
