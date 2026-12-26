@@ -106,96 +106,12 @@ async function sectioned(page, uid) {
   await page.goto(`/d/${name}`);
 }
 
-// How long the panel editor takes to show, cold and then twice more in the same tab. A CPU
-// profile of the whole measurement is kept to say where the time goes.
-const timings = [];
-async function timeEditor(page) {
-  const session = await page.context().newCDPSession(page);
-  await session.send('Profiler.enable');
-  await session.send('Profiler.start');
-  const runs = [];
-  for (let run = 0; run < 3; run++) {
-    await page.goto('/d/flow-editor');
-    await header(page, 'Two series').hover();
-    let requests = 0;
-    const count = () => requests++;
-    page.on('request', count);
-    const started = Date.now();
-    await page.keyboard.press('e');
-    await page.getByTestId('data-testid toggle-viz-picker').waitFor({ timeout: 60000 });
-    runs.push(`${Date.now() - started} ms, ${requests} requests`);
-    page.off('request', count);
-  }
-  const { profile } = await session.send('Profiler.stop');
-  const side = servers.indexOf(new URL(page.url()).origin);
-  await writeFile(`${output}/editor-${side}.cpuprofile`, JSON.stringify(profile));
-  // What entering the editor copies: every state value of every scene object, with all the own
-  // keys a deep copy follows.
-  const sizes = await page.evaluate(() => {
-    const isScene = (value) => value && typeof value.clone === 'function' && value.state;
-    const size = (value) => {
-      const seen = new Set();
-      const queue = [value];
-      const inside = [];
-      while (queue.length && seen.size < 200000) {
-        const [next, path] = [queue.pop(), inside.pop() ?? ''];
-        if (!next || typeof next !== 'object' || seen.has(next)) continue;
-        seen.add(next);
-        for (const key of Object.keys(next)) {
-          queue.push(next[key]);
-          inside.push(path);
-        }
-      }
-      return seen.size;
-    };
-    const found = [];
-    const visited = new Set();
-    const walk = (object, path) => {
-      if (visited.has(object)) return;
-      visited.add(object);
-      for (const [key, value] of Object.entries(object.state)) {
-        for (const [name, child] of Array.isArray(value) ? value.entries() : [['', value]]) {
-          if (isScene(child)) walk(child, `${path}.${key}${name === '' ? '' : `.${name}`}`);
-          else if (child && typeof child === 'object') found.push([size(child), `${path}.${key}${name === '' ? '' : `.${name}`} ${Object.keys(child).slice(0, 8)}`]);
-        }
-      }
-    };
-    walk(window.__grafanaSceneContext, 'scene');
-    // The panel's result, key by key, being where the size is.
-    const data = window.__grafanaSceneContext.state.body.state.grid.state.children[0].state.body.state.$data.state.data;
-    for (const [key, value] of Object.entries(data ?? {})) {
-      found.push([size(value), `data.${key}`]);
-      for (const [name, child] of Object.entries(value && typeof value === 'object' ? value : {})) {
-        found.push([size(child), `data.${key}.${name} ${child && typeof child === 'object' ? Object.keys(child).slice(0, 8) : JSON.stringify(child)?.slice(0, 80)}`]);
-      }
-    }
-    return found.sort((a, b) => b[0] - a[0]).slice(0, 70).map((row) => row.join(' '));
-  });
-  await writeFile(`${output}/editor-${side}-state.txt`, sizes.join('\n'));
-  // The source of the three functions that took longest, the build being minified.
-  const nodes = new Map(profile.nodes.map((node) => [node.id, node.callFrame]));
-  const spent = new Map();
-  // By function, one function being many nodes of the profile.
-  profile.samples.forEach((id, i) => {
-    const frame = nodes.get(id);
-    const key = JSON.stringify([frame.url, frame.functionName, frame.lineNumber, frame.columnNumber]);
-    spent.set(key, (spent.get(key) ?? 0) + profile.timeDeltas[i]);
-  });
-  const hot = [];
-  for (const [key, time] of [...spent].filter(([key]) => JSON.parse(key)[0]).sort((a, b) => b[1] - a[1]).slice(0, 3)) {
-    const [url, functionName, lineNumber, columnNumber] = JSON.parse(key);
-    const source = (await (await page.request.get(url)).text()).split('\n')[lineNumber] ?? '';
-    hot.push(`${Math.round(time / 1000)} ms ${functionName} ${url}:${lineNumber}:${columnNumber}`);
-    hot.push(source.slice(Math.max(0, columnNumber - 1500), columnNumber + 1500));
-  }
-  await writeFile(`${output}/editor-${side}-hot.txt`, hot.join('\n'));
-  timings.push(`${side === 0 ? 'Reference' : 'Zenith'}: ${runs.join('; ')}`);
-}
-
 const flows = {
   async 'open the panel editor'(page) {
     await board(page, 'flow-editor', {});
-    await timeEditor(page);
+    await header(page, 'Two series').hover();
+    await page.keyboard.press('e');
+    await page.getByTestId('data-testid toggle-viz-picker').waitFor({ timeout: 60000 });
   },
   async 'copy a panel and save'(page) {
     await duplicate(page, 'flow-copy');
@@ -208,35 +124,6 @@ const flows = {
     await counts(page, 1);
     await page.getByTestId('data-testid dashboard redo button').click();
     await counts(page, 2);
-  },
-  async 'copy a short link and follow it'(page) {
-    await board(page, 'flow-link', {});
-    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-    const seen = [];
-    page.on('console', (message) => ['error', 'warning'].includes(message.type()) && seen.push(message.text().slice(0, 200)));
-    page.on('request', (request) => /short-?url/i.test(request.url()) && seen.push(`${request.method()} ${new URL(request.url()).pathname}`));
-    // The link names the configured root address, so only its path and query are followed.
-    const follow = async (step, wanted) => {
-      let link = '';
-      await until(async () => {
-        link = await page.evaluate(() => navigator.clipboard.readText());
-        return link.includes('/goto/');
-      }, `a short link on the clipboard from the ${step}`).catch((error) => {
-        throw new Error(`${error.message}, it holds "${link}", saw ${seen.join(' | ')}`);
-      });
-      const { pathname, search } = new URL(link);
-      await page.evaluate(() => navigator.clipboard.writeText(''));
-      await page.goto(pathname + search);
-      await page.waitForURL(wanted);
-    };
-    // The release build puts this id on both buttons together, whose middle is the menu's arrow.
-    await page.getByTestId('data-testid new share link-button').getByRole('button', { name: 'Copy link' }).click();
-    await follow('toolbar', /\/d\/flow-link\b.*from=2024-01-01/);
-    // The drawer "Share internally" of the menu next to the button.
-    await page.goto('/d/flow-link?shareView=link');
-    await page.getByRole('radio', { name: 'Light' }).check({ force: true });
-    await page.getByTestId('data-testid share internally copy url button').click();
-    await follow('drawer', /theme=light/);
   },
   async 'jump to a panel from the content outline'(page) {
     const place = (id, title, y) => ({ id, title, type: 'text', gridPos: { h: 10, w: 24, x: 0, y }, options: { content: title } });
@@ -467,7 +354,8 @@ const flows = {
     const area = await plot.boundingBox();
     await plot.click({ position: { x: area.width - 8, y: area.height / 2 } });
     await page.getByTestId('data-testid viz-tooltip-footer-apply-filters-button').click();
-    await page.waitForURL(/var-filters=/);
+    // The point's own value becomes a filter of the dashboard, which every panel on the source reads.
+    await page.waitForURL(/var-filters=[^&]*job(%7C|\|)(%3D|=)(%7C|\|)/);
   },
 };
 

@@ -369,33 +369,35 @@ pub async fn covering(pool: &PgPool, org_id: i64, at: DateTime<Utc>) -> Result<H
     Ok(now.map(|(name, _)| name).collect())
 }
 
-pub async fn remove(me: Session, State(pool): State<PgPool>, Path(name): Path<String>) -> Result<StatusCode, Error> {
-    crate::access::editor_or(&me, &pool, "alert.notifications:write").await?;
+/// Refuses to take away a mute timing that an alert rule, a named tree or `tree`, the default one,
+/// still uses.
+pub(super) async fn keep_used(pool: &PgPool, org_id: i64, name: &str, tree: &policies::Policy) -> Result<(), Error> {
     let in_a_rule: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM alert_rule WHERE org_id = $1
              AND (spec -> 'notification_settings' -> 'mute_time_intervals' ? $2
                  OR spec -> 'notification_settings' -> 'active_time_intervals' ? $2))",
     )
-    .bind(me.org_id)
-    .bind(&name)
-    .fetch_one(&pool)
+    .bind(org_id)
+    .bind(name)
+    .fetch_one(pool)
     .await?;
-    let in_a_tree = policies::named(&pool, me.org_id)
+    let in_a_tree = policies::named(pool, org_id)
         .await?
         .iter()
-        .any(|(_, tree)| tree.timings().contains(&name.as_str()));
-    let used = in_a_rule
-        || in_a_tree
-        || policies::load(&pool, me.org_id)
-            .await?
-            .timings()
-            .contains(&name.as_str());
-    if used {
+        .any(|(_, tree)| tree.timings().contains(&name));
+    if in_a_rule || in_a_tree || tree.timings().contains(&name) {
         return Err(Error::new(
             StatusCode::CONFLICT,
             "A notification policy or alert rule still uses this mute timing",
         ));
     }
+    Ok(())
+}
+
+pub async fn remove(me: Session, State(pool): State<PgPool>, Path(name): Path<String>) -> Result<StatusCode, Error> {
+    crate::access::editor_or(&me, &pool, "alert.notifications:write").await?;
+    let tree = policies::load(&pool, me.org_id).await?;
+    keep_used(&pool, me.org_id, &name, &tree).await?;
     let done = sqlx::query("DELETE FROM mute_timing WHERE org_id = $1 AND name = $2")
         .bind(me.org_id)
         .bind(&name)

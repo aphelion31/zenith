@@ -645,6 +645,185 @@ async fn sent_notifications_are_listed_only_for_folders_one_may_see(pool: PgPool
     .await
     .unwrap();
 
+    let historian = "/apis/historian.alerting.grafana.app/v0alpha1/namespaces/default/notifications/queryalerts";
+    let id: i64 = sqlx::query_scalar("SELECT id FROM notification_history LIMIT 1")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE notification_history SET group_labels = $1, group_key = $2, duration_ns = $3, retry = $4, integration_index = $5, integration_kind = $6 WHERE id = $7")
+        .bind(json!({"team":"ops"})).bind("group").bind(10_i64).bind(false).bind(0_i64).bind("webhook").bind(id).execute(&pool).await.unwrap();
+    let request = json!({"uuid":id.to_string()});
+    assert_eq!(
+        crate::tests::call(&pool, "POST", historian, None, Some(request.clone()))
+            .await
+            .0,
+        401
+    );
+    let admin = crate::tests::call(&pool, "POST", historian, ADMIN, Some(request.clone())).await;
+    assert_eq!(admin.0, 200);
+    assert_eq!(admin.1["alerts"].as_array().unwrap().len(), 1);
+    let listing = "/apis/historian.alerting.grafana.app/v0alpha1/namespaces/default/notification/query";
+    let listed = crate::tests::call(&pool, "POST", listing, ADMIN, Some(json!({}))).await;
+    assert_eq!(listed.0, 200);
+    assert_eq!(listed.1["entries"].as_array().unwrap().len(), 1);
+    let entry = &listed.1["entries"][0];
+    let timestamp = entry["timestamp"]
+        .as_str()
+        .unwrap()
+        .parse::<chrono::DateTime<chrono::Utc>>()
+        .unwrap();
+    let pipeline = entry["pipelineTime"]
+        .as_str()
+        .unwrap()
+        .parse::<chrono::DateTime<chrono::Utc>>()
+        .unwrap();
+    assert_eq!((timestamp - pipeline).num_nanoseconds(), Some(10));
+    let filtered = json!({"groupLabels":[{"label":"team","type":"=","value":"ops"}]});
+    assert_eq!(
+        crate::tests::call(&pool, "POST", listing, ADMIN, Some(filtered.clone()))
+            .await
+            .0,
+        200
+    );
+    assert_eq!(
+        crate::tests::call(&pool, "POST", listing, Some("user"), Some(filtered))
+            .await
+            .0,
+        200
+    );
+    let old_id: i64 = sqlx::query_scalar("INSERT INTO notification_history (org_id, at, receiver, integration, status, alerts, error) SELECT org_id, at - interval '1 second', receiver, integration, status, alerts, error FROM notification_history WHERE id = $1 RETURNING id")
+        .bind(id).fetch_one(&pool).await.unwrap();
+    let both = crate::tests::call(&pool, "POST", listing, ADMIN, Some(json!({}))).await;
+    assert_eq!(both.0, 200);
+    let entries = both.1["entries"].as_array().unwrap();
+    assert_eq!(entries.len(), 2);
+    let old_id_text = old_id.to_string();
+    let old = entries
+        .iter()
+        .find(|entry| entry["uuid"].as_str() == Some(old_id_text.as_str()))
+        .unwrap();
+    assert_eq!(old["groupLabels"], json!({}));
+    assert_eq!(old["groupKey"], "");
+    assert_eq!(old["duration"], 0);
+    assert_eq!(old["retry"], false);
+    assert_eq!(old["integrationIndex"], 0);
+    let filtered = crate::tests::call(
+        &pool,
+        "POST",
+        listing,
+        ADMIN,
+        Some(json!({"groupLabels":[{"label":"team","type":"=","value":"ops"}]})),
+    )
+    .await;
+    assert_eq!(filtered.0, 200);
+    assert_eq!(filtered.1["entries"].as_array().unwrap().len(), 1);
+    sqlx::query("DELETE FROM notification_history WHERE id = $1")
+        .bind(old_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let matched = crate::tests::call(
+        &pool,
+        "POST",
+        listing,
+        ADMIN,
+        Some(json!({"outcome":"error", "status":"firing", "receiver":"ops", "ruleUID":"full"})),
+    )
+    .await;
+    assert_eq!(matched.1["entries"].as_array().unwrap().len(), 1);
+    let missed = crate::tests::call(&pool, "POST", listing, ADMIN, Some(json!({"outcome":"success"}))).await;
+    assert_eq!(missed.1["entries"], json!([]));
+    let labels = crate::tests::call(
+        &pool,
+        "POST",
+        listing,
+        ADMIN,
+        Some(json!({"labels":[{"label":"alertname","type":"=","value":"Disk <full>"}]})),
+    )
+    .await;
+    assert_eq!(labels.1["entries"].as_array().unwrap().len(), 1);
+    let range = crate::tests::call(
+        &pool,
+        "POST",
+        listing,
+        ADMIN,
+        Some(json!({"type":"range_counts", "step":60})),
+    )
+    .await;
+    assert_eq!(range.1["counts"][0]["count"], 1);
+    assert_eq!(range.1["counts"][0]["values"].as_array().unwrap().len(), 1);
+    let bad = crate::tests::call(
+        &pool,
+        "POST",
+        listing,
+        ADMIN,
+        Some(json!({"type":"range_counts", "step":0})),
+    )
+    .await;
+    assert_eq!(bad.0, 400);
+    let by = json!({"type":"counts", "groupBy":{"receiver":true,"outcome":true,"ruleUID":true}});
+    let grouped = crate::tests::call(&pool, "POST", listing, ADMIN, Some(by.clone())).await;
+    assert_eq!(grouped.0, 200, "{}", grouped.1);
+    assert_eq!(
+        grouped.1["counts"],
+        json!([{"receiver":"ops","outcome":"error","ruleUID":"full","count":1,"values":[]}])
+    );
+    let counts = crate::tests::call(&pool, "POST", listing, ADMIN, Some(json!({"type":"counts"}))).await;
+    assert_eq!(counts.1["counts"][0]["count"], 1);
+    // More attempts than one page of memory would hold, all of them counted.
+    let many = sqlx::query(
+        "INSERT INTO notification_history (org_id, at, receiver, integration, status, alerts, error)
+         SELECT org_id, at, receiver, integration, status, alerts, error
+         FROM notification_history, generate_series(1, 10001) WHERE id = $1",
+    )
+    .bind(id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert_eq!(many.rows_affected(), 10001);
+    let total = crate::tests::call(&pool, "POST", listing, ADMIN, Some(json!({"type":"counts"}))).await;
+    assert_eq!(total.1["counts"][0]["count"], 10002, "{}", total.1);
+    sqlx::query("DELETE FROM notification_history WHERE id <> $1")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    // An attempt with an alert one may not see is in no count and names no group.
+    sqlx::query(
+        "INSERT INTO notification_history (org_id, at, receiver, integration, status, alerts, error)
+         SELECT org_id, at, 'hidden', integration, status,
+             alerts || '[{\"status\":\"firing\",\"labels\":{},\"url\":\"/alerting/rules/elsewhere\"}]', error
+         FROM notification_history WHERE id = $1",
+    )
+    .bind(id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let seen = crate::tests::call(&pool, "POST", listing, Some("user"), Some(by)).await;
+    assert_eq!(seen.1["counts"][0]["count"], 1, "{}", seen.1);
+    assert!(!seen.1.to_string().contains("hidden") && !seen.1.to_string().contains("elsewhere"));
+    sqlx::query("DELETE FROM notification_history WHERE id <> $1")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let visible = crate::tests::call(&pool, "POST", listing, Some("user"), Some(json!({}))).await;
+    assert_eq!(visible.0, 200);
+    assert_eq!(visible.1["entries"].as_array().unwrap().len(), 1);
+    sqlx::query(
+        "UPDATE notification_history SET alerts = alerts || $1::jsonb, group_labels = $2, group_key = $3 WHERE id = $4",
+    )
+    .bind(json!([{"status":"firing","labels":{"secret":"hidden"},"url":"/alerting/rules/missing"}]))
+    .bind(json!({"secret":"hidden"}))
+    .bind("private-group")
+    .bind(id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let mixed = crate::tests::call(&pool, "POST", listing, Some("user"), Some(json!({}))).await;
+    assert_eq!(mixed.1["entries"], json!([]));
+    let mixed_details = crate::tests::call(&pool, "POST", historian, Some("user"), Some(request.clone())).await;
+    assert_eq!(mixed_details.1["alerts"], json!([]));
     let (_, _, html) = send(&pool, "superadmin", "/alerting/notifications", None).await;
     assert!(
         html.contains("Disk &#60;full&#62;") && html.contains("refused by 10.0.0.1"),
@@ -655,11 +834,39 @@ async fn sent_notifications_are_listed_only_for_folders_one_may_see(pool: PgPool
 
     let permissions = "/api/folders/infra/permissions";
     api(&pool, "POST", permissions, json!({ "items": [] })).await;
+    let hidden_list = crate::tests::call(&pool, "POST", listing, Some("user"), Some(json!({}))).await;
+    assert_eq!(hidden_list.0, 200);
+    assert_eq!(hidden_list.1["entries"], json!([]));
+    let hidden = crate::tests::call(&pool, "POST", historian, Some("user"), Some(request)).await;
+    assert_eq!(hidden.0, 200);
+    assert_eq!(hidden.1["alerts"], json!([]));
     let (_, _, html) = send(&pool, "user", "/alerting/notifications", None).await;
     assert!(
         html.contains("Nothing was sent") && !html.contains("10.0.0.1"),
         "{html}"
     );
+    // Reading rules taken from the basic role: the attempt is in no count and names no group.
+    for role in ["Editor", "Admin"] {
+        sqlx::query("UPDATE org_member SET role = $1 WHERE account_id = (SELECT id FROM account WHERE email = 'user@example.com')")
+            .bind(role)
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO basic_role_removed (org_id, role, action)
+             SELECT org_id, $1, 'alert.rules:read' FROM notification_history LIMIT 1",
+        )
+        .bind(role)
+        .execute(&pool)
+        .await
+        .unwrap();
+        let by = json!({"type":"counts", "groupBy":{"receiver":true,"ruleUID":true}});
+        let counts = crate::tests::call(&pool, "POST", listing, Some("user"), Some(by)).await;
+        assert_eq!(counts.0, 200, "{role}: {}", counts.1);
+        assert_eq!(counts.1["counts"], json!([{"count":0,"values":[]}]), "{role}");
+        let entries = crate::tests::call(&pool, "POST", listing, Some("user"), Some(json!({}))).await;
+        assert_eq!(entries.1["entries"], json!([]), "{role}");
+    }
 }
 
 #[sqlx::test]
@@ -828,7 +1035,20 @@ time_intervals:
         tree["routes"][0]["routes"][0]["object_matchers"],
         json!([["severity", "=", "critical"]])
     );
-    assert_eq!(post(good).await.0, 409, "the names are taken");
+    // Again, under other names, so that nothing is overwritten.
+    assert_eq!(post(good).await.0, 303);
+    let saved = call(&pool, "GET", points, ADMIN, None).await.1;
+    let names: Vec<&str> = saved
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|p| p["name"].as_str())
+        .collect();
+    assert_eq!(names, ["hook", "hook_am"]);
+    let tree = call(&pool, "GET", "/api/v1/provisioning/policies", ADMIN, None).await.1;
+    let inner = &tree["routes"][0]["routes"][0];
+    assert_eq!(tree["routes"][0]["receiver"], "hook_am", "{tree}");
+    assert_eq!(inner["mute_time_intervals"], json!(["weekend_am"]), "{tree}");
 }
 
 /// A Mimir that knows one group, and writes down what it is asked.

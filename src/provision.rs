@@ -1,4 +1,4 @@
-//! File provisioning: data sources and dashboards from YAML files in `paths.provisioning`.
+//! File provisioning: data sources, dashboards, alerting, roles and plugin settings from YAML files in `paths.provisioning`.
 //! It creates and updates what it created itself and never overwrites anything else. It deletes what
 //! a file lists for deletion, and what it made itself when `prune` or a dashboard provider says so.
 
@@ -16,6 +16,7 @@ pub fn router() -> Router<AppState> {
         .route("/api/admin/provisioning/dashboards/reload", post(reload_dashboards))
         .route("/api/admin/provisioning/alerting/reload", post(reload_alerting))
         .route("/api/admin/provisioning/access-control/reload", post(reload_access))
+        .route("/api/admin/provisioning/plugins/reload", post(reload_plugins))
 }
 
 #[derive(Clone, Copy)]
@@ -24,6 +25,7 @@ pub enum Kind {
     Dashboards,
     Alerting,
     AccessControl,
+    Plugins,
 }
 
 impl Kind {
@@ -33,6 +35,7 @@ impl Kind {
             Self::Dashboards => "dashboards",
             Self::Alerting => "alerting",
             Self::AccessControl => "access-control",
+            Self::Plugins => "plugins",
         }
     }
 }
@@ -89,6 +92,7 @@ pub async fn run(pool: &PgPool, secret: &Secret, kind: Kind) -> Vec<String> {
             ],
             // Teams name roles, so the roles come first.
             Kind::AccessControl => &["roles", "teams"],
+            Kind::Plugins => &["apps"],
         };
         for list in lists {
             for entry in parsed[list].as_array().into_iter().flatten() {
@@ -121,6 +125,10 @@ pub async fn run(pool: &PgPool, secret: &Secret, kind: Kind) -> Vec<String> {
                     (Kind::Alerting, _) => rule_group(pool, secret, org_id, entry).await,
                     (Kind::AccessControl, "roles") => role(pool, secret, org_id, entry).await,
                     (Kind::AccessControl, _) => team_roles(pool, org_id, entry).await,
+                    (Kind::Plugins, _) => {
+                        let policy = crate::plugins::policy();
+                        crate::plugins::catalog::provision(pool, &policy, entry).await
+                    }
                 };
                 if let Err(error) = done {
                     problems.push(format!("{}: {error}", file.display()));
@@ -267,6 +275,8 @@ async fn due(pool: &PgPool, kind: Kind, org_id: i64, uid: &str, tag: &[u8]) -> a
         Kind::DataSources => "SELECT EXISTS (SELECT 1 FROM data_source WHERE org_id = $1 AND uid = $2)",
         Kind::Dashboards => "SELECT EXISTS (SELECT 1 FROM dashboard WHERE org_id = $1 AND uid = $2)",
         Kind::AccessControl => "SELECT EXISTS (SELECT 1 FROM role WHERE uid = $2 AND (org_id = $1 OR org_id IS NULL))",
+        // What a file says about a plugin is always written, so it is never asked for.
+        Kind::Plugins => "SELECT EXISTS (SELECT 1 FROM plugin_setting WHERE org_id = $1 AND plugin_id = $2)",
         Kind::Alerting => match uid.split_once(':') {
             Some(("group", _)) => {
                 "SELECT EXISTS (SELECT 1 FROM alert_rule WHERE org_id = $1 AND 'group:' || folder_uid || '/' || rule_group = $2)"
@@ -789,6 +799,14 @@ async fn reload_access(
     State(secret): State<Secret>,
 ) -> (StatusCode, Json<Value>) {
     reload(me, pool, secret, Kind::AccessControl).await
+}
+
+async fn reload_plugins(
+    me: Session,
+    State(pool): State<PgPool>,
+    State(secret): State<Secret>,
+) -> (StatusCode, Json<Value>) {
+    reload(me, pool, secret, Kind::Plugins).await
 }
 
 async fn reload_dashboards(

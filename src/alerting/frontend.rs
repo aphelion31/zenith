@@ -16,6 +16,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use sqlx::PgPool;
 
+use super::convert::staged;
 use super::{
     contact_points, mute_timings,
     notification::{Alert, Notification, Status},
@@ -173,10 +174,12 @@ async fn configuration(me: Session, State(pool): State<PgPool>) -> Result<Json<V
         .map(|(name, body)| (name, Value::String(body)))
         .collect();
     let route = policies::load(&pool, me.org_id).await?;
+    let staged: Vec<Value> = staged::summary(&pool, me.org_id).await?.into_iter().collect();
     let Json(timings) = mute_timings::list(me, State(pool)).await?;
     let names: Vec<&String> = files.keys().collect();
     Ok(Json(json!({
         "template_files": files,
+        "extra_config": staged,
         "alertmanager_config": {
             "route": route, "receivers": receivers, "templates": names,
             "mute_time_intervals": timings, "time_intervals": [],

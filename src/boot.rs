@@ -159,22 +159,31 @@ pub(crate) fn builtin_plugin_ids() -> Vec<String> {
     ids.map(str::to_owned).collect()
 }
 
-async fn plugins(_me: Session, Query(query): Query<std::collections::HashMap<String, String>>) -> Json<Value> {
+async fn plugins(
+    me: Session,
+    State(pool): State<PgPool>,
+    Query(query): Query<std::collections::HashMap<String, String>>,
+) -> Result<Json<Value>, Error> {
     let kind = query.get("type").map(String::as_str).unwrap_or_default();
-    Json(json!(
-        installed_plugins()
-            .into_iter()
-            .filter(|p| kind.is_empty() || p["type"] == kind)
-            .collect::<Vec<_>>()
-    ))
+    let mut all = installed_plugins();
+    all.extend(crate::plugins::catalog::installed(&pool, &crate::plugins::policy(), me.org_id).await?);
+    all.retain(|p| kind.is_empty() || p["type"] == kind);
+    Ok(Json(all.into()))
 }
 
-async fn plugin_settings(_me: Session, Path(id): Path<String>) -> Result<Json<Value>, Error> {
-    installed_plugins()
-        .into_iter()
-        .find(|plugin| plugin["id"] == id)
+async fn plugin_settings(
+    me: Session,
+    State(pool): State<PgPool>,
+    Extension(key): Extension<Key>,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, Error> {
+    if let Some(plugin) = installed_plugins().into_iter().find(|plugin| plugin["id"] == id) {
+        return Ok(Json(plugin));
+    }
+    let policy = crate::plugins::policy();
+    crate::plugins::catalog::settings(&pool, &policy, me.org_id, &id, &key)
+        .await
         .map(Json)
-        .ok_or(Error::new(axum::http::StatusCode::NOT_FOUND, "Plugin not found"))
 }
 
 fn base_path(value: &str) -> &str {
@@ -259,8 +268,15 @@ fn assets(prefix: &str) -> Result<Value, Error> {
     })
 }
 
-fn start_html(boot: &Value) -> String {
+/// `solo` is one panel by itself, which other pages embed.
+fn start_html(boot: &Value, solo: bool) -> String {
     let prefix = base_path(boot["settings"]["appSubUrl"].as_str().unwrap_or_default());
+    // Under Orbit: its button at the bottom right and the bar of a borrowed account, as on the other tools.
+    let orbit = if prefix.starts_with("/tools/") && !solo {
+        "<script defer src=\"/api/v1/orbit/session-bar.js\"></script>"
+    } else {
+        ""
+    };
     let theme = if boot["user"]["theme"] == "light" {
         "light"
     } else {
@@ -291,13 +307,13 @@ fn start_html(boot: &Value) -> String {
         .map(|path| format!("<script type=\"module\" src=\"{path}\"></script>"))
         .collect::<String>();
     format!(
-        "<!doctype html><html lang=\"{language}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Zenith</title><base href=\"{prefix}/\"><link rel=\"icon\" href=\"{prefix}/static/zenith-mark.svg\">{links}<link rel=\"stylesheet\" href=\"{theme_path}\"><style>{LOADER_CSS}</style></head><body class=\"theme-{theme}\"><div id=\"reactRoot\">{LOADER}</div><script id=\"zenith-boot\" type=\"application/json\">{json}</script><script src=\"{prefix}/static/grafana-boot.js\"></script>{scripts}</body></html>"
+        "<!doctype html><html lang=\"{language}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Zenith</title><base href=\"{prefix}/\"><link rel=\"icon\" href=\"{prefix}/static/zenith-mark.svg\">{links}<link rel=\"stylesheet\" href=\"{theme_path}\"><style>{LOADER_CSS}</style>{orbit}</head><body class=\"theme-{theme}\">{LOADER}<div id=\"reactRoot\"></div><script id=\"zenith-boot\" type=\"application/json\">{json}</script><script src=\"{prefix}/static/grafana-boot.js\"></script>{scripts}</body></html>"
     )
 }
 
-/// Shown until the frontend draws over it, the same mark as the other Orbit tools.
+/// Shown until the frontend is ready: `AppWrapper` then removes `.preloader`. The same mark as the other Orbit tools.
 const LOADER: &str = concat!(
-    "<div class=\"orbit-loader\" role=\"status\" aria-label=\"Loading Orbit Zenith\"><div class=\"orbit-loader-badge\">",
+    "<div class=\"preloader orbit-loader\" role=\"status\" aria-label=\"Loading Orbit Zenith\"><div class=\"orbit-loader-badge\">",
     "<div class=\"orbit-loader-ring\"></div><img src=\"static/zenith-mark.svg\" alt=\"\" width=\"24\" height=\"24\" class=\"orbit-loader-logo\">",
     "</div><span class=\"orbit-loader-label\">Orbit · Zenith</span></div>"
 );
@@ -324,7 +340,9 @@ pub(crate) async fn grafana_pages(State(state): State<AppState>, request: Reques
     {
         return next.run(request).await;
     }
+    let solo = path.starts_with("/d-solo/");
     let (mut parts, body) = request.into_parts();
+    parts.extensions.insert(crate::access::basic::Shell);
     let me = match Session::from_request_parts(&mut parts, &state).await {
         Ok(me) => me,
         Err(error) => return error.into_response(),
@@ -340,7 +358,7 @@ pub(crate) async fn grafana_pages(State(state): State<AppState>, request: Reques
                 (header::REFERRER_POLICY, "no-referrer"),
                 (header::CACHE_CONTROL, "no-store"),
             ],
-            Html(start_html(&boot)),
+            Html(start_html(&boot, solo)),
         ).into_response(),
         Ok(_) => Error::new(StatusCode::SERVICE_UNAVAILABLE, "Frontend assets unavailable").into_response(),
         Err(error) => error.into_response(),
@@ -349,7 +367,13 @@ pub(crate) async fn grafana_pages(State(state): State<AppState>, request: Reques
 
 async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error> {
     let Json(sources) = data::list(me.clone(), State(pool.clone()), Extension(key.clone())).await?;
-    let plugins = installed_plugins();
+    let mut plugins = installed_plugins();
+    plugins.extend(crate::plugins::catalog::installed(pool, &crate::plugins::policy(), me.org_id).await?);
+    let apps: Map<String, Value> = plugins
+        .iter()
+        .filter(|p| p["type"] == "app" && p["enabled"] == true)
+        .filter_map(|p| Some((p["id"].as_str()?.to_owned(), crate::plugins::catalog::app_config(p))))
+        .collect();
     let mut datasources = Map::new();
     let mut default = String::new();
     for source in sources.as_array().into_iter().flatten() {
@@ -411,7 +435,7 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
     let mut result = json!({
         "appSubUrl":prefix, "defaultDatasourceManageAlertsUiToggle":manage.as_deref() != Some("false"), "appUrl":format!("{prefix}/"), "windowTitlePrefix":"Zenith - ",
         "buildInfo":{"version":env!("CARGO_PKG_VERSION"),"versionString":env!("CARGO_PKG_VERSION"),"commit":"","commitShort":"","buildstamp":0,"env":"production","edition":"Open Source","latestVersion":"","hasUpdate":false,"hideVersion":false},
-        "datasources":datasources,"defaultDatasource":default,"panels":plugins.into_iter().filter(|p| p["type"] == "panel").filter_map(|p| Some((p["id"].as_str()?.to_owned(),p))).collect::<Map<String,Value>>(),"apps":{},"auth":{"basicAuthStrongPasswordPolicy":false,"disableLogin":true,"disableSignoutMenu":true},"oauth":{},
+        "datasources":datasources,"defaultDatasource":default,"panels":plugins.into_iter().filter(|p| p["type"] == "panel").filter_map(|p| Some((p["id"].as_str()?.to_owned(),p))).collect::<Map<String,Value>>(),"apps":apps,"auth":{"basicAuthStrongPasswordPolicy":false,"disableLogin":true,"disableSignoutMenu":true},"oauth":{},
         "featureToggles":feature_toggles(),"unifiedAlertingEnabled":true,"unifiedAlerting":{"minInterval":"10s"},"licenseInfo":{"edition":"Open Source","enabledFeatures":{},"expiry":0,"licenseUrl":"","stateInfo":""},"exploreEnabled":true,"queryHistoryEnabled":true,
         "profileEnabled":true,"newsFeedEnabled":false,"helpEnabled":false,"pluginAdminEnabled":false,
         "pluginCatalogURL":"","pluginsCDNBaseURL":"","feedbackLinksEnabled":false,"liveEnabled":false,
@@ -507,6 +531,9 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         if let Some(value) = crate::platform::stored(pool, key).await {
             *result.pointer_mut(pointer).unwrap() = value.into();
         }
+    }
+    if let Some(target) = crate::platform::stored(pool, "recording_rules.default_datasource_uid").await {
+        result["unifiedAlerting"]["defaultRecordingRulesTargetDatasourceUID"] = target.into();
     }
     if let Some(backend) = crate::platform::stored(pool, "unified_alerting.state_history.backend").await {
         result["unifiedAlerting"]["alertStateHistoryBackend"] = backend.into();
@@ -741,6 +768,11 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
             "gf-glue",
             "/datasources/correlations"
         )]);
+        if superadmin {
+            let mut children = vec![node("plugins", "Plugins", "plug", "/plugins")];
+            children.extend(plugin_data["children"].as_array().cloned().unwrap_or_default());
+            plugin_data["children"] = children.into();
+        }
         let mut sections = vec![general, plugin_data, access];
         if superadmin {
             sections.push(node(
@@ -783,7 +815,7 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
 
 /// What the frontend may offer this person: the actions of their role, and those of their custom
 /// roles. It only decides what is shown, the server checks every request on its own.
-async fn actions(pool: &PgPool, me: &Session) -> Result<Map<String, Value>, Error> {
+pub(crate) async fn actions(pool: &PgPool, me: &Session) -> Result<Map<String, Value>, Error> {
     let roles: &[&str] = match me.org_role.as_str() {
         _ if me.is_admin => &["Viewer", "Editor", "Admin", "Server"],
         "Admin" => &["Viewer", "Editor", "Admin"],
@@ -791,11 +823,16 @@ async fn actions(pool: &PgPool, me: &Session) -> Result<Map<String, Value>, Erro
         "Viewer" => &["Viewer"],
         _ => &[],
     };
+    let gone = match me.is_admin {
+        true => Default::default(),
+        false => crate::access::basic::removed(pool, me.org_id, &me.org_role).await?,
+    };
     let of_role = include_str!("boot_permissions.tsv")
         .lines()
         .filter_map(|line| line.split_once('\t'))
         .filter(|(role, _)| roles.contains(role))
-        .map(|(_, action)| action.to_owned());
+        .map(|(_, action)| action.to_owned())
+        .filter(|action| !gone.contains(action));
     let custom: Vec<String> = sqlx::query_scalar(
         "SELECT DISTINCT action FROM role_permission WHERE role_id IN (
              SELECT role_id FROM account_role WHERE org_id = $1 AND account_id = $2
@@ -846,8 +883,23 @@ pub(crate) async fn bootdata(me: Session, State(pool): State<PgPool>) -> Result<
         "timezone":setting("timezone","browser"),"weekStart":setting("weekStart","monday"),
         "language":locale,"locale":locale,"gravatarUrl":avatar,"permissions":permissions,"analytics":{},"authenticatedBy":"Orbit"});
     let settings = settings(&pool, &me, &key).await?;
+    let installed = crate::plugins::catalog::installed(&pool, &crate::plugins::policy(), me.org_id).await?;
     let prefix = settings["appSubUrl"].as_str().unwrap_or_default();
-    let nav = navigation(prefix, &me.org_role, me.is_admin, &me.name, org_name);
+    let mut nav = navigation(prefix, &me.org_role, me.is_admin, &me.name, org_name);
+    // An app an org turned on gets its entry, which also gives its pages their route.
+    let apps = settings["apps"].as_object().into_iter().flatten();
+    for (id, _) in apps {
+        let name = installed
+            .iter()
+            .find(|plugin| plugin["id"] == id.as_str())
+            .and_then(|plugin| plugin["name"].as_str())
+            .unwrap_or(id);
+        let entry = json!({ "id": format!("plugin-page-{id}"), "text": name, "icon": "apps",
+            "url": format!("{prefix}/a/{id}"), "pluginId": id });
+        if let Some(nav) = nav.as_array_mut() {
+            nav.push(entry);
+        }
+    }
     let assets = assets(prefix)?;
     Ok(Json(
         json!({"user":user,"settings":settings,"navTree":nav,"assets":assets}),
@@ -1009,14 +1061,23 @@ mod tests {
     fn start_page_escapes_user_data_and_sets_prefixed_base() {
         let boot = json!({"user":{"name":"</script><script>alert(1)</script>","theme":"dark","language":"en-US"},
             "settings":{"appSubUrl":"/tools/zenith"},"assets":{"dark":"/tools/zenith/public/build/dark.css", "jsFiles":[{"filePath":"/tools/zenith/public/build/app.js"}]}});
-        let html = start_html(&boot);
+        let html = start_html(&boot, false);
+        let bar = "<script defer src=\"/api/v1/orbit/session-bar.js\"></script>";
+        assert!(html.contains(bar) && !start_html(&boot, true).contains(bar));
         assert!(html.contains("<base href=\"/tools/zenith/\">"));
         assert!(html.contains("\\u003c/script\\u003e"));
         assert!(!html.contains("</script><script>alert"));
         assert!(html.contains("/tools/zenith/static/grafana-boot.js"));
-        assert!(html.contains("<div id=\"reactRoot\"><div class=\"orbit-loader\""));
+        assert!(html.contains("<body class=\"theme-dark\"><div class=\"preloader orbit-loader\""));
         assert!(html.contains("@keyframes orbitSpin"));
+        assert!(html.contains(".theme-dark .orbit-loader { --orbit-loader-bg: #111217;"));
         assert!(html.contains("<script type=\"module\" src=\"/tools/zenith/public/build/app.js\"></script>"));
+        let mut alone = boot;
+        alone["settings"]["appSubUrl"] = "".into();
+        assert!(
+            !start_html(&alone, false).contains(bar),
+            "outside Orbit there is no such script"
+        );
     }
 
     #[test]
@@ -1170,6 +1231,7 @@ mod tests {
             ("unified_alerting.state_history.primary", "annotations"),
             ("unified_alerting.state_history.prometheus_metric_name", "CUSTOM_ALERTS"),
             ("recording_rules.enabled", "false"),
+            ("recording_rules.default_datasource_uid", "metrics-target"),
             ("date_formats.full_date", "DD/MM/YYYY"),
             ("date_formats.interval_day", "DD/MM"),
             ("date_formats.default_timezone", "UTC"),
@@ -1204,6 +1266,10 @@ mod tests {
                 "CUSTOM_ALERTS"
             );
             assert_eq!(settings["unifiedAlerting"]["recordingRulesEnabled"], false);
+            assert_eq!(
+                settings["unifiedAlerting"]["defaultRecordingRulesTargetDatasourceUID"],
+                "metrics-target"
+            );
             assert_eq!(settings["dateFormats"]["fullDate"], "DD/MM/YYYY");
             assert_eq!(settings["dateFormats"]["interval"]["day"], "DD/MM");
             assert_eq!(settings["dateFormats"]["defaultTimezone"], "UTC");

@@ -36,12 +36,13 @@ struct Version {
 
 /// Newest first. A version is seen by those who may see the folder it was in. When that folder is
 /// gone, only an Admin does.
-async fn versions(pool: &PgPool, me: &Session, uid: Option<&str>) -> Result<Vec<Value>, Error> {
+async fn versions(pool: &PgPool, me: &Session, uid: Option<&str>, action: &str) -> Result<Vec<Value>, Error> {
     let rows: Vec<Version> = sqlx::query_as(
         "SELECT v.id, v.rule_uid, v.folder_uid, v.rule_group, v.interval_seconds, v.spec, v.deleted, v.at
          FROM alert_rule_version v LEFT JOIN folder f ON f.org_id = v.org_id AND f.uid = v.folder_uid
          WHERE v.org_id = $1
-           AND CASE WHEN f.id IS NULL THEN $3 = 'Admin' ELSE access_level(NULL, f.id, $2, $3) > 0 END
+           AND CASE WHEN f.id IS NULL THEN $3 = 'Admin' AND NOT role_removed($1, $3, $2, ARRAY[$5])
+               ELSE may_rules(f.id, $2, $3, $5) END
            AND CASE WHEN $4::text IS NULL
                THEN v.deleted AND NOT EXISTS
                    (SELECT 1 FROM alert_rule r WHERE r.org_id = v.org_id AND r.uid = v.rule_uid)
@@ -54,6 +55,7 @@ async fn versions(pool: &PgPool, me: &Session, uid: Option<&str>) -> Result<Vec<
     .bind(me.account_id)
     .bind(&me.org_role)
     .bind(uid)
+    .bind(action)
     .fetch_all(pool)
     .await?;
     Ok(rows
@@ -68,7 +70,7 @@ async fn versions(pool: &PgPool, me: &Session, uid: Option<&str>) -> Result<Vec<
 }
 
 pub async fn of_rule(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
-    let found = versions(&pool, &me, Some(&uid)).await?;
+    let found = versions(&pool, &me, Some(&uid), "alert.rules:read").await?;
     if found.is_empty() {
         return Err(Error::new(StatusCode::NOT_FOUND, "Alert rule not found"));
     }
@@ -77,11 +79,12 @@ pub async fn of_rule(me: Session, State(pool): State<PgPool>, Path(uid): Path<St
 
 pub async fn deleted(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
     me.require_editor()?;
-    Ok(Json(json!(versions(&pool, &me, None).await?)))
+    // The list to restore from is for those who may delete there.
+    Ok(Json(json!(versions(&pool, &me, None, "alert.rules:delete").await?)))
 }
 
 pub(crate) async fn readable_deleted(pool: &PgPool, me: &Session) -> Result<Vec<Value>, Error> {
-    versions(pool, me, None).await
+    versions(pool, me, None, "alert.rules:read").await
 }
 
 /// Forgets what the retention settings no longer keep.
@@ -124,6 +127,37 @@ mod tests {
         let (status, body) = call(pool, "GET", path, ADMIN, None).await;
         assert!(status == 200 || status == 404, "{status} {body}");
         body.as_array().cloned().unwrap_or_default()
+    }
+
+    #[sqlx::test]
+    async fn an_admin_forgets_a_deleted_rule_for_good(pool: PgPool) {
+        let folder = json!({ "uid": "infra", "title": "Infra" });
+        assert_eq!(call(&pool, "POST", "/api/folders", ADMIN, Some(folder)).await.0, 200);
+        let rule = json!({ "uid": "r", "title": "gone", "folderUID": "infra", "ruleGroup": "g",
+            "condition": "A", "data": [{ "refId": "A", "datasourceUid": "x" }] });
+        assert_eq!(call(&pool, "POST", RULES, ADMIN, Some(rule)).await.0, 201);
+        let list = "/api/ruler/grafana/api/v1/rules/?deleted=true";
+        let trash = "/api/ruler/grafana/api/v1/trash/rule/guid";
+        // A rule that still exists keeps its history.
+        let kept: i64 = sqlx::query_scalar("SELECT max(id) FROM alert_rule_version")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        let path = format!("{trash}/{kept}");
+        assert_eq!(call(&pool, "DELETE", &path, ADMIN, None).await.0, 404);
+        assert_eq!(call(&pool, "DELETE", &format!("{RULES}/r"), ADMIN, None).await.0, 204);
+
+        let (status, found) = call(&pool, "GET", list, ADMIN, None).await;
+        assert_eq!(status, 200, "{found}");
+        let gone = &found[""][0]["rules"][0]["grafana_alert"];
+        assert_eq!(gone["title"], "gone");
+        let path = format!("{trash}/{}", gone["guid"].as_str().unwrap());
+        assert_eq!(call(&pool, "GET", list, Some("user"), None).await.0, 403);
+        assert_eq!(call(&pool, "DELETE", &path, Some("user"), None).await.0, 403);
+        assert_eq!(call(&pool, "DELETE", &path, ADMIN, None).await.0, 200);
+        assert_eq!(call(&pool, "GET", list, ADMIN, None).await.1[""][0]["rules"], json!([]));
+        assert!(read(&pool, "/api/v1/rules/r/versions").await.is_empty());
+        assert_eq!(call(&pool, "DELETE", &path, ADMIN, None).await.0, 404);
     }
 
     #[sqlx::test]

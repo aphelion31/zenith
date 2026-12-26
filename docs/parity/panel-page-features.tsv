@@ -4,7 +4,7 @@
 editor	Create, preview, save and delete a panel	done	src/ui/dashboards.rs; test ui::dashboards::tests::the_editor_adds_previews_changes_and_removes_a_panel
 editor	Preview panel edits without saving	done	src/ui/dashboards.rs; test ui::dashboards::tests::the_editor_adds_previews_changes_and_removes_a_panel
 editor	Copy and paste panel styles	done	src/ui/dashboards/style.rs; test ui::dashboards::style::tests::a_style_changes_only_what_it_is_about
-editor	Fan out a panel into multiple panels by series or label	todo	src/ui/dashboards.rs::panels expands saved panels; it has no action creating panels from series or label values.
+editor	Fan out a panel into multiple panels by series or label	done	tests: tests/ui-compare/flows.mjs 'fan a panel out by series'
 editor	View one panel in a different visualization without editing the dashboard	done	src/ui/dashboards.rs; test ui::dashboards::tests::one_panel_is_shown_another_way_and_its_queries_downloaded
 editor	Add and apply transformations in the panel editor	done	src/ui/dashboards/transforms.rs; test ui::dashboards::tests::transformations_are_edited_and_applied
 editor	Debug each transformation's input and output	done	src/ui/explore/inspect.rs::of_panel; test ui::dashboards::tests::a_panel_is_inspected_with_its_data
@@ -61,6 +61,6 @@ links	Carry field names into a visualization display name	done	src/ui/options.rs
 links	Carry dashboard time range into a panel link	done	src/ui/links.rs::link; test ui::links::tests::only_plain_addresses_become_links_and_they_carry_what_was_asked
 links	Carry dashboard variables into a panel link	done	src/ui/links.rs::link; test ui::links::tests::only_plain_addresses_become_links_and_they_carry_what_was_asked
 interact	Filter a panel's series by legend label	done	src/ui/panels.rs::faceted; test ui::panels::tests::the_legend_filters_series_by_their_labels
-interact	Filter other panels using a selected data point	todo	src/ui/panels.rs::faceted filters the current panel by legend labels; it does not propagate a data-point filter to other panels.
+interact	Filter other panels using a selected data point	done	tests: tests/ui-compare/flows.mjs 'filter from the tooltip of a data point'
 queries	Save a panel query for reuse	done	src/ui/saved_queries.rs; test ui::dashboards::tests::a_panel_query_is_saved_and_put_into_another_panel
 queries	Use variables in saved panel queries	n/a	not in upstream OSS 13.4: public/app/features/explore/QueryLibrary/QueryLibraryContext.tsx defaults queryLibraryEnabled to false and no OSS provider turns it on
