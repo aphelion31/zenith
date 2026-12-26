@@ -16,7 +16,8 @@ permissions:
 
 jobs:
   install:
-    runs-on: ubuntu-latest
+    # The binary is built here and runs in the image of the same release.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
