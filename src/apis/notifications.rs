@@ -1,6 +1,6 @@
 //! `notifications.alerting.grafana.app`: contact points, policy trees, templates, time intervals
-//! and inhibition rules as resources. all over the tables and
-//! checks of `src/alerting`. Inhibition rules are only read, the frontend has no editor for them.
+//! and inhibition rules as resources, over the tables and checks of `src/alerting`. Inhibition
+//! rules are only read, the frontend has no editor for them.
 //! Dependencies: alerting, session. Main functions: router.
 
 use std::collections::{BTreeMap, HashMap};

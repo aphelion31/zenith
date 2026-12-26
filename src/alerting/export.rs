@@ -26,6 +26,11 @@ pub fn router() -> Router<AppState> {
         .route("/api/v1/provisioning/mute-timings/export", get(all_timings))
         .route("/api/v1/provisioning/mute-timings/{name}/export", get(one_timing))
         .route("/api/v1/provisioning/policies/export", get(policy))
+        // The export drawers of the frontend end these four with a slash.
+        .route("/api/v1/provisioning/contact-points/export/", get(contact_points))
+        .route("/api/v1/provisioning/mute-timings/export/", get(all_timings))
+        .route("/api/v1/provisioning/mute-timings/{name}/export/", get(one_timing))
+        .route("/api/v1/provisioning/policies/export/", get(policy))
 }
 
 #[derive(Deserialize)]
