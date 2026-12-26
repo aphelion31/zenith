@@ -264,6 +264,41 @@ pub async fn compiled(pool: &PgPool, org_id: i64) -> Result<BTreeMap<String, Rou
         .collect())
 }
 
+/// Applies `change` to every policy of every tree of an org, after a name in them changed.
+pub async fn rewrite(
+    db: &mut sqlx::PgConnection,
+    org_id: i64,
+    change: impl Fn(&mut Policy) + Send + Sync,
+) -> Result<(), sqlx::Error> {
+    fn walk(policy: &mut Policy, change: &dyn Fn(&mut Policy)) {
+        change(policy);
+        for child in &mut policy.routes {
+            walk(child, change);
+        }
+    }
+    let trees: Vec<(Option<String>, sqlx::types::Json<Policy>)> = sqlx::query_as(
+        "SELECT NULL, tree FROM notification_policy WHERE org_id = $1
+         UNION ALL SELECT name, tree FROM policy_tree WHERE org_id = $1",
+    )
+    .bind(org_id)
+    .fetch_all(&mut *db)
+    .await?;
+    for (name, mut tree) in trees {
+        walk(&mut tree.0, &change);
+        let update = match name {
+            None => "UPDATE notification_policy SET tree = $2 WHERE org_id = $1 AND $3::text IS NULL",
+            Some(_) => "UPDATE policy_tree SET tree = $2 WHERE org_id = $1 AND name = $3",
+        };
+        sqlx::query(update)
+            .bind(org_id)
+            .bind(tree)
+            .bind(name)
+            .execute(&mut *db)
+            .await?;
+    }
+    Ok(())
+}
+
 const NO_TREE: Error = Error::new(StatusCode::NOT_FOUND, "There is no policy tree with this name");
 
 async fn list_named(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {

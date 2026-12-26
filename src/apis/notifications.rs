@@ -1,13 +1,15 @@
 //! `notifications.alerting.grafana.app`: contact points, policy trees, templates, time intervals
-//! and inhibition rules as resources. Reading only so far, over the tables of `src/alerting`.
+//! and inhibition rules as resources. all over the tables and
+//! checks of `src/alerting`. Inhibition rules are only read, the frontend has no editor for them.
 //! Dependencies: alerting, session. Main functions: router.
 
 use std::collections::{BTreeMap, HashMap};
 
 use axum::{
     Json, Router,
-    extract::{Path, RawQuery, State},
-    routing::get,
+    extract::{Path, Query, RawQuery, State},
+    http::StatusCode,
+    routing::{get, post},
 };
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde_json::{Map, Value, json};
@@ -17,7 +19,7 @@ use sqlx::PgPool;
 use super::{NOT_FOUND, namespace, parameters, within};
 use crate::{
     AppState,
-    alerting::{contact_points, mute_timings, policies, templates},
+    alerting::{contact_points, frontend, mute_timings, policies, provenance as origin, templates},
     error::Error,
     session::Session,
 };
@@ -29,8 +31,12 @@ const DEFAULT_TREE: &str = "user-defined";
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route(&format!("{PATH}/{{resource}}"), get(list))
-        .route(&format!("{PATH}/{{resource}}/{{name}}"), get(one))
+        .route(&format!("{PATH}/{{resource}}"), get(list).post(create))
+        .route(
+            &format!("{PATH}/{{resource}}/{{name}}"),
+            get(one).put(replace).delete(delete),
+        )
+        .route(&format!("{PATH}/{{resource}}/{{name}}/test"), post(trial))
 }
 
 /// The marks of provisioning by the key of the resource.
@@ -257,13 +263,230 @@ async fn one(
     Path((namespace, plural, name)): Path<(String, String, String)>,
 ) -> Result<Json<Value>, Error> {
     within(&me, &namespace)?;
-    let name = match name.as_str() {
+    Ok(Json(find(&pool, &me, &plural, &name).await?))
+}
+
+async fn find(pool: &PgPool, me: &Session, plural: &str, name: &str) -> Result<Value, Error> {
+    let name = match name {
         "default" if plural == "routingtrees" => DEFAULT_TREE,
         name => name,
     };
-    let (_, items) = all(&pool, &me, &plural).await?;
+    let (_, items) = all(pool, me, plural).await?;
     let found = items.into_iter().find(|one| one["metadata"]["name"] == name);
-    found.map(Json).ok_or(NOT_FOUND)
+    found.ok_or(NOT_FOUND)
+}
+
+const BROKEN: Error = Error::new(StatusCode::BAD_REQUEST, "The resource cannot be read");
+const TAKEN: Error = Error::new(StatusCode::CONFLICT, "A resource of this name exists");
+
+/// The resource a change is about. Refused for what provisioning made, and for a writer who read an
+/// older version.
+async fn changeable(pool: &PgPool, me: &Session, plural: &str, name: &str, read: &str) -> Result<Value, Error> {
+    me.require_editor()?;
+    let found = find(pool, me, plural, name).await?;
+    if plural == "inhibitionrules" || found["metadata"]["annotations"]["grafana.com/provenance"] != "none" {
+        return Err(Error::new(
+            StatusCode::FORBIDDEN,
+            "This was made by provisioning, change it where it came from",
+        ));
+    }
+    if !read.is_empty() && found["metadata"]["resourceVersion"] != read {
+        return Err(Error::new(StatusCode::CONFLICT, "It was changed by someone else"));
+    }
+    Ok(found)
+}
+
+fn text<'a>(value: &'a Value, pointer: &str) -> &'a str {
+    value.pointer(pointer).and_then(Value::as_str).unwrap_or_default()
+}
+
+fn parsed<T: serde::de::DeserializeOwned>(value: Value) -> Result<T, Error> {
+    serde_json::from_value(value).map_err(|_| BROKEN)
+}
+
+/// A route of a resource in the form the policy code stores.
+fn policy_of(route: &Value) -> Value {
+    let mut made = route.as_object().cloned().unwrap_or_default();
+    let matchers = made.remove("matchers").unwrap_or_default();
+    let matchers: Vec<Value> = matchers
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|one| json!([one["label"], one["type"], one["value"]]))
+        .collect();
+    made.insert("object_matchers".into(), json!(matchers));
+    let routes = made.remove("routes").unwrap_or_default();
+    let routes: Vec<Value> = routes.as_array().into_iter().flatten().map(policy_of).collect();
+    made.insert("routes".into(), json!(routes));
+    Value::Object(made)
+}
+
+async fn save_tree(pool: &PgPool, me: &Session, name: &str, spec: &Value) -> Result<(), Error> {
+    let mut tree = spec["defaults"].as_object().cloned().ok_or(BROKEN)?;
+    let routes: Vec<Value> = spec["routes"].as_array().into_iter().flatten().map(policy_of).collect();
+    tree.insert("routes".into(), json!(routes));
+    let policy: policies::Policy = parsed(Value::Object(tree))?;
+    let state = State(pool.clone());
+    if name == DEFAULT_TREE {
+        let old = policies::load(pool, me.org_id).await?;
+        let (old, new) = (json!(old), json!(policy));
+        origin::imported_unchanged(pool, me.org_id, &old, &new).await?;
+        let _ = policies::save(me.clone(), state, Json(policy)).await?;
+    } else {
+        let _ = policies::save_named(me.clone(), state, Path(name.to_owned()), Json(policy)).await?;
+    }
+    Ok(())
+}
+
+/// Writes a resource, new or in place of `old`, and says what it is called then.
+async fn save(pool: &PgPool, me: &Session, plural: &str, old: Option<&Value>, body: &Value) -> Result<String, Error> {
+    let spec = &body["spec"];
+    let state = State(pool.clone());
+    Ok(match plural {
+        "receivers" => {
+            let title = text(spec, "/title");
+            let integrations = parsed(spec["integrations"].clone())?;
+            let old = old.map(|old| text(old, "/spec/title"));
+            contact_points::save_receiver(me, pool, old, title, integrations).await?;
+            URL_SAFE_NO_PAD.encode(title)
+        }
+        "routingtrees" => {
+            let name = match old {
+                Some(old) => text(old, "/metadata/name"),
+                None => text(body, "/metadata/name"),
+            };
+            if old.is_none() && find(pool, me, plural, name).await.is_ok() {
+                return Err(TAKEN);
+            }
+            save_tree(pool, me, name, spec).await?;
+            name.to_owned()
+        }
+        "templategroups" => {
+            let title = text(spec, "/title");
+            let was = old.map(|old| text(old, "/spec/title"));
+            let name = URL_SAFE_NO_PAD.encode(title);
+            if was != Some(title) && find(pool, me, plural, &name).await.is_ok() {
+                return Err(TAKEN);
+            }
+            let content = parsed(json!({ "template": spec["content"] }))?;
+            let _ = templates::save(me.clone(), state.clone(), Path(title.to_owned()), Json(content)).await?;
+            if let Some(was) = was.filter(|was| *was != title) {
+                let _ = templates::remove(me.clone(), state, Path(was.to_owned()), Query(Default::default())).await?;
+            }
+            name
+        }
+        "timeintervals" => {
+            let title = text(spec, "/name").to_owned();
+            let timing = parsed(spec.clone())?;
+            match old.map(|old| text(old, "/spec/name")) {
+                None => {
+                    let _ = mute_timings::create(me.clone(), state, Json(timing)).await?;
+                }
+                Some(was) => {
+                    if was != title {
+                        mute_timings::rename(pool, me.org_id, was, &title).await?;
+                    }
+                    let _ = mute_timings::update(me.clone(), state, Path(title.clone()), Json(timing)).await?;
+                }
+            }
+            URL_SAFE_NO_PAD.encode(title)
+        }
+        _ => return Err(NOT_FOUND),
+    })
+}
+
+async fn create(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path((namespace, plural)): Path<(String, String)>,
+    Json(body): Json<Value>,
+) -> Result<(StatusCode, Json<Value>), Error> {
+    within(&me, &namespace)?;
+    me.require_editor()?;
+    let name = save(&pool, &me, &plural, None, &body).await?;
+    Ok((StatusCode::CREATED, Json(find(&pool, &me, &plural, &name).await?)))
+}
+
+async fn replace(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path((namespace, plural, name)): Path<(String, String, String)>,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, Error> {
+    within(&me, &namespace)?;
+    let read = text(&body, "/metadata/resourceVersion");
+    let old = changeable(&pool, &me, &plural, &name, read).await?;
+    let name = save(&pool, &me, &plural, Some(&old), &body).await?;
+    Ok(Json(find(&pool, &me, &plural, &name).await?))
+}
+
+/// Deleting the default tree resets it.
+async fn delete(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path((namespace, plural, name)): Path<(String, String, String)>,
+) -> Result<Json<Value>, Error> {
+    within(&me, &namespace)?;
+    let old = changeable(&pool, &me, &plural, &name, "").await?;
+    let state = State(pool.clone());
+    let title = text(&old, "/spec/title").to_owned();
+    match plural.as_str() {
+        "receivers" => contact_points::remove_receiver(&me, &pool, &title).await?,
+        "templategroups" => {
+            let _ = templates::remove(me, state, Path(title), Query(Default::default())).await?;
+        }
+        "timeintervals" => {
+            let title = text(&old, "/spec/name").to_owned();
+            let _ = mute_timings::remove(me, state, Path(title)).await?;
+        }
+        "routingtrees" if old["metadata"]["name"] == DEFAULT_TREE => {
+            let _ = policies::reset(me, state).await?;
+        }
+        "routingtrees" => {
+            let _ = policies::remove_named(me, state, Path(name)).await?;
+        }
+        _ => return Err(NOT_FOUND),
+    }
+    Ok(Json(
+        json!({ "kind": "Status", "apiVersion": "v1", "status": "Success" }),
+    ))
+}
+
+#[derive(serde::Deserialize)]
+struct Attempt {
+    integration: contact_points::Integration,
+    #[serde(default)]
+    alert: frontend::Sample,
+}
+
+/// Sends a test alert. The receiver `-` is one that is not saved yet.
+async fn trial(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path((namespace, plural, name)): Path<(String, String, String)>,
+    Json(attempt): Json<Attempt>,
+) -> Result<Json<Value>, Error> {
+    within(&me, &namespace)?;
+    if plural != "receivers" {
+        return Err(NOT_FOUND);
+    }
+    let title = URL_SAFE_NO_PAD
+        .decode(&name)
+        .ok()
+        .and_then(|bytes| String::from_utf8(bytes).ok());
+    let title = title.unwrap_or_else(|| "test".into());
+    let note = frontend::sample(&title, vec![attempt.alert]);
+    let started = std::time::Instant::now();
+    let sent = contact_points::try_out(&me, &pool, &title, attempt.integration, &note).await?;
+    let mut answer = json!({
+        "apiVersion": API, "kind": "CreateReceiverIntegrationTest",
+        "status": if sent.is_ok() { "success" } else { "failure" },
+        "duration": format!("{}ms", started.elapsed().as_millis()),
+    });
+    if let Err(problem) = sent {
+        answer["error"] = json!(problem);
+    }
+    Ok(Json(answer))
 }
 
 #[cfg(test)]
@@ -278,6 +501,186 @@ mod tests {
         let (status, body) = call(pool, "GET", &format!("{BASE}/{path}"), Some("user"), None).await;
         assert_eq!(status, 200, "{path}: {body}");
         body
+    }
+
+    async fn send(pool: &PgPool, method: &str, path: &str, body: Option<Value>) -> (u16, Value) {
+        let (status, body) = call(pool, method, &format!("{BASE}/{path}"), ADMIN, body).await;
+        (status, body)
+    }
+
+    #[sqlx::test]
+    async fn a_receiver_is_written_renamed_and_keeps_its_secret(pool: PgPool) {
+        let hook = |title: &str, secure: Value, settings: Value| {
+            json!({ "metadata": {}, "spec": { "title": title, "integrations": [
+                { "type": "webhook", "version": "v1", "settings": settings, "secureFields": secure }] } })
+        };
+        let first = json!({ "url": "http://127.0.0.1:9/x", "password": "hunter2", "username": "u" });
+        let (status, made) = send(&pool, "POST", "receivers", Some(hook("ops", json!({}), first))).await;
+        assert_eq!(status, 201, "{made}");
+        assert!(!made.to_string().contains("hunter2"), "{made}");
+        let tree = json!({ "metadata": {}, "spec": { "defaults": { "receiver": "ops" }, "routes": [
+            { "receiver": "ops", "continue": false, "matchers": [{ "label": "team", "type": "=", "value": "db" }] }] } });
+        let (status, reply) = send(&pool, "PUT", "routingtrees/user-defined", Some(tree)).await;
+        assert_eq!(status, 200, "{reply}");
+
+        let mut again = hook(
+            "dba",
+            json!({ "password": true }),
+            json!({ "url": "http://127.0.0.1:9/x" }),
+        );
+        again["spec"]["integrations"][0]["uid"] = made["spec"]["integrations"][0]["uid"].clone();
+        let (status, renamed) = send(&pool, "PUT", "receivers/b3Bz", Some(again)).await;
+        assert_eq!(status, 200, "{renamed}");
+        assert_eq!(
+            renamed["spec"]["integrations"][0]["secureFields"],
+            json!({ "password": true })
+        );
+        let found = send(&pool, "GET", "routingtrees/user-defined", None).await.1;
+        assert_eq!(found["spec"]["defaults"]["receiver"], "dba");
+        assert_eq!(found["spec"]["routes"][0]["receiver"], "dba");
+
+        let name = renamed["metadata"]["name"].as_str().unwrap();
+        let path = format!("receivers/{name}");
+        assert_eq!(send(&pool, "DELETE", &path, None).await.0, 409);
+        assert_eq!(send(&pool, "DELETE", "routingtrees/user-defined", None).await.0, 200);
+        let user = call(&pool, "DELETE", &format!("{BASE}/{path}"), Some("user"), None).await;
+        assert_eq!(user.0, 403);
+        assert_eq!(send(&pool, "DELETE", &path, None).await.0, 200);
+        assert_eq!(send(&pool, "GET", &path, None).await.0, 404);
+    }
+
+    async fn password(pool: &PgPool) -> Value {
+        let (org, uid): (i64, String) = sqlx::query_as("SELECT org_id, uid FROM contact_point")
+            .fetch_one(pool)
+            .await
+            .unwrap();
+        let sql = "SELECT uid, name, kind, settings, secrets, disable_resolve FROM contact_point WHERE uid = $1";
+        let row: contact_points::Row = sqlx::query_as(sql).bind(uid).fetch_one(pool).await.unwrap();
+        row.all_settings(&crate::data::Key::from_env(), org).unwrap()["password"].clone()
+    }
+
+    #[sqlx::test]
+    async fn a_secret_sent_back_is_kept_and_does_not_follow_a_new_address(pool: PgPool) {
+        let hook = |url: &str, uid: &Value, secure: Value, settings: Value| {
+            let mut settings = settings;
+            settings["url"] = json!(url);
+            json!({ "uid": uid, "type": "webhook", "settings": settings, "secureFields": secure })
+        };
+        let receiver = |one: Value| json!({ "spec": { "title": "ops", "integrations": [one] } });
+        let old = "http://127.0.0.1:9/x";
+        let new = "http://127.0.0.2:9/x";
+        let first = hook(
+            old,
+            &json!(""),
+            json!({}),
+            json!({ "username": "u", "password": "hunter2" }),
+        );
+        let (status, made) = send(&pool, "POST", "receivers", Some(receiver(first))).await;
+        assert_eq!(status, 201, "{made}");
+        let uid = made["spec"]["integrations"][0]["uid"].clone();
+        let kept = json!({ "password": true });
+
+        let same = hook(old, &uid, kept.clone(), json!({ "username": "v" }));
+        let (status, reply) = send(&pool, "PUT", "receivers/b3Bz", Some(receiver(same))).await;
+        assert_eq!(status, 200, "{reply}");
+        assert_eq!(password(&pool).await, "hunter2");
+
+        let moved = hook(new, &uid, kept, json!({ "username": "v" }));
+        let (status, reply) = send(&pool, "PUT", "receivers/b3Bz", Some(receiver(moved.clone()))).await;
+        assert_eq!(status, 400, "{reply}");
+        let trial = json!({ "integration": moved, "alert": { "labels": {}, "annotations": {} } });
+        let (status, reply) = send(&pool, "POST", "receivers/b3Bz/test", Some(trial)).await;
+        assert_eq!(status, 400, "{reply}");
+        let stored: String = sqlx::query_scalar("SELECT settings::text FROM contact_point")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert!(stored.contains(old) && !stored.contains("hunter2"), "{stored}");
+        assert_eq!(password(&pool).await, "hunter2");
+    }
+
+    #[sqlx::test]
+    async fn a_viewer_writes_nothing(pool: PgPool) {
+        let receiver = json!({ "spec": { "title": "ops", "integrations": [
+            { "type": "webhook", "settings": { "url": "http://127.0.0.1:9/x" } }] } });
+        let tree =
+            json!({ "metadata": { "name": "other" }, "spec": { "defaults": { "receiver": "ops" }, "routes": [] } });
+        let template = json!({ "spec": { "title": "a", "content": "x", "kind": "grafana" } });
+        let timing = json!({ "spec": { "name": "a", "time_intervals": [{ "weekdays": ["sunday"] }] } });
+        let mut paths = Vec::new();
+        for (plural, body) in [
+            ("receivers", &receiver),
+            ("routingtrees", &tree),
+            ("templategroups", &template),
+            ("timeintervals", &timing),
+        ] {
+            let (status, made) = send(&pool, "POST", plural, Some(body.clone())).await;
+            assert_eq!(status, 201, "{made}");
+            let path = format!("{plural}/{}", made["metadata"]["name"].as_str().unwrap());
+            paths.push((path, plural, body.clone()));
+        }
+        let integration = receiver["spec"]["integrations"][0].clone();
+        let trial = json!({ "integration": integration, "alert": {} });
+        let silences = "/api/alertmanager/grafana/api/v2/silences";
+        let silence = json!({ "matchers": [{ "name": "team", "value": "db" }], "comment": "x",
+            "startsAt": "2030-01-01T00:00:00Z", "endsAt": "2031-01-01T00:00:00Z" });
+        let (status, made) = call(&pool, "POST", silences, ADMIN, Some(silence.clone())).await;
+        assert_eq!(status, 200, "{made}");
+        let one = silences.replace("silences", "silence");
+        let one = format!("{one}/{}", made["silenceID"].as_str().unwrap());
+
+        let mut writes = vec![
+            ("POST", format!("{BASE}/receivers/-/test"), Some(trial)),
+            ("POST", silences.to_owned(), Some(silence)),
+            ("DELETE", one, None),
+        ];
+        for (path, plural, body) in paths {
+            writes.push(("POST", format!("{BASE}/{plural}"), Some(body.clone())));
+            writes.push(("PUT", format!("{BASE}/{path}"), Some(body)));
+            writes.push(("DELETE", format!("{BASE}/{path}"), None));
+        }
+        for (method, path, body) in writes {
+            let (status, reply) = call(&pool, method, &path, Some("user"), body).await;
+            assert_eq!(status, 403, "{method} {path}: {reply}");
+        }
+    }
+
+    #[sqlx::test]
+    async fn templates_and_time_intervals_are_written(pool: PgPool) {
+        for (plural, spec, changed) in [
+            (
+                "templategroups",
+                json!({ "title": "a", "content": "x", "kind": "grafana" }),
+                json!({ "title": "b", "content": "y", "kind": "grafana" }),
+            ),
+            (
+                "timeintervals",
+                json!({ "name": "a", "time_intervals": [{ "weekdays": ["sunday"] }] }),
+                json!({ "name": "b", "time_intervals": [{ "weekdays": ["monday"] }] }),
+            ),
+        ] {
+            let (status, made) = send(&pool, "POST", plural, Some(json!({ "spec": spec }))).await;
+            assert_eq!(status, 201, "{made}");
+            assert_eq!(send(&pool, "POST", plural, Some(json!({ "spec": spec }))).await.0, 409);
+            let path = format!("{plural}/{}", made["metadata"]["name"].as_str().unwrap());
+            let stale = json!({ "metadata": { "resourceVersion": "old" }, "spec": changed });
+            assert_eq!(send(&pool, "PUT", &path, Some(stale)).await.0, 409);
+            let (status, now) = send(&pool, "PUT", &path, Some(json!({ "spec": changed }))).await;
+            assert_eq!(status, 200, "{now}");
+            let items = send(&pool, "GET", plural, None).await.1["items"].clone();
+            assert_eq!(items.as_array().unwrap().len(), 1, "{items}");
+            let path = format!("{plural}/{}", now["metadata"]["name"].as_str().unwrap());
+            assert_eq!(send(&pool, "DELETE", &path, None).await.0, 200);
+        }
+    }
+
+    #[sqlx::test]
+    async fn a_test_says_why_it_did_not_arrive(pool: PgPool) {
+        let body = json!({ "integration": { "type": "webhook", "settings": { "url": "http://127.0.0.1:9/x" } },
+            "alert": { "labels": {}, "annotations": {} } });
+        let (status, found) = send(&pool, "POST", "receivers/-/test", Some(body)).await;
+        assert_eq!(status, 200, "{found}");
+        assert_eq!(found["status"], "failure");
     }
 
     #[sqlx::test]

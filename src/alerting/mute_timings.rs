@@ -309,6 +309,43 @@ pub async fn update(
     Ok((StatusCode::ACCEPTED, Json(timing)))
 }
 
+/// Gives a timing another name, in the policy trees too.
+pub async fn rename(pool: &PgPool, org_id: i64, from: &str, to: &str) -> Result<(), Error> {
+    let in_a_rule: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM alert_rule WHERE org_id = $1
+             AND (spec -> 'notification_settings' -> 'mute_time_intervals' ? $2
+                 OR spec -> 'notification_settings' -> 'active_time_intervals' ? $2))",
+    )
+    .bind(org_id)
+    .bind(from)
+    .fetch_one(pool)
+    .await?;
+    if in_a_rule || exist(pool, org_id, &[to]).await? {
+        return Err(Error::new(
+            StatusCode::CONFLICT,
+            "Alert rules use this name, or the new one is taken",
+        ));
+    }
+    let mut tx = pool.begin().await?;
+    sqlx::query("UPDATE mute_timing SET name = $3 WHERE org_id = $1 AND name = $2")
+        .bind(org_id)
+        .bind(from)
+        .bind(to)
+        .execute(&mut *tx)
+        .await?;
+    policies::rewrite(&mut tx, org_id, |policy| {
+        let names = policy.mute_time_intervals.iter_mut();
+        for name in names.chain(&mut policy.active_time_intervals) {
+            if name == from {
+                *name = to.to_owned();
+            }
+        }
+    })
+    .await?;
+    tx.commit().await?;
+    Ok(())
+}
+
 /// Whether the org has all of these mute timings.
 pub async fn exist(pool: &PgPool, org_id: i64, names: &[&str]) -> Result<bool, sqlx::Error> {
     sqlx::query_scalar(

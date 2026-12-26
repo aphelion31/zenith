@@ -127,6 +127,11 @@ const ASSETS: &[(&str, &str, &str)] = &[
         "image/svg+xml",
         include_str!("../../static/zenith-mark.svg"),
     ),
+    (
+        "user-avatar.svg",
+        "image/svg+xml",
+        include_str!("../../static/user-avatar.svg"),
+    ),
 ];
 
 /// Changes with any asset, so browsers may cache them for good.

@@ -1,0 +1,2199 @@
+{
+  "navTree": [
+    {
+      "icon": "home-alt",
+      "id": "home",
+      "sortWeight": -4000,
+      "text": "Home",
+      "url": "/"
+    },
+    {
+      "emptyMessageId": "bookmarks-empty",
+      "icon": "bookmark",
+      "id": "bookmarks",
+      "sortWeight": -3900,
+      "text": "Bookmarks",
+      "url": "/bookmarks"
+    },
+    {
+      "emptyMessageId": "starred-empty",
+      "icon": "star",
+      "id": "starred",
+      "sortWeight": -3800,
+      "text": "Starred",
+      "url": "/dashboards?starred"
+    },
+    {
+      "children": [
+        {
+          "icon": "presentation-play",
+          "id": "dashboards/playlists",
+          "subTitle": "Groups of dashboards that are displayed in a sequence",
+          "text": "Playlists",
+          "url": "/playlists"
+        },
+        {
+          "icon": "camera",
+          "id": "dashboards/snapshots",
+          "subTitle": "Interactive, publicly available, point-in-time representations of dashboards",
+          "text": "Snapshots",
+          "url": "/dashboard/snapshots"
+        },
+        {
+          "icon": "library-panel",
+          "id": "dashboards/library-panels",
+          "subTitle": "Reusable panels that can be added to multiple dashboards",
+          "text": "Library panels",
+          "url": "/library-panels"
+        },
+        {
+          "icon": "gf-variable",
+          "id": "dashboards/variables",
+          "subTitle": "Template variables shared across dashboards, globally or per folder",
+          "text": "Cross-dashboard variables",
+          "url": "/dashboards/variables"
+        },
+        {
+          "icon": "library-panel",
+          "id": "dashboards/public",
+          "text": "Public dashboards",
+          "url": "/dashboard/public"
+        },
+        {
+          "id": "dashboards/recently-deleted",
+          "subTitle": "Any items listed here for more than 30 days will be automatically deleted.",
+          "text": "Recently deleted",
+          "url": "/dashboard/recently-deleted"
+        }
+      ],
+      "icon": "apps",
+      "id": "dashboards/browse",
+      "sortWeight": -3700,
+      "subTitle": "Create and manage dashboards to visualize your data",
+      "text": "Dashboards",
+      "url": "/dashboards"
+    },
+    {
+      "icon": "ai-sparkle",
+      "id": "plugin-page-grafana-assistant-app",
+      "isSection": true,
+      "pluginId": "grafana-assistant-app",
+      "sortWeight": -3300,
+      "subTitle": "AI-powered assistant for Grafana",
+      "text": "Assistant",
+      "url": "/a/grafana-assistant-app"
+    },
+    {
+      "children": [
+        {
+          "icon": "list-ul",
+          "id": "alert-rules",
+          "subTitle": "Rules that determine whether an alert will fire",
+          "text": "Alert rules",
+          "url": "/alerting/list"
+        },
+        {
+          "icon": "comment-alt-share",
+          "id": "notification-config",
+          "subTitle": "Manage contact points, notification policies, templates, and time intervals",
+          "text": "Notification configuration",
+          "url": "/alerting/notifications"
+        },
+        {
+          "icon": "bell-slash",
+          "id": "silences",
+          "subTitle": "Stop notifications from one or more alerting rules",
+          "text": "Silences",
+          "url": "/alerting/silences"
+        },
+        {
+          "icon": "layer-group",
+          "id": "groups",
+          "subTitle": "See grouped alerts with active notifications",
+          "text": "Alert groups",
+          "url": "/alerting/groups"
+        }
+      ],
+      "icon": "bell",
+      "id": "alerting",
+      "sortWeight": -3100,
+      "subTitle": "Learn about problems in your systems moments after they occur",
+      "text": "Alerting",
+      "url": "/alerting"
+    },
+    {
+      "children": [
+        {
+          "icon": "sliders-v-alt",
+          "id": "profile/settings",
+          "text": "Profile",
+          "url": "/profile"
+        },
+        {
+          "icon": "bell",
+          "id": "profile/notifications",
+          "text": "Notification history",
+          "url": "/profile/notifications"
+        },
+        {
+          "icon": "lock",
+          "id": "profile/password",
+          "text": "Change password",
+          "url": "/profile/password"
+        }
+      ],
+      "id": "profile",
+      "img": "/avatar/d49d63d64809a9fbba1040851bb84ec7636ab67114cad94dfa582bf351eee9a4",
+      "roundIcon": true,
+      "sortWeight": -1500,
+      "text": "fixture-viewer",
+      "url": "/profile"
+    },
+    {
+      "icon": "question-circle",
+      "id": "help",
+      "sortWeight": -1400,
+      "text": "Help",
+      "url": "#"
+    }
+  ],
+  "settings": {
+    "GoogleAnalytics4SendManualPageViews": false,
+    "allowOrgCreate": false,
+    "analytics": {
+      "enabled": true
+    },
+    "analyticsConsoleReporting": false,
+    "annotationAppPlatformEnabled": false,
+    "anonymousDeviceLimit": 0,
+    "anonymousEnabled": false,
+    "appSubUrl": "",
+    "appUrl": "http://localhost:3000/",
+    "applicationInsightsAutoRouteTracking": true,
+    "applicationInsightsConnectionString": "",
+    "applicationInsightsEndpointUrl": "",
+    "apps": {
+      "grafana-assistantonboarding-app": {
+        "angular": {
+          "detected": false
+        },
+        "dependencies": {
+          "extensions": {
+            "exposedComponents": [
+              "grafana-assistant-app/connect/v1"
+            ]
+          },
+          "grafanaDependency": ">=13.2.0-0",
+          "grafanaVersion": "*",
+          "plugins": []
+        },
+        "extensions": {
+          "addedComponents": [
+            {
+              "description": "Learn about Grafana Assistant",
+              "targets": [
+                "grafana/extension-sidebar/v0-alpha"
+              ],
+              "title": "Grafana Assistant"
+            },
+            {
+              "description": "Renders the Grafana Assistant plugin overview onboarding flow",
+              "targets": [
+                "grafana/assistant-onboarding/plugin-overview/v1"
+              ],
+              "title": "Grafana Assistant onboarding overview"
+            },
+            {
+              "description": "Renders the full-page Grafana Assistant onboarding flow",
+              "targets": [
+                "grafana/assistant-onboarding/page/v1"
+              ],
+              "title": "Grafana Assistant navigation onboarding"
+            }
+          ],
+          "addedFunctions": [],
+          "addedLinks": [
+            {
+              "description": "Learn about Grafana Assistant",
+              "targets": [
+                "grafana/extension-sidebar/v0-alpha"
+              ],
+              "title": "Grafana Assistant"
+            }
+          ],
+          "exposedComponents": [],
+          "extensionPoints": []
+        },
+        "id": "grafana-assistantonboarding-app",
+        "loadingStrategy": "script",
+        "path": "public/plugins/grafana-assistantonboarding-app/module.js",
+        "preload": true,
+        "version": "2.1.21"
+      },
+      "grafana-exploretraces-app": {
+        "angular": {
+          "detected": false
+        },
+        "buildMode": "production",
+        "dependencies": {
+          "extensions": {
+            "exposedComponents": [
+              "grafana-asserts-app/entity-assertions-widget/v1",
+              "grafana-adaptivetraces-app/span-latency/v1",
+              "grafana/query-library-context/v1",
+              "grafana/add-to-dashboard-form/v1",
+              "grafana/alerting/create-alert-from-panel/v1"
+            ]
+          },
+          "grafanaDependency": ">=13.2.0-0",
+          "grafanaVersion": "*",
+          "plugins": []
+        },
+        "extensions": {
+          "addedComponents": [
+            {
+              "description": "A component that renders a span latency view that can be embedded in other parts of Grafana.",
+              "targets": [
+                "grafana-adaptivetraces-app/span-latency/v1"
+              ],
+              "title": "Span Latency"
+            }
+          ],
+          "addedFunctions": [],
+          "addedLinks": [
+            {
+              "description": "Open current query in the Traces Drilldown app",
+              "targets": [
+                "grafana/dashboard/panel/menu"
+              ],
+              "title": "Open in Traces Drilldown"
+            },
+            {
+              "description": "Try our new queryless experience for traces",
+              "targets": [
+                "grafana/explore/toolbar/action"
+              ],
+              "title": "Open in Grafana Traces Drilldown"
+            },
+            {
+              "description": "Create a link to the Traces Drilldown app",
+              "targets": [
+                "grafana-assistant-app/navigateToDrilldown/v1"
+              ],
+              "title": "Grafana assistant link"
+            }
+          ],
+          "exposedComponents": [
+            {
+              "description": "A button that opens a traces view in the Traces Drilldown app.",
+              "id": "grafana-exploretraces-app/open-in-explore-traces-button/v1",
+              "title": "Open in Traces Drilldown button"
+            },
+            {
+              "description": "A component that renders a trace exploration view that can be embedded in other parts of Grafana.",
+              "id": "grafana-exploretraces-app/embedded-trace-exploration/v1",
+              "title": "Embedded Trace Exploration"
+            }
+          ],
+          "extensionPoints": [
+            {
+              "description": "",
+              "id": "grafana-exploretraces-app/get-logs-drilldown-link/v1",
+              "title": ""
+            }
+          ]
+        },
+        "id": "grafana-exploretraces-app",
+        "loadingStrategy": "script",
+        "path": "public/plugins/grafana-exploretraces-app/module.js",
+        "preload": true,
+        "translations": {
+          "cs-CZ": "public/plugins/grafana-exploretraces-app/locales/cs-CZ/grafana-exploretraces-app.json",
+          "de-DE": "public/plugins/grafana-exploretraces-app/locales/de-DE/grafana-exploretraces-app.json",
+          "en-US": "public/plugins/grafana-exploretraces-app/locales/en-US/grafana-exploretraces-app.json",
+          "es-ES": "public/plugins/grafana-exploretraces-app/locales/es-ES/grafana-exploretraces-app.json",
+          "fr-FR": "public/plugins/grafana-exploretraces-app/locales/fr-FR/grafana-exploretraces-app.json",
+          "hu-HU": "public/plugins/grafana-exploretraces-app/locales/hu-HU/grafana-exploretraces-app.json",
+          "id-ID": "public/plugins/grafana-exploretraces-app/locales/id-ID/grafana-exploretraces-app.json",
+          "it-IT": "public/plugins/grafana-exploretraces-app/locales/it-IT/grafana-exploretraces-app.json",
+          "ja-JP": "public/plugins/grafana-exploretraces-app/locales/ja-JP/grafana-exploretraces-app.json",
+          "ko-KR": "public/plugins/grafana-exploretraces-app/locales/ko-KR/grafana-exploretraces-app.json",
+          "nl-NL": "public/plugins/grafana-exploretraces-app/locales/nl-NL/grafana-exploretraces-app.json",
+          "pl-PL": "public/plugins/grafana-exploretraces-app/locales/pl-PL/grafana-exploretraces-app.json",
+          "pt-BR": "public/plugins/grafana-exploretraces-app/locales/pt-BR/grafana-exploretraces-app.json",
+          "pt-PT": "public/plugins/grafana-exploretraces-app/locales/pt-PT/grafana-exploretraces-app.json",
+          "ru-RU": "public/plugins/grafana-exploretraces-app/locales/ru-RU/grafana-exploretraces-app.json",
+          "sv-SE": "public/plugins/grafana-exploretraces-app/locales/sv-SE/grafana-exploretraces-app.json",
+          "tr-TR": "public/plugins/grafana-exploretraces-app/locales/tr-TR/grafana-exploretraces-app.json",
+          "zh-Hans": "public/plugins/grafana-exploretraces-app/locales/zh-Hans/grafana-exploretraces-app.json",
+          "zh-Hant": "public/plugins/grafana-exploretraces-app/locales/zh-Hant/grafana-exploretraces-app.json"
+        },
+        "version": "3.2.1"
+      },
+      "grafana-pyroscope-app": {
+        "angular": {
+          "detected": false
+        },
+        "buildMode": "production",
+        "dependencies": {
+          "extensions": {
+            "exposedComponents": [
+              "grafana-asserts-app/entity-assertions-widget/v1",
+              "grafana-adaptiveprofiles-app/resolution-boost/v1",
+              "grafana-adaptiveprofiles-app/sampling-indicator/v1",
+              "grafana/query-library-context/v1",
+              "grafana/add-to-dashboard-form/v1"
+            ]
+          },
+          "grafanaDependency": ">=13.2.0-0",
+          "grafanaVersion": "*",
+          "plugins": []
+        },
+        "extensions": {
+          "addedComponents": [],
+          "addedFunctions": [],
+          "addedLinks": [
+            {
+              "description": "Try our new queryless experience for profiles",
+              "targets": [
+                "grafana/explore/toolbar/action",
+                "grafana/traceview/details",
+                "grafana-assistant-app/navigateToDrilldown/v1"
+              ],
+              "title": "Open in Grafana Profiles Drilldown"
+            }
+          ],
+          "exposedComponents": [
+            {
+              "description": "A component that renders a profiles exploration view that can be embedded in other parts of Grafana.",
+              "id": "grafana-pyroscope-app/embedded-profiles-exploration/v1",
+              "title": "Embedded Profiles Exploration"
+            }
+          ],
+          "extensionPoints": [
+            {
+              "description": "",
+              "id": "grafana-pyroscope-app/settings/v1",
+              "title": ""
+            }
+          ]
+        },
+        "id": "grafana-pyroscope-app",
+        "loadingStrategy": "script",
+        "path": "public/plugins/grafana-pyroscope-app/module.js",
+        "preload": true,
+        "translations": {
+          "cs-CZ": "public/plugins/grafana-pyroscope-app/locales/cs-CZ/grafana-pyroscope-app.json",
+          "de-DE": "public/plugins/grafana-pyroscope-app/locales/de-DE/grafana-pyroscope-app.json",
+          "en-US": "public/plugins/grafana-pyroscope-app/locales/en-US/grafana-pyroscope-app.json",
+          "es-ES": "public/plugins/grafana-pyroscope-app/locales/es-ES/grafana-pyroscope-app.json",
+          "fr-FR": "public/plugins/grafana-pyroscope-app/locales/fr-FR/grafana-pyroscope-app.json",
+          "hu-HU": "public/plugins/grafana-pyroscope-app/locales/hu-HU/grafana-pyroscope-app.json",
+          "id-ID": "public/plugins/grafana-pyroscope-app/locales/id-ID/grafana-pyroscope-app.json",
+          "it-IT": "public/plugins/grafana-pyroscope-app/locales/it-IT/grafana-pyroscope-app.json",
+          "ja-JP": "public/plugins/grafana-pyroscope-app/locales/ja-JP/grafana-pyroscope-app.json",
+          "ko-KR": "public/plugins/grafana-pyroscope-app/locales/ko-KR/grafana-pyroscope-app.json",
+          "nl-NL": "public/plugins/grafana-pyroscope-app/locales/nl-NL/grafana-pyroscope-app.json",
+          "pl-PL": "public/plugins/grafana-pyroscope-app/locales/pl-PL/grafana-pyroscope-app.json",
+          "pt-BR": "public/plugins/grafana-pyroscope-app/locales/pt-BR/grafana-pyroscope-app.json",
+          "pt-PT": "public/plugins/grafana-pyroscope-app/locales/pt-PT/grafana-pyroscope-app.json",
+          "ru-RU": "public/plugins/grafana-pyroscope-app/locales/ru-RU/grafana-pyroscope-app.json",
+          "sv-SE": "public/plugins/grafana-pyroscope-app/locales/sv-SE/grafana-pyroscope-app.json",
+          "tr-TR": "public/plugins/grafana-pyroscope-app/locales/tr-TR/grafana-pyroscope-app.json",
+          "zh-Hans": "public/plugins/grafana-pyroscope-app/locales/zh-Hans/grafana-pyroscope-app.json",
+          "zh-Hant": "public/plugins/grafana-pyroscope-app/locales/zh-Hant/grafana-pyroscope-app.json"
+        },
+        "version": "3.2.2"
+      }
+    },
+    "auth": {
+      "basicAuthStrongPasswordPolicy": "[redacted]",
+      "disableLogin": false,
+      "disableSignoutMenu": false
+    },
+    "authProxyEnabled": false,
+    "autoAssignOrg": true,
+    "awsAllowedAuthProviders": [
+      "default",
+      "keys",
+      "credentials"
+    ],
+    "awsAssumeRoleEnabled": true,
+    "awsPerDatasourceHTTPProxyEnabled": false,
+    "azure": {
+      "cloud": "AzureCloud"
+    },
+    "azureAuthEnabled": false,
+    "buildInfo": {
+      "buildstamp": 1797862683,
+      "commit": "25306c3ca1d6041a9bb335bc5f88594c99587a5f",
+      "commitShort": "25306c3ca1",
+      "edition": "Open Source",
+      "env": "production",
+      "hasUpdate": false,
+      "hideVersion": false,
+      "latestVersion": "",
+      "version": "13.4.1",
+      "versionString": "Grafana v13.4.1 (25306c3ca1)"
+    },
+    "caching": {
+      "cleanCacheEnabled": true,
+      "defaultTTLMs": 300000,
+      "enabled": true
+    },
+    "cloudMigrationEnabled": true,
+    "cloudMigrationIsTarget": false,
+    "cloudMigrationPollIntervalMs": 2000,
+    "cspReportOnlyEnabled": false,
+    "dashboardDefaultPreload": false,
+    "dashboardPerformanceMetrics": [],
+    "datasources": {
+      "-- Dashboard --": {
+        "cachingConfig": {
+          "TTLMs": 0,
+          "enabled": false
+        },
+        "isDefault": false,
+        "jsonData": {},
+        "meta": {
+          "alerting": false,
+          "angular": {
+            "detected": false
+          },
+          "annotations": false,
+          "autoEnabled": false,
+          "backend": false,
+          "baseUrl": "public/plugins/dashboard",
+          "builtIn": true,
+          "category": "",
+          "dependencies": {
+            "extensions": {
+              "exposedComponents": []
+            },
+            "grafanaDependency": "",
+            "grafanaVersion": "*",
+            "plugins": []
+          },
+          "explore": false,
+          "extensions": {
+            "addedComponents": [],
+            "addedFunctions": [],
+            "addedLinks": [],
+            "exposedComponents": [],
+            "extensionPoints": []
+          },
+          "id": "dashboard",
+          "includes": null,
+          "info": {
+            "author": {
+              "name": "Grafana Labs",
+              "url": "https://grafana.com"
+            },
+            "build": {},
+            "description": "Uses the result set from another panel in the same dashboard",
+            "keywords": null,
+            "links": [
+              {
+                "name": "Raise issue",
+                "url": "https://github.com/grafana/grafana/issues/new"
+              }
+            ],
+            "logos": {
+              "large": "public/plugins/dashboard/img/icn-reusequeries.svg",
+              "small": "public/plugins/dashboard/img/icn-reusequeries.svg"
+            },
+            "screenshots": null,
+            "updated": "",
+            "version": ""
+          },
+          "loadingStrategy": "",
+          "logs": false,
+          "metrics": true,
+          "module": "core:plugin/dashboard",
+          "multiValueFilterOperators": false,
+          "name": "-- Dashboard --",
+          "preload": false,
+          "routes": null,
+          "signature": "internal",
+          "skipDataQuery": false,
+          "streaming": false,
+          "tables": false,
+          "tracing": false,
+          "type": "datasource"
+        },
+        "name": "-- Dashboard --",
+        "preload": false,
+        "readOnly": false,
+        "type": "datasource"
+      },
+      "-- Grafana --": {
+        "cachingConfig": {
+          "TTLMs": 0,
+          "enabled": false
+        },
+        "id": -1,
+        "isDefault": false,
+        "jsonData": {},
+        "meta": {
+          "alerting": false,
+          "angular": {
+            "detected": false
+          },
+          "annotations": true,
+          "autoEnabled": false,
+          "backend": true,
+          "baseUrl": "public/plugins/grafana",
+          "builtIn": true,
+          "category": "",
+          "dependencies": {
+            "extensions": {
+              "exposedComponents": []
+            },
+            "grafanaDependency": "",
+            "grafanaVersion": "*",
+            "plugins": []
+          },
+          "explore": false,
+          "extensions": {
+            "addedComponents": [],
+            "addedFunctions": [],
+            "addedLinks": [],
+            "exposedComponents": [],
+            "extensionPoints": []
+          },
+          "id": "grafana",
+          "includes": null,
+          "info": {
+            "author": {
+              "name": "Grafana Labs",
+              "url": "https://grafana.com"
+            },
+            "build": {},
+            "description": "A built-in data source that generates random walk data and can poll the Testdata data source. This helps you test visualizations and run experiments.",
+            "keywords": null,
+            "links": [
+              {
+                "name": "Raise issue",
+                "url": "https://github.com/grafana/grafana/issues/new"
+              }
+            ],
+            "logos": {
+              "large": "public/plugins/grafana/img/icn-grafanadb.svg",
+              "small": "public/plugins/grafana/img/icn-grafanadb.svg"
+            },
+            "screenshots": null,
+            "updated": "",
+            "version": ""
+          },
+          "loadingStrategy": "",
+          "logs": false,
+          "metrics": true,
+          "module": "core:plugin/grafana",
+          "multiValueFilterOperators": false,
+          "name": "-- Grafana --",
+          "preload": false,
+          "routes": null,
+          "signature": "internal",
+          "skipDataQuery": false,
+          "streaming": false,
+          "tables": false,
+          "tracing": false,
+          "type": "datasource"
+        },
+        "name": "-- Grafana --",
+        "preload": false,
+        "readOnly": false,
+        "type": "datasource",
+        "uid": "grafana"
+      },
+      "-- Mixed --": {
+        "cachingConfig": {
+          "TTLMs": 0,
+          "enabled": false
+        },
+        "isDefault": false,
+        "jsonData": {},
+        "meta": {
+          "alerting": false,
+          "angular": {
+            "detected": false
+          },
+          "annotations": false,
+          "autoEnabled": false,
+          "backend": false,
+          "baseUrl": "public/plugins/mixed",
+          "builtIn": true,
+          "category": "",
+          "dependencies": {
+            "extensions": {
+              "exposedComponents": []
+            },
+            "grafanaDependency": "",
+            "grafanaVersion": "*",
+            "plugins": []
+          },
+          "explore": false,
+          "extensions": {
+            "addedComponents": [],
+            "addedFunctions": [],
+            "addedLinks": [],
+            "exposedComponents": [],
+            "extensionPoints": []
+          },
+          "id": "mixed",
+          "includes": null,
+          "info": {
+            "author": {
+              "name": "Grafana Labs",
+              "url": "https://grafana.com"
+            },
+            "build": {},
+            "description": "Lets you query multiple data sources in the same panel.",
+            "keywords": null,
+            "links": [
+              {
+                "name": "Raise issue",
+                "url": "https://github.com/grafana/grafana/issues/new"
+              },
+              {
+                "name": "Documentation",
+                "url": "https://grafana.com/docs/grafana/latest/datasources/#special-data-sources"
+              }
+            ],
+            "logos": {
+              "large": "public/plugins/mixed/img/icn-mixeddatasources.svg",
+              "small": "public/plugins/mixed/img/icn-mixeddatasources.svg"
+            },
+            "screenshots": null,
+            "updated": "",
+            "version": ""
+          },
+          "loadingStrategy": "",
+          "logs": false,
+          "metrics": true,
+          "mixed": true,
+          "module": "core:plugin/mixed",
+          "multiValueFilterOperators": false,
+          "name": "-- Mixed --",
+          "preload": false,
+          "queryOptions": {
+            "minInterval": true
+          },
+          "routes": null,
+          "signature": "internal",
+          "skipDataQuery": false,
+          "streaming": false,
+          "tables": false,
+          "tracing": false,
+          "type": "datasource"
+        },
+        "name": "-- Mixed --",
+        "preload": false,
+        "readOnly": false,
+        "type": "datasource"
+      }
+    },
+    "dateFormats": {
+      "defaultTimezone": "browser",
+      "defaultWeekStart": "browser",
+      "fullDate": "YYYY-MM-DD HH:mm:ss",
+      "interval": {
+        "day": "MM/DD",
+        "hour": "MM/DD HH:mm",
+        "millisecond": "HH:mm:ss.SSS",
+        "minute": "HH:mm",
+        "month": "YYYY-MM",
+        "second": "HH:mm:ss",
+        "year": "YYYY"
+      },
+      "useBrowserLocale": false
+    },
+    "defaultAllowRecordingRulesTargetAlertsUiToggle": true,
+    "defaultDatasource": "-- Grafana --",
+    "defaultDatasourceManageAlertsUiToggle": true,
+    "disableLoginForm": false,
+    "disableSanitizeHtml": false,
+    "disableUserSignUp": true,
+    "enableFrontendSandboxForPlugins": null,
+    "exploreDefaultTimeOffset": "1h",
+    "exploreEnabled": true,
+    "exploreHideLogsDownload": false,
+    "expressionsEnabled": true,
+    "externalUserMngAnalytics": false,
+    "externalUserMngAnalyticsParams": "",
+    "externalUserMngInfo": "",
+    "externalUserMngLinkName": "",
+    "externalUserMngLinkUrl": "",
+    "externalUserUpgradeLinkUrl": "",
+    "featureToggles": {
+      "alertRuleRestore": true,
+      "alertingListViewV2": true,
+      "alertingNavigationV2": true,
+      "alertingNotificationHistory": true,
+      "alertingRuleRecoverDeleted": true,
+      "alertingTriage": true,
+      "alertingUIUseBackendFilters": true,
+      "alertingUIUseFullyCompatBackendFilters": true,
+      "alertingUseNewSimplifiedRoutingHashAlgorithm": true,
+      "annotationPermissionUpdate": true,
+      "auditLoggingAppPlatform": true,
+      "awsAsyncQueryCaching": true,
+      "awsDatasourcesTempCredentials": true,
+      "azureMonitorEnableUserAuth": true,
+      "azureMonitorPrometheusExemplars": true,
+      "azureResourcePickerUpdates": true,
+      "cloudWatchCrossAccountQuerying": true,
+      "cloudWatchNewLabelParsing": true,
+      "cloudWatchRoundUpEndTime": true,
+      "dashboardNewLayouts": true,
+      "dashboardUndoRedo": true,
+      "datasources.azureMonitorBatchAPI": true,
+      "datasources.rejectProvisionedLBACRules": true,
+      "disableScriptedDashboards": true,
+      "enableSCIM": true,
+      "feedbackButton": true,
+      "flameGraph.tableNg": true,
+      "grafana.announcementBannerDismissible": true,
+      "grafana.dashboardAutoGridDefault": true,
+      "grafana.dashboardGlobalVariables": true,
+      "grafana.dashboardSettingsRedesign": true,
+      "grafana.filterablePanels": true,
+      "grafana.mobileEditDeprecation": true,
+      "grafana.newPanelQueryErrorsUI": true,
+      "grafana.recordedQueriesDisableCreate": true,
+      "grafana.scenesFlickeringFix": true,
+      "grafana.thresholdsInterpolation": true,
+      "grafana.viewPanelPane": true,
+      "grafanaAssistantInProfilesDrilldown": true,
+      "inlineLogDetailsNoScrolls": true,
+      "kubernetesAuthzTeamLBACRuleApi": true,
+      "logsTablePanelNG": true,
+      "lokiAlignedQuerySplitting": true,
+      "lokiLabelNamesQueryApi": true,
+      "lokiQuerySplitting": true,
+      "newClickhouseConfigPageDesign": true,
+      "onlyStoreActionSets": true,
+      "otelLogsFormatting": true,
+      "profilesHeatmap": true,
+      "prometheusAzureOverrideAudience": true,
+      "prometheusTypeMigration": true,
+      "pyroscopeUTF8LabelNames": true,
+      "queryEditorNext": true,
+      "rawPrometheus.tableNg": true,
+      "rememberUserOrgForSso": true,
+      "renderAuthJWT": true,
+      "sqlExpressions": true,
+      "table.inspectDataTableNG": true,
+      "topnav": true,
+      "useKubernetesShortURLsAPI": true,
+      "useSessionStorageForRedirection": true
+    },
+    "feedbackLinksEnabled": true,
+    "geomapDisableCustomBaseLayer": false,
+    "googleAnalytics4Id": "",
+    "googleAnalyticsId": "",
+    "grafanaJavascriptAgent": {
+      "apiKey": "[redacted]",
+      "botFilterEnabled": false,
+      "consoleInstrumentalizationEnabled": true,
+      "cspInstrumentalizationEnabled": true,
+      "customEndpoint": "/log-grafana-javascript-agent",
+      "enabled": false,
+      "internalLoggerLevel": 0,
+      "performanceInstrumentalizationEnabled": true,
+      "tracingInstrumentalizationEnabled": true
+    },
+    "helpEnabled": true,
+    "http2Enabled": false,
+    "jwtHeaderName": "",
+    "jwtUrlLogin": false,
+    "ldapEnabled": false,
+    "licenseInfo": {
+      "edition": "Open Source",
+      "enabledFeatures": {},
+      "expiry": 0,
+      "licenseUrl": "https://grafana.com/oss/grafana?utm_source=grafana_footer",
+      "stateInfo": ""
+    },
+    "listDashboardScopesEndpoint": "",
+    "listScopesEndpoint": "",
+    "liveEnabled": true,
+    "liveMessageSizeLimit": 8388608,
+    "liveNamespaced": true,
+    "localFileSystemAvailable": true,
+    "loginHint": "",
+    "minRefreshInterval": "5s",
+    "namespace": "default",
+    "navigation": {},
+    "newsFeedEnabled": true,
+    "oauth": {},
+    "openFeatureContext": {
+      "grafana_version": "13.4.1",
+      "namespace": "default"
+    },
+    "panelSeriesLimit": 0,
+    "panels": {
+      "alertlist": {
+        "angular": {
+          "detected": false
+        },
+        "baseUrl": "public/plugins/alertlist",
+        "hideFromList": false,
+        "id": "alertlist",
+        "info": {
+          "author": {
+            "name": "Grafana Labs",
+            "url": "https://grafana.com"
+          },
+          "build": {},
+          "description": "Shows list of alerts and their current status",
+          "keywords": null,
+          "links": [
+            {
+              "name": "Raise issue",
+              "url": "https://github.com/grafana/grafana/issues/new"
+            },
+            {
+              "name": "Documentation",
+              "url": "https://grafana.com/docs/grafana/latest/panels-visualizations/visualizations/alert-list/"
+            }
+          ],
+          "logos": {
+            "large": "public/plugins/alertlist/img/icn-singlestat-panel.svg",
+            "small": "public/plugins/alertlist/img/icn-singlestat-panel.svg"
+          },
+          "screenshots": null,
+          "updated": "",
+          "version": ""
+        },
+        "loadingStrategy": "script",
+        "module": "core:plugin/alertlist",
+        "name": "Alert list",
+        "signature": "internal",
+        "skipDataQuery": true,
+        "sort": 15,
+        "state": ""
+      },
+      "annolist": {
+        "aliasIDs": [
+          "ryantxu-annolist-panel"
+        ],
+        "angular": {
+          "detected": false
+        },
+        "baseUrl": "public/plugins/annolist",
+        "hideFromList": false,
+        "id": "annolist",
+        "info": {
+          "author": {
+            "name": "Grafana Labs",
+            "url": "https://grafana.com"
+          },
+          "build": {},
+          "description": "List annotations",
+          "keywords": null,
+          "links": [
+            {
+              "name": "Raise issue",
+              "url": "https://github.com/grafana/grafana/issues/new"
+            },
+            {
+              "name": "Documentation",
+              "url": "https://grafana.com/docs/grafana/latest/panels-visualizations/visualizations/annotations/"
+            }
+          ],
+          "logos": {
+            "large": "public/plugins/annolist/img/icn-annolist-panel.svg",
+            "small": "public/plugins/annolist/img/icn-annolist-panel.svg"
+          },
+          "screenshots": null,
+          "updated": "",
+          "version": ""
+        },
+        "loadingStrategy": "script",
+        "module": "core:plugin/annolist",
+        "name": "Annotations list",
+        "signature": "internal",
+        "skipDataQuery": true,
+        "sort": 100,
+        "state": ""
+      },
+      "barchart": {
+        "angular": {
+          "detected": false
+        },
+        "baseUrl": "public/plugins/barchart",
+        "hideFromList": false,
+        "id": "barchart",
+        "info": {
+          "author": {
+            "name": "Grafana Labs",
+            "url": "https://grafana.com"
+          },
+          "build": {},
+          "description": "Categorical charts with group support",
+          "keywords": null,
+          "links": [
+            {
+              "name": "Raise issue",
+              "url": "https://github.com/grafana/grafana/issues/new"
+            },
+            {
+              "name": "Documentation",
+              "url": "https://grafana.com/docs/grafana/latest/panels-visualizations/visualizations/bar-chart/"
+            }
+          ],
+          "logos": {
+            "large": "public/plugins/barchart/img/barchart.svg",
+            "small": "public/plugins/barchart/img/barchart.svg"
+          },
+          "screenshots": null,
+          "updated": "",
+          "version": ""
+        },
+        "loadingStrategy": "script",
+        "module": "core:plugin/barchart",
+        "name": "Bar chart",
+        "signature": "internal",
+        "skipDataQuery": false,
+        "sort": 2,
+        "state": "",
+        "suggestions": true
+      },
+      "bargauge": {
+        "angular": {
+          "detected": false
+        },
+        "baseUrl": "public/plugins/bargauge",
+        "hideFromList": false,
+        "id": "bargauge",
+        "info": {
+          "author": {
+            "name": "Grafana Labs",
+            "url": "https://grafana.com"
+          },
+          "build": {},
+          "description": "Horizontal and vertical gauges",
+          "keywords": null,
+          "links": [
+            {
+              "name": "Raise issue",
+              "url": "https://github.com/grafana/grafana/issues/new"
+            },
+            {
+              "name": "Documentation",
+              "url": "https://grafana.com/docs/grafana/latest/panels-visualizations/visualizations/bar-gauge/"
+            }
+          ],
+          "logos": {
+            "large": "public/plugins/bargauge/img/icon_bar_gauge.svg",
+            "small": "public/plugins/bargauge/img/icon_bar_gauge.svg"
+          },
+          "screenshots": null,
+          "updated": "",
+          "version": ""
+        },
+        "loadingStrategy": "script",
+        "module": "core:plugin/bargauge",
+        "name": "Bar gauge",
+        "signature": "internal",
+        "skipDataQuery": false,
+        "sort": 5,
+        "state": "",
+        "suggestions": true
+      },
+      "candlestick": {
+        "angular": {
+          "detected": false
+        },
+        "baseUrl": "public/plugins/candlestick",
+        "hideFromList": false,
+        "id": "candlestick",
+        "info": {
+          "author": {
+            "name": "Grafana Labs",
+            "url": "https://grafana.com"
+          },
+          "build": {},
+          "description": "Graphical representation of price movements of a security, derivative, or currency.",
+          "keywords": [
+            "financial",
+            "price",
+            "currency",
+            "k-line"
+          ],
+          "links": [
+            {
+              "name": "Raise issue",
+              "url": "https://github.com/grafana/grafana/issues/new"
+            },
+            {
+              "name": "Documentation",
+              "url": "https://grafana.com/docs/grafana/latest/panels-visualizations/visualizations/candlestick/"
+            }
+          ],
+          "logos": {
+            "large": "public/plugins/candlestick/img/candlestick.svg",
+            "small": "public/plugins/candlestick/img/candlestick.svg"
+          },
+          "screenshots": null,
+          "updated": "",
+          "version": ""
+        },
+        "loadingStrategy": "script",
+        "module": "core:plugin/candlestick",
+        "name": "Candlestick",
+        "signature": "internal",
+        "skipDataQuery": false,
+        "sort": 100,
+        "state": "",
+        "suggestions": true
+      },
+      "canvas": {
+        "angular": {
+          "detected": false
+        },
+        "baseUrl": "public/plugins/canvas",
+        "hideFromList": false,
+        "id": "canvas",
+        "info": {
+          "author": {
+            "name": "Grafana",
+            "url": "https://grafana.com"
+          },
+          "build": {},
+          "description": "Explicit element placement",
+          "keywords": [
+            "canvas",
+            "drawing"
+          ],
+          "links": [
+            {
+              "name": "Documentation",
+              "url": "https://grafana.com/docs/grafana/latest/visualizations/panels-visualizations/visualizations/canvas/"
+            },
+            {
+              "name": "Repository",
+              "url": "https://github.com/grafana/grafana-canvas-panel"
+            },
+            {
+              "name": "Examples",
+              "url": "https://github.com/grafana/grafana-canvas-panel/tree/main/provisioning/dashboards"
+            }
+          ],
+          "logos": {
+            "large": "public/plugins/canvas/img/logo.svg",
+            "small": "public/plugins/canvas/img/logo.svg"
+          },
+          "screenshots": [
+            {
+              "name": "Service status board",
+              "path": "public/plugins/canvas/img/screenshots/status-board.png"
+            },
+            {
+              "name": "Floor plan sensor overlay",
+              "path": "public/plugins/canvas/img/screenshots/floorplan.png"
+            },
+            {
+              "name": "Turbine and drone fleet monitor",
+              "path": "public/plugins/canvas/img/screenshots/fleet-monitor.png"
+            },
+            {
+              "name": "Interactive action buttons",
+              "path": "public/plugins/canvas/img/screenshots/action-buttons.png"
+            }
+          ],
+          "updated": "2026-11-17",
+          "version": "13.4.1"
+        },
+        "loadingStrategy": "script",
+        "module": "public/plugins/canvas/module.js",
+        "name": "Canvas",
+        "signature": "valid",
+        "skipDataQuery": false,
+        "sort": 100,
+        "state": "",
+        "suggestions": true,
+        "translations": {
+          "cs-CZ": "public/plugins/canvas/locales/cs-CZ/canvas.json",
+          "de-DE": "public/plugins/canvas/locales/de-DE/canvas.json",
+          "en-US": "public/plugins/canvas/locales/en-US/canvas.json",
+          "es-ES": "public/plugins/canvas/locales/es-ES/canvas.json",
+          "fr-FR": "public/plugins/canvas/locales/fr-FR/canvas.json",
+          "hu-HU": "public/plugins/canvas/locales/hu-HU/canvas.json",
+          "id-ID": "public/plugins/canvas/locales/id-ID/canvas.json",
+          "it-IT": "public/plugins/canvas/locales/it-IT/canvas.json",
+          "ja-JP": "public/plugins/canvas/locales/ja-JP/canvas.json",
+          "ko-KR": "public/plugins/canvas/locales/ko-KR/canvas.json",
+          "nl-NL": "public/plugins/canvas/locales/nl-NL/canvas.json",
+          "pl-PL": "public/plugins/canvas/locales/pl-PL/canvas.json",
+          "pt-BR": "public/plugins/canvas/locales/pt-BR/canvas.json",
+          "pt-PT": "public/plugins/canvas/locales/pt-PT/canvas.json",
+          "ru-RU": "public/plugins/canvas/locales/ru-RU/canvas.json",
+          "sv-SE": "public/plugins/canvas/locales/sv-SE/canvas.json",
+          "tr-TR": "public/plugins/canvas/locales/tr-TR/canvas.json",
+          "zh-Hans": "public/plugins/canvas/locales/zh-Hans/canvas.json",
+          "zh-Hant": "public/plugins/canvas/locales/zh-Hant/canvas.json"
+        }
+      },
+      "dashlist": {
+        "angular": {
+          "detected": false
+        },
+        "baseUrl": "public/plugins/dashlist",
+        "hideFromList": false,
+        "id": "dashlist",
+        "info": {
+          "author": {
+            "name": "Grafana Labs",
+            "url": "https://grafana.com"
+          },
+          "build": {},
+          "description": "List of dynamic links to other dashboards",
+          "keywords": null,
+          "links": [
+            {
+              "name": "Raise issue",
+              "url": "https://github.com/grafana/grafana/issues/new"
+            },
+            {
+              "name": "Documentation",
+              "url": "https://grafana.com/docs/grafana/latest/panels-visualizations/visualizations/dashboard-list/"
+            }
+          ],
+          "logos": {
+            "large": "public/plugins/dashlist/img/icn-dashlist-panel.svg",
+            "small": "public/plugins/dashlist/img/icn-dashlist-panel.svg"
+          },
+          "screenshots": null,
+          "updated": "",
+          "version": ""
+        },
+        "loadingStrategy": "script",
+        "module": "core:plugin/dashlist",
+        "name": "Dashboard list",
+        "signature": "internal",
+        "skipDataQuery": true,
+        "sort": 16,
+        "state": ""
+      },
+      "flamegraph": {
+        "angular": {
+          "detected": false
+        },
+        "baseUrl": "public/plugins/flamegraph",
+        "hideFromList": false,
+        "id": "flamegraph",
+        "info": {
+          "author": {
+            "name": "Grafana Labs",
+            "url": "https://grafana.com"
+          },
+          "build": {},
+          "description": "",
+          "keywords": null,
+          "links": [
+            {
+              "name": "Raise issue",
+              "url": "https://github.com/grafana/grafana/issues/new"
+            },
+            {
+              "name": "Documentation",
+              "url": "https://grafana.com/docs/grafana/latest/panels-visualizations/visualizations/flame-graph/"
+            }
+          ],
+          "logos": {
+            "large": "public/plugins/flamegraph/img/icn-flamegraph.svg",
+            "small": "public/plugins/flamegraph/img/icn-flamegraph.svg"
+          },
+          "screenshots": null,
+          "updated": "",
+          "version": ""
+        },
+        "loadingStrategy": "script",
+        "module": "core:plugin/flamegraph",
+        "name": "Flame Graph",
+        "signature": "internal",
+        "skipDataQuery": false,
+        "sort": 100,
+        "state": "",
+        "suggestions": true
+      },
+      "gauge": {
+        "angular": {
+          "detected": false
+        },
+        "baseUrl": "public/plugins/gauge",
+        "hideFromList": false,
+        "id": "gauge",
+        "info": {
+          "author": {
+            "name": "Grafana Labs",
+            "url": "https://grafana.com"
+          },
+          "build": {},
+          "description": "Standard gauge visualization",
+          "keywords": null,
+          "links": [
+            {
+              "name": "Raise issue",
+              "url": "https://github.com/grafana/grafana/issues/new"
+            },
+            {
+              "name": "Documentation",
+              "url": "https://grafana.com/docs/grafana/latest/panels-visualizations/visualizations/gauge/"
+            }
+          ],
+          "logos": {
+            "large": "public/plugins/gauge/img/icon_gauge.svg",
+            "small": "public/plugins/gauge/img/icon_gauge.svg"
+          },
+          "screenshots": null,
+          "updated": "",
+          "version": ""
+        },
+        "loadingStrategy": "script",
+        "module": "core:plugin/gauge",
+        "name": "Gauge",
+        "signature": "internal",
+        "skipDataQuery": false,
+        "sort": 4,
+        "state": "",
+        "suggestions": true
+      },
+      "geomap": {
+        "angular": {
+          "detected": false
+        },
+        "baseUrl": "public/plugins/geomap",
+        "hideFromList": false,
+        "id": "geomap",
+        "info": {
+          "author": {
+            "name": "Grafana Labs",
+            "url": "https://grafana.com"
+          },
+          "build": {},
+          "description": "Geomap panel",
+          "keywords": null,
+          "links": [
+            {
+              "name": "Raise issue",
+              "url": "https://github.com/grafana/grafana/issues/new"
+            },
+            {
+              "name": "Documentation",
+              "url": "https://grafana.com/docs/grafana/latest/panels-visualizations/visualizations/geomap/"
+            }
+          ],
+          "logos": {
+            "large": "public/plugins/geomap/img/icn-geomap.svg",
+            "small": "public/plugins/geomap/img/icn-geomap.svg"
+          },
+          "screenshots": null,
+          "updated": "",
+          "version": ""
+        },
+        "loadingStrategy": "script",
+        "module": "core:plugin/geomap",
+        "name": "Geomap",
+        "signature": "internal",
+        "skipDataQuery": false,
+        "sort": 100,
+        "state": "",
+        "suggestions": true
+      },
+      "heatmap": {
+        "angular": {
+          "detected": false
+        },
+        "baseUrl": "public/plugins/heatmap",
+        "hideFromList": false,
+        "id": "heatmap",
+        "info": {
+          "author": {
+            "name": "Grafana Labs",
+            "url": "https://grafana.com"
+          },
+          "build": {},
+          "description": "Like a histogram over time",
+          "keywords": null,
+          "links": [
+            {
+              "name": "Raise issue",
+              "url": "https://github.com/grafana/grafana/issues/new"
+            },
+            {
+              "name": "Documentation",
+              "url": "https://grafana.com/docs/grafana/latest/panels-visualizations/visualizations/heatmap/"
+            }
+          ],
+          "logos": {
+            "large": "public/plugins/heatmap/img/icn-heatmap-panel.svg",
+            "small": "public/plugins/heatmap/img/icn-heatmap-panel.svg"
+          },
+          "screenshots": null,
+          "updated": "",
+          "version": ""
+        },
+        "loadingStrategy": "script",
+        "module": "core:plugin/heatmap",
+        "name": "Heatmap",
+        "signature": "internal",
+        "skipDataQuery": false,
+        "sort": 10,
+        "state": "",
+        "suggestions": true
+      },
+      "histogram": {
+        "angular": {
+          "detected": false
+        },
+        "baseUrl": "public/plugins/histogram",
+        "hideFromList": false,
+        "id": "histogram",
+        "info": {
+          "author": {
+            "name": "Grafana Labs",
+            "url": "https://grafana.com"
+          },
+          "build": {},
+          "description": "Distribution of values presented as a bar chart.",
+          "keywords": [
+            "distribution",
+            "bar chart",
+            "frequency",
+            "proportional"
+          ],
+          "links": [
+            {
+              "name": "Raise issue",
+              "url": "https://github.com/grafana/grafana/issues/new"
+            },
+            {
+              "name": "Documentation",
+              "url": "https://grafana.com/docs/grafana/latest/panels-visualizations/visualizations/histogram/"
+            }
+          ],
+          "logos": {
+            "large": "public/plugins/histogram/img/histogram.svg",
+            "small": "public/plugins/histogram/img/histogram.svg"
+          },
+          "screenshots": null,
+          "updated": "",
+          "version": ""
+        },
+        "loadingStrategy": "script",
+        "module": "core:plugin/histogram",
+        "name": "Histogram",
+        "signature": "internal",
+        "skipDataQuery": false,
+        "sort": 12,
+        "state": "",
+        "suggestions": true
+      },
+      "logs": {
+        "angular": {
+          "detected": false
+        },
+        "baseUrl": "public/plugins/logs",
+        "hideFromList": false,
+        "id": "logs",
+        "info": {
+          "author": {
+            "name": "Grafana Labs",
+            "url": "https://grafana.com"
+          },
+          "build": {},
+          "description": "",
+          "keywords": null,
+          "links": [
+            {
+              "name": "Raise issue",
+              "url": "https://github.com/grafana/grafana/issues/new"
+            },
+            {
+              "name": "Documentation",
+              "url": "https://grafana.com/docs/grafana/latest/panels-visualizations/visualizations/logs/"
+            }
+          ],
+          "logos": {
+            "large": "public/plugins/logs/img/icn-logs-panel.svg",
+            "small": "public/plugins/logs/img/icn-logs-panel.svg"
+          },
+          "screenshots": null,
+          "updated": "",
+          "version": ""
+        },
+        "loadingStrategy": "script",
+        "module": "core:plugin/logs",
+        "name": "Logs",
+        "signature": "internal",
+        "skipDataQuery": false,
+        "sort": 100,
+        "state": "",
+        "suggestions": true
+      },
+      "logstable": {
+        "angular": {
+          "detected": false
+        },
+        "baseUrl": "public/plugins/logstable",
+        "hideFromList": true,
+        "id": "logstable",
+        "info": {
+          "author": {
+            "name": "Grafana Labs",
+            "url": "https://grafana.com"
+          },
+          "build": {},
+          "description": "",
+          "keywords": null,
+          "links": [
+            {
+              "name": "Raise issue",
+              "url": "https://github.com/grafana/grafana/issues/new"
+            }
+          ],
+          "logos": {
+            "large": "public/plugins/logstable/img/icn-logs-panel.svg",
+            "small": "public/plugins/logstable/img/icn-logs-panel.svg"
+          },
+          "screenshots": null,
+          "updated": "",
+          "version": ""
+        },
+        "loadingStrategy": "script",
+        "module": "core:plugin/logstable",
+        "name": "Logs Table",
+        "signature": "internal",
+        "skipDataQuery": false,
+        "sort": 100,
+        "state": "beta",
+        "suggestions": true
+      },
+      "news": {
+        "angular": {
+          "detected": false
+        },
+        "baseUrl": "public/plugins/news",
+        "hideFromList": false,
+        "id": "news",
+        "info": {
+          "author": {
+            "name": "Grafana Labs",
+            "url": "https://grafana.com"
+          },
+          "build": {},
+          "description": "RSS feed reader",
+          "keywords": null,
+          "links": [
+            {
+              "name": "Raise issue",
+              "url": "https://github.com/grafana/grafana/issues/new"
+            },
+            {
+              "name": "Documentation",
+              "url": "https://grafana.com/docs/grafana/latest/panels-visualizations/visualizations/news/"
+            }
+          ],
+          "logos": {
+            "large": "public/plugins/news/img/news.svg",
+            "small": "public/plugins/news/img/news.svg"
+          },
+          "screenshots": null,
+          "updated": "",
+          "version": ""
+        },
+        "loadingStrategy": "script",
+        "module": "core:plugin/news",
+        "name": "News",
+        "signature": "internal",
+        "skipDataQuery": true,
+        "sort": 17,
+        "state": "beta"
+      },
+      "nodeGraph": {
+        "angular": {
+          "detected": false
+        },
+        "baseUrl": "public/plugins/nodeGraph",
+        "hideFromList": false,
+        "id": "nodeGraph",
+        "info": {
+          "author": {
+            "name": "Grafana Labs",
+            "url": "https://grafana.com"
+          },
+          "build": {},
+          "description": "",
+          "keywords": null,
+          "links": [
+            {
+              "name": "Raise issue",
+              "url": "https://github.com/grafana/grafana/issues/new"
+            },
+            {
+              "name": "Documentation",
+              "url": "https://grafana.com/docs/grafana/latest/panels-visualizations/visualizations/node-graph/"
+            }
+          ],
+          "logos": {
+            "large": "public/plugins/nodeGraph/img/icn-node-graph.svg",
+            "small": "public/plugins/nodeGraph/img/icn-node-graph.svg"
+          },
+          "screenshots": null,
+          "updated": "",
+          "version": ""
+        },
+        "loadingStrategy": "script",
+        "module": "core:plugin/nodeGraph",
+        "name": "Node Graph",
+        "signature": "internal",
+        "skipDataQuery": false,
+        "sort": 100,
+        "state": "",
+        "suggestions": true
+      },
+      "piechart": {
+        "angular": {
+          "detected": false
+        },
+        "baseUrl": "public/plugins/piechart",
+        "hideFromList": false,
+        "id": "piechart",
+        "info": {
+          "author": {
+            "name": "Grafana Labs",
+            "url": "https://grafana.com"
+          },
+          "build": {},
+          "description": "The new core pie chart visualization",
+          "keywords": null,
+          "links": [
+            {
+              "name": "Raise issue",
+              "url": "https://github.com/grafana/grafana/issues/new"
+            },
+            {
+              "name": "Documentation",
+              "url": "https://grafana.com/docs/grafana/latest/panels-visualizations/visualizations/pie-chart/"
+            }
+          ],
+          "logos": {
+            "large": "public/plugins/piechart/img/icon_piechart.svg",
+            "small": "public/plugins/piechart/img/icon_piechart.svg"
+          },
+          "screenshots": null,
+          "updated": "",
+          "version": ""
+        },
+        "loadingStrategy": "script",
+        "module": "core:plugin/piechart",
+        "name": "Pie chart",
+        "signature": "internal",
+        "skipDataQuery": false,
+        "sort": 8,
+        "state": "",
+        "suggestions": true
+      },
+      "stat": {
+        "angular": {
+          "detected": false
+        },
+        "baseUrl": "public/plugins/stat",
+        "hideFromList": false,
+        "id": "stat",
+        "info": {
+          "author": {
+            "name": "Grafana Labs",
+            "url": "https://grafana.com"
+          },
+          "build": {},
+          "description": "Big stat values & sparklines",
+          "keywords": null,
+          "links": [
+            {
+              "name": "Raise issue",
+              "url": "https://github.com/grafana/grafana/issues/new"
+            },
+            {
+              "name": "Documentation",
+              "url": "https://grafana.com/docs/grafana/latest/panels-visualizations/visualizations/stat/"
+            }
+          ],
+          "logos": {
+            "large": "public/plugins/stat/img/icn-singlestat-panel.svg",
+            "small": "public/plugins/stat/img/icn-singlestat-panel.svg"
+          },
+          "screenshots": null,
+          "updated": "",
+          "version": ""
+        },
+        "loadingStrategy": "script",
+        "module": "core:plugin/stat",
+        "name": "Stat",
+        "signature": "internal",
+        "skipDataQuery": false,
+        "sort": 3,
+        "state": "",
+        "suggestions": true
+      },
+      "state-timeline": {
+        "angular": {
+          "detected": false
+        },
+        "baseUrl": "public/plugins/state-timeline",
+        "hideFromList": false,
+        "id": "state-timeline",
+        "info": {
+          "author": {
+            "name": "Grafana Labs",
+            "url": "https://grafana.com"
+          },
+          "build": {},
+          "description": "State changes and durations",
+          "keywords": null,
+          "links": [
+            {
+              "name": "Raise issue",
+              "url": "https://github.com/grafana/grafana/issues/new"
+            },
+            {
+              "name": "Documentation",
+              "url": "https://grafana.com/docs/grafana/latest/panels-visualizations/visualizations/state-timeline/"
+            }
+          ],
+          "logos": {
+            "large": "public/plugins/state-timeline/img/timeline.svg",
+            "small": "public/plugins/state-timeline/img/timeline.svg"
+          },
+          "screenshots": null,
+          "updated": "",
+          "version": ""
+        },
+        "loadingStrategy": "script",
+        "module": "core:plugin/state-timeline",
+        "name": "State timeline",
+        "signature": "internal",
+        "skipDataQuery": false,
+        "sort": 9,
+        "state": "",
+        "suggestions": true
+      },
+      "status-history": {
+        "angular": {
+          "detected": false
+        },
+        "baseUrl": "public/plugins/status-history",
+        "hideFromList": false,
+        "id": "status-history",
+        "info": {
+          "author": {
+            "name": "Grafana Labs",
+            "url": "https://grafana.com"
+          },
+          "build": {},
+          "description": "Periodic status history",
+          "keywords": null,
+          "links": [
+            {
+              "name": "Raise issue",
+              "url": "https://github.com/grafana/grafana/issues/new"
+            },
+            {
+              "name": "Documentation",
+              "url": "https://grafana.com/docs/grafana/latest/panels-visualizations/visualizations/status-history/"
+            }
+          ],
+          "logos": {
+            "large": "public/plugins/status-history/img/status.svg",
+            "small": "public/plugins/status-history/img/status.svg"
+          },
+          "screenshots": null,
+          "updated": "",
+          "version": ""
+        },
+        "loadingStrategy": "script",
+        "module": "core:plugin/status-history",
+        "name": "Status history",
+        "signature": "internal",
+        "skipDataQuery": false,
+        "sort": 11,
+        "state": "",
+        "suggestions": true
+      },
+      "table": {
+        "angular": {
+          "detected": false
+        },
+        "baseUrl": "public/plugins/table",
+        "hideFromList": false,
+        "id": "table",
+        "info": {
+          "author": {
+            "name": "Grafana Labs",
+            "url": "https://grafana.com"
+          },
+          "build": {},
+          "description": "Supports many column styles",
+          "keywords": null,
+          "links": [
+            {
+              "name": "Raise issue",
+              "url": "https://github.com/grafana/grafana/issues/new"
+            },
+            {
+              "name": "Documentation",
+              "url": "https://grafana.com/docs/grafana/latest/panels-visualizations/visualizations/table/"
+            }
+          ],
+          "logos": {
+            "large": "public/plugins/table/img/icn-table-panel.svg",
+            "small": "public/plugins/table/img/icn-table-panel.svg"
+          },
+          "screenshots": null,
+          "updated": "",
+          "version": ""
+        },
+        "loadingStrategy": "script",
+        "module": "core:plugin/table",
+        "name": "Table",
+        "signature": "internal",
+        "skipDataQuery": false,
+        "sort": 6,
+        "state": "",
+        "suggestions": true
+      },
+      "text": {
+        "angular": {
+          "detected": false
+        },
+        "baseUrl": "public/plugins/text",
+        "hideFromList": false,
+        "id": "text",
+        "info": {
+          "author": {
+            "name": "Grafana Labs",
+            "url": "https://grafana.com"
+          },
+          "build": {},
+          "description": "Supports markdown and html content",
+          "keywords": null,
+          "links": [
+            {
+              "name": "Raise issue",
+              "url": "https://github.com/grafana/grafana/issues/new"
+            },
+            {
+              "name": "Documentation",
+              "url": "https://grafana.com/docs/grafana/latest/panels-visualizations/visualizations/text/"
+            }
+          ],
+          "logos": {
+            "large": "public/plugins/text/img/icn-text-panel.svg",
+            "small": "public/plugins/text/img/icn-text-panel.svg"
+          },
+          "screenshots": null,
+          "updated": "",
+          "version": ""
+        },
+        "loadingStrategy": "script",
+        "module": "core:plugin/text",
+        "name": "Text",
+        "signature": "internal",
+        "skipDataQuery": true,
+        "sort": 14,
+        "state": "",
+        "suggestions": true
+      },
+      "timeseries": {
+        "angular": {
+          "detected": false
+        },
+        "baseUrl": "public/plugins/timeseries",
+        "hideFromList": false,
+        "id": "timeseries",
+        "info": {
+          "author": {
+            "name": "Grafana Labs",
+            "url": "https://grafana.com"
+          },
+          "build": {},
+          "description": "Time based line, area and bar charts",
+          "keywords": null,
+          "links": [
+            {
+              "name": "Raise issue",
+              "url": "https://github.com/grafana/grafana/issues/new"
+            },
+            {
+              "name": "Documentation",
+              "url": "https://grafana.com/docs/grafana/latest/panels-visualizations/visualizations/time-series/"
+            }
+          ],
+          "logos": {
+            "large": "public/plugins/timeseries/img/icn-timeseries-panel.svg",
+            "small": "public/plugins/timeseries/img/icn-timeseries-panel.svg"
+          },
+          "screenshots": null,
+          "updated": "",
+          "version": ""
+        },
+        "loadingStrategy": "script",
+        "module": "core:plugin/timeseries",
+        "name": "Time series",
+        "signature": "internal",
+        "skipDataQuery": false,
+        "sort": 1,
+        "state": "",
+        "suggestions": true
+      },
+      "traces": {
+        "angular": {
+          "detected": false
+        },
+        "baseUrl": "public/plugins/traces",
+        "hideFromList": false,
+        "id": "traces",
+        "info": {
+          "author": {
+            "name": "Grafana Labs",
+            "url": "https://grafana.com"
+          },
+          "build": {},
+          "description": "",
+          "keywords": null,
+          "links": [
+            {
+              "name": "Raise issue",
+              "url": "https://github.com/grafana/grafana/issues/new"
+            },
+            {
+              "name": "Documentation",
+              "url": "https://grafana.com/docs/grafana/latest/panels-visualizations/visualizations/traces/"
+            }
+          ],
+          "logos": {
+            "large": "public/plugins/traces/img/traces-panel.svg",
+            "small": "public/plugins/traces/img/traces-panel.svg"
+          },
+          "screenshots": null,
+          "updated": "",
+          "version": ""
+        },
+        "loadingStrategy": "script",
+        "module": "core:plugin/traces",
+        "name": "Traces",
+        "signature": "internal",
+        "skipDataQuery": false,
+        "sort": 100,
+        "state": "",
+        "suggestions": true
+      },
+      "trend": {
+        "angular": {
+          "detected": false
+        },
+        "baseUrl": "public/plugins/trend",
+        "hideFromList": false,
+        "id": "trend",
+        "info": {
+          "author": {
+            "name": "Grafana Labs",
+            "url": "https://grafana.com"
+          },
+          "build": {},
+          "description": "Like timeseries, but when x != time",
+          "keywords": null,
+          "links": [
+            {
+              "name": "Raise issue",
+              "url": "https://github.com/grafana/grafana/issues/new"
+            },
+            {
+              "name": "Documentation",
+              "url": "https://grafana.com/docs/grafana/latest/panels-visualizations/visualizations/trend/"
+            }
+          ],
+          "logos": {
+            "large": "public/plugins/trend/img/trend.svg",
+            "small": "public/plugins/trend/img/trend.svg"
+          },
+          "screenshots": null,
+          "updated": "",
+          "version": ""
+        },
+        "loadingStrategy": "script",
+        "module": "core:plugin/trend",
+        "name": "Trend",
+        "signature": "internal",
+        "skipDataQuery": false,
+        "sort": 100,
+        "state": "beta",
+        "suggestions": true
+      },
+      "xychart": {
+        "angular": {
+          "detected": false
+        },
+        "baseUrl": "public/plugins/xychart",
+        "hideFromList": false,
+        "id": "xychart",
+        "info": {
+          "author": {
+            "name": "Grafana Labs",
+            "url": "https://grafana.com"
+          },
+          "build": {},
+          "description": "Supports arbitrary X vs Y in a graph to visualize the relationship between two variables.",
+          "keywords": [
+            "scatter",
+            "plot"
+          ],
+          "links": [
+            {
+              "name": "Raise issue",
+              "url": "https://github.com/grafana/grafana/issues/new"
+            },
+            {
+              "name": "Documentation",
+              "url": "https://grafana.com/docs/grafana/latest/panels-visualizations/visualizations/xy-chart/"
+            }
+          ],
+          "logos": {
+            "large": "public/plugins/xychart/img/icn-xychart.svg",
+            "small": "public/plugins/xychart/img/icn-xychart.svg"
+          },
+          "screenshots": null,
+          "updated": "",
+          "version": ""
+        },
+        "loadingStrategy": "script",
+        "module": "core:plugin/xychart",
+        "name": "XY Chart",
+        "signature": "internal",
+        "skipDataQuery": false,
+        "sort": 100,
+        "state": "",
+        "suggestions": true
+      }
+    },
+    "passwordHint": "[redacted]",
+    "pluginAdminEnabled": true,
+    "pluginAdminExternalManageEnabled": false,
+    "pluginCatalogHiddenPlugins": [],
+    "pluginCatalogPreinstalledAutoUpdate": true,
+    "pluginCatalogPreinstalledPlugins": [
+      {
+        "id": "grafana-assistantonboarding-app",
+        "version": ""
+      },
+      {
+        "id": "mysql",
+        "version": ""
+      },
+      {
+        "id": "stackdriver",
+        "version": ""
+      },
+      {
+        "id": "grafana-pyroscope-app",
+        "version": ""
+      },
+      {
+        "id": "cloudwatch",
+        "version": ""
+      },
+      {
+        "id": "opentsdb",
+        "version": ""
+      },
+      {
+        "id": "influxdb",
+        "version": ""
+      },
+      {
+        "id": "grafana-exploretraces-app",
+        "version": ""
+      },
+      {
+        "id": "grafana-metricsdrilldown-app",
+        "version": ""
+      },
+      {
+        "id": "grafana-advisor-app",
+        "version": ""
+      },
+      {
+        "id": "elasticsearch",
+        "version": ""
+      },
+      {
+        "id": "zipkin",
+        "version": ""
+      },
+      {
+        "id": "grafana-lokiexplore-app",
+        "version": ""
+      },
+      {
+        "id": "mssql",
+        "version": ""
+      },
+      {
+        "id": "grafana-azure-monitor-datasource",
+        "version": ""
+      },
+      {
+        "id": "jaeger",
+        "version": ""
+      },
+      {
+        "id": "tempo",
+        "version": ""
+      },
+      {
+        "id": "prometheus",
+        "version": ""
+      },
+      {
+        "id": "grafana-postgresql-datasource",
+        "version": ""
+      },
+      {
+        "id": "grafana-pyroscope-datasource",
+        "version": ""
+      },
+      {
+        "id": "loki",
+        "version": ""
+      }
+    ],
+    "pluginCatalogURL": "https://grafana.com/grafana/plugins/",
+    "pluginImportTelemetryPackages": [],
+    "pluginRestrictedAPIsAllowList": {
+      "composer": [
+        "grafana-assistant-app"
+      ],
+      "dashboardMutationAPI": [
+        "grafana-assistant-app"
+      ],
+      "extensionSidebar": [
+        "grafana-assistant-app"
+      ]
+    },
+    "pluginRestrictedAPIsBlockList": {},
+    "postHogHost": "",
+    "postHogToken": "[redacted]",
+    "profileEnabled": true,
+    "provisioningEnabled": true,
+    "publicDashboardAccessToken": "[redacted]",
+    "publicDashboardsEnabled": true,
+    "queryHistoryEnabled": true,
+    "rbacEnabled": true,
+    "recordedQueries": {
+      "enabled": true
+    },
+    "rendererAvailable": false,
+    "rendererDefaultImageHeight": 500,
+    "rendererDefaultImageScale": 1,
+    "rendererDefaultImageWidth": 1000,
+    "rendererVersion": "",
+    "reporting": {
+      "enabled": true
+    },
+    "reportingStaticContext": {},
+    "rootFolderUID": "general",
+    "rudderstackBatchInterval": 0,
+    "rudderstackConfigUrl": "",
+    "rudderstackDataPlaneUrl": "",
+    "rudderstackIntegrationsUrl": "",
+    "rudderstackSdkUrl": "",
+    "rudderstackV3SdkUrl": "",
+    "rudderstackWriteKey": "",
+    "samlEnabled": false,
+    "samlName": "",
+    "secureSocksDSProxyEnabled": false,
+    "sharedWithMeFolderUID": "sharedwithme",
+    "sigV4AuthEnabled": false,
+    "snapshotEnabled": true,
+    "sqlConnectionLimits": {
+      "connMaxLifetime": 14400,
+      "maxIdleConns": 100,
+      "maxOpenConns": 100
+    },
+    "supportBundlesEnabled": true,
+    "tokenExpirationDayLimit": "[redacted]",
+    "trustedTypesDefaultPolicyEnabled": false,
+    "unifiedAlerting": {
+      "alertStateHistoryBackend": "annotations",
+      "minInterval": "10s",
+      "notificationHistoryEnabled": false,
+      "recordingRulesEnabled": true,
+      "stateHistory": {
+        "backend": "annotations",
+        "prometheusMetricName": "GRAFANA_ALERTS"
+      }
+    },
+    "unifiedAlertingEnabled": true,
+    "verifyEmailEnabled": false,
+    "viewersCanEdit": false
+  },
+  "user": {
+    "analytics": {
+      "identifier": "fixture-viewer@example.invalid@http://localhost:3000/"
+    },
+    "authenticatedBy": "password",
+    "email": "fixture-viewer@example.invalid",
+    "gravatarUrl": "/avatar/d49d63d64809a9fbba1040851bb84ec7636ab67114cad94dfa582bf351eee9a4",
+    "id": 2,
+    "isGrafanaAdmin": false,
+    "isSignedIn": true,
+    "language": "en-US",
+    "lightTheme": false,
+    "locale": "en-US",
+    "login": "fixture-viewer",
+    "name": "fixture-viewer",
+    "orgCount": 1,
+    "orgId": 1,
+    "orgName": "Main Org.",
+    "orgRole": "Viewer",
+    "permissions": {
+      "advisor.translations:read": true,
+      "alert.instances.external:read": true,
+      "alert.instances:read": true,
+      "alert.notifications.external:read": true,
+      "alert.notifications.inhibition-rules:read": true,
+      "alert.notifications.receivers:list": true,
+      "alert.notifications.receivers:read": true,
+      "alert.notifications.templates:read": true,
+      "alert.notifications.time-intervals:read": true,
+      "alert.rules.external:read": true,
+      "alert.rules:read": true,
+      "alert.silences:read": true,
+      "annotations:read": true,
+      "datasources.id:read": true,
+      "datasources:query": true,
+      "datasources:read": true,
+      "folders:read": true,
+      "library.panels:read": true,
+      "notebooks:read": true,
+      "notifications.alerting.grafana.app/configs:get": true,
+      "notifications.alerting.grafana.app/routingtrees:get": true,
+      "orgs.quotas:read": true,
+      "orgs:read": true,
+      "playlists:read": true,
+      "plugins.app:access": true,
+      "provisioning.repositories:read": true,
+      "provisioning.settings:read": true,
+      "rules.alerting.grafana.app/configs:get": true,
+      "snapshots:read": true,
+      "variables:read": true
+    },
+    "theme": "dark",
+    "timezone": "browser",
+    "uid": "cg8ddn1yswglcc",
+    "weekStart": "browser"
+  }
+}

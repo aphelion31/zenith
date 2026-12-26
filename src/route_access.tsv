@@ -4,6 +4,7 @@
 GET	/api/alert-notifiers	member
 GET	/api/alertmanager/grafana/config/api/v1/alerts	member
 GET	/api/alertmanager/grafana/config/api/v1/receivers	member
+POST	/api/alertmanager/grafana/config/api/v1/templates/test	editor	{"name":"a","template":"x"}
 GET	/api/frontend/settings	member
 GET	/api/plugins	member
 GET	/api/plugins/{id}/settings	member
@@ -152,6 +153,7 @@ GET	/api/datasources/uid/{uid}/health	member
 GET	/api/datasources/uid/{uid}/lbac/teams	admin
 PUT	/api/datasources/uid/{uid}/lbac/teams	admin
 GET	/api/datasources/uid/{uid}/resources/{*path}	member
+POST	/api/datasources/uid/{uid}/resources/{*path}	editor
 GET	/api/datasources/uid/{uid}/usage	editor
 GET	/api/datasources/{uid}/cache	admin
 POST	/api/datasources/{uid}/cache	admin
