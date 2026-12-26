@@ -4,6 +4,8 @@ use std::collections::HashMap;
 use axum::{
     Json,
     extract::{Path, Query, State},
+    http::StatusCode,
+    response::{IntoResponse, Response},
 };
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde_json::{Value, json};
@@ -16,13 +18,58 @@ use crate::{
     session::Session,
 };
 
+pub struct SearchError(Error, Option<&'static str>);
+
+impl IntoResponse for SearchError {
+    fn into_response(self) -> Response {
+        match self.1 {
+            Some(field) => (StatusCode::UNPROCESSABLE_ENTITY, Json(json!({
+                "kind":"Status", "apiVersion":"v1", "status":"Failure", "reason":"Invalid", "code":422,
+                "message":"Invalid search query", "details":{"causes":[{"reason":"FieldValueInvalid", "field":field, "message":"Invalid value"}]}
+            }))).into_response(),
+            None => self.0.into_response(),
+        }
+    }
+}
+
+async fn checked_search(
+    me: Session,
+    pool: PgPool,
+    namespace: String,
+    query: Value,
+    recording: bool,
+) -> Result<Json<Value>, SearchError> {
+    within(&me, &namespace).map_err(|e| SearchError(e, None))?;
+    for (key, expected) in [("apiVersion", "search.grafana.app/v0alpha1"), ("kind", "SearchQuery")] {
+        if query.get(key).and_then(Value::as_str) != Some(expected) {
+            return Err(SearchError(BAD, Some(key)));
+        }
+    }
+    if let Some(node) = query.get("where")
+        && matches_where(node, &json!({}), 0).is_err()
+    {
+        return Err(SearchError(
+            BAD,
+            Some(if node.get("filter").is_some() {
+                "where.filter.field"
+            } else {
+                "where"
+            }),
+        ));
+    }
+    search(me, pool, namespace, query, recording).await.map_err(|e| {
+        let invalid = e.status() == StatusCode::BAD_REQUEST;
+        SearchError(e, invalid.then_some("query"))
+    })
+}
+
 pub async fn alerts(
     me: Session,
     State(pool): State<PgPool>,
     Path(namespace): Path<String>,
     Json(query): Json<Value>,
-) -> Result<Json<Value>, Error> {
-    search(me, pool, namespace, query, false).await
+) -> Result<Json<Value>, SearchError> {
+    checked_search(me, pool, namespace, query, false).await
 }
 
 pub async fn recordings(
@@ -30,8 +77,8 @@ pub async fn recordings(
     State(pool): State<PgPool>,
     Path(namespace): Path<String>,
     Json(query): Json<Value>,
-) -> Result<Json<Value>, Error> {
-    search(me, pool, namespace, query, true).await
+) -> Result<Json<Value>, SearchError> {
+    checked_search(me, pool, namespace, query, true).await
 }
 
 async fn search(
@@ -226,11 +273,13 @@ fn matches_where(node: &Value, data: &Value, depth: usize) -> Result<bool, Error
             return Err(BAD);
         }
         let value = text.get("value").and_then(Value::as_str).ok_or(BAD)?;
-        return Ok(data["title"]
-            .as_str()
-            .unwrap_or("")
-            .to_lowercase()
-            .contains(&value.to_lowercase()));
+        let title = data["title"].as_str().unwrap_or("").to_lowercase();
+        let query = value.to_lowercase();
+        let words: Vec<_> = query.split_whitespace().collect();
+        let long: Vec<_> = words.iter().copied().filter(|word| word.len() >= 3).collect();
+        return Ok(if long.is_empty() { &words } else { &long }
+            .iter()
+            .all(|word| title.contains(word)));
     }
     if let Some(regex) = object.get("regex") {
         let regex = regex.as_object().ok_or(BAD)?;
@@ -294,10 +343,24 @@ fn matches_where(node: &Value, data: &Value, depth: usize) -> Result<bool, Error
             return Err(BAD);
         }
         let values = filter.get("values").and_then(Value::as_array).ok_or(BAD)?;
-        if values.is_empty() || values.iter().any(|v| !v.is_string()) {
+        if values.is_empty() || values.iter().any(|v| !v.is_string()) || (field == "labels" && values.len() != 1) {
             return Err(BAD);
         }
         let value = &data[field];
+        if field == "labels" {
+            let wanted = values[0].as_str().ok_or(BAD)?;
+            let labels = value.as_array();
+            let contains =
+                |term: &str| labels.is_some_and(|items| items.iter().any(|item| item.as_str() == Some(term)));
+            let hit = if let Some((key, expected)) = wanted.split_once("!=") {
+                !contains(&format!("{key}={expected}"))
+            } else if let Some(key) = wanted.strip_prefix('!') {
+                !contains(key)
+            } else {
+                contains(wanted)
+            };
+            return Ok(if op == "NotIn" { !hit } else { hit });
+        }
         let hit = values.iter().filter_map(Value::as_str).any(|wanted| match value {
             Value::Array(v) => v.iter().any(|one| one.as_str() == Some(wanted)),
             Value::Bool(v) => wanted == v.to_string(),
@@ -437,7 +500,7 @@ mod tests {
             201
         );
         let path = path.replace("searchAlertRules", "searchRecordingRules");
-        let query = json!({"fields":["title","metric","targetDatasourceUID","datasourceUIDs"],
+        let query = json!({"apiVersion":"search.grafana.app/v0alpha1", "kind":"SearchQuery", "fields":["title","metric","targetDatasourceUID","datasourceUIDs"],
             "where":{"filter":{"field":"metric","operator":"In","values":["load:sum"]}}});
         let (status, result) = call(&pool, "POST", &path, Some("user"), Some(query)).await;
         assert_eq!(status, 200, "{result}");
