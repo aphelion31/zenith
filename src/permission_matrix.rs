@@ -755,10 +755,11 @@ const WIDER_THAN_GRAFANA: &[&str] = &[
     "DELETE /apis/dashboard.grafana.app/v2beta1/namespaces/{namespace}/variables/{name}",
 ];
 
-/// Grafana's actions that its frontend is not told of, all of them an Admin's.
+/// Grafana's actions that its frontend is not told of, an Admin's or above.
 const UNSENT: &[&str] = &[
     "datasources.permissions:read",
     "datasources.permissions:write",
+    "plugins:install",
     "roles:delete",
     "roles:write",
 ];

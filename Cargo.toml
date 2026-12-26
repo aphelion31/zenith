@@ -28,6 +28,8 @@ rand = "0.8"
 flate2 = "1"
 harfrust = "0.16"
 p12-keystore = "0.2"
+pgp = { version = "0.16", default-features = false }
+zip = { version = "2", default-features = false, features = ["deflate"] }
 futures-util = { version = "0.3", default-features = false, features = ["alloc", "sink"] }
 getrandom = "0.3"
 hex = "0.4"
