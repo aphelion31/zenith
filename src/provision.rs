@@ -365,15 +365,16 @@ async fn provider(pool: &PgPool, secret: &Secret, org_id: i64, root: &Path, entr
     let before = problems.len();
     let mut uids = Vec::new();
     for file in found {
-        let folder = if by_directory {
-            file.parent()
-                .filter(|parent| *parent != path)
-                .and_then(|parent| parent.file_name())
-                .and_then(|name| name.to_str())
-        } else {
-            entry["folder"].as_str().filter(|title| !title.is_empty())
+        let placed = async {
+            let (folder, folder_uid) = if by_directory {
+                (None, directories(pool, org_id, &path, &file).await?)
+            } else {
+                let text = |key: &str| entry[key].as_str().filter(|text| !text.is_empty());
+                (text("folder"), text("folderUid").map(str::to_owned))
+            };
+            dashboard(pool, secret, org_id, entry, (folder, folder_uid.as_deref()), &file).await
         };
-        match dashboard(pool, secret, org_id, entry, folder, &file).await {
+        match placed.await {
             Ok(uid) => uids.push(uid),
             Err(error) => problems.push(format!("{}: {error}", file.display())),
         }
@@ -384,6 +385,19 @@ async fn provider(pool: &PgPool, secret: &Secret, org_id: i64, root: &Path, entr
             problems.push(error.to_string());
         }
     }
+}
+
+/// The folders named as the directories between `root` and the file, one inside the other, made
+/// when missing. The uid of the innermost, nothing for a file directly in `root`.
+async fn directories(pool: &PgPool, org_id: i64, root: &Path, file: &Path) -> anyhow::Result<Option<String>> {
+    let mut parent: Option<String> = None;
+    let below = file.parent().and_then(|folder| folder.strip_prefix(root).ok());
+    for name in below.into_iter().flat_map(Path::components) {
+        let me = system(pool, org_id).await?;
+        let name = name.as_os_str().to_string_lossy();
+        parent = Some(dashboards::ensure_folder_under(&me, pool, &name, None, parent.as_deref()).await?);
+    }
+    Ok(parent)
 }
 
 /// Deletes the dashboards of a provider whose files are gone. They go to the trash.
@@ -463,7 +477,7 @@ async fn dashboard(
     secret: &Secret,
     org_id: i64,
     entry: &Value,
-    folder: Option<&str>,
+    (folder, folder_uid): (Option<&str>, Option<&str>),
     file: &Path,
 ) -> anyhow::Result<String> {
     let mut data: Value = serde_json::from_str(&std::fs::read_to_string(file)?)?;
@@ -472,7 +486,6 @@ async fn dashboard(
         .filter(|uid| !uid.is_empty())
         .ok_or_else(|| anyhow::anyhow!("every dashboard needs a uid"))?
         .to_owned();
-    let folder_uid = entry["folderUid"].as_str().filter(|uid| !uid.is_empty());
     let tag = secret.tag(json!([folder, folder_uid, data]).to_string().as_bytes());
     if due(pool, Kind::Dashboards, org_id, &uid, &tag).await? {
         let me = system(pool, org_id).await?;
@@ -1199,6 +1212,19 @@ mod tests {
         provide(json!({}));
         root(&pool, "POST", BOARDS, Value::Null).await;
         assert_eq!(status(&pool, "GET", path, ROOT, Value::Null).await, 404);
+
+        std::fs::create_dir_all(root_dir.join("json/Servers/Linux")).unwrap();
+        let data = json!({ "uid": "deep", "title": "Deep", "panels": [] });
+        std::fs::write(root_dir.join("json/Servers/Linux/deep.json"), data.to_string()).unwrap();
+        root(&pool, "POST", BOARDS, Value::Null).await;
+        let found: (String, String) = sqlx::query_as(
+            "SELECT f.title, p.title FROM dashboard d JOIN folder f ON f.id = d.folder_id
+             JOIN folder p ON p.id = f.parent_id WHERE d.uid = 'deep'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(found, ("Linux".into(), "Servers".into()));
         std::fs::remove_dir_all(root_dir).unwrap();
     }
 }
