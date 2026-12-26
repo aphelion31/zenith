@@ -51,7 +51,7 @@ type InFile = Path<(String, String, String)>;
 
 /// What the caller may do with one file, as the folders of Zenith say: 1 to view, 2 to edit. A file
 /// that is a dashboard goes by that dashboard, any other one by the folder of its directory.
-async fn level(pool: &PgPool, me: &Session, kept: &Kept, found: &Repository, path: &str) -> Result<i32, Error> {
+async fn level(pool: &PgPool, me: &Session, kept: &Kept, path: &str) -> Result<i32, Error> {
     if me.require_org_admin().is_ok() {
         return Ok(4);
     }
@@ -104,7 +104,7 @@ async fn open(
     apis::within(me, namespace)?;
     let (kept, found) = on(pool, me, name, branch).await?;
     let metadata = path.rsplit('/').next() == Some(tree::METADATA);
-    if level(pool, me, &kept, &found, path.trim_end_matches('/')).await? < need
+    if level(pool, me, &kept, path.trim_end_matches('/')).await? < need
         || need > 1 && metadata && me.require_org_admin().is_err()
     {
         return Err(denied());
@@ -222,7 +222,7 @@ async fn list(
     let mut items = Vec::new();
     for (file, bytes) in &files_of(&pool, &found).await? {
         let path = below(&found, file);
-        if level(&pool, &me, &kept, &found, path).await? > 0 {
+        if level(&pool, &me, &kept, path).await? > 0 {
             items.push(json!({ "path": path, "size": bytes.len(), "hash": hash(bytes) }));
         }
     }
