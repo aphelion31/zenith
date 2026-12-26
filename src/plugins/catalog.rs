@@ -175,13 +175,20 @@ pub(crate) struct Chosen {
     secure_json_data: Secrets,
 }
 
-pub(crate) async fn save(pool: &PgPool, org_id: i64, id: &str, key: &Key, chosen: Chosen) -> Result<(), Error> {
+/// `E` is what a database error becomes: the API hides it, a provisioning file names it.
+pub(crate) async fn save<E: From<Error> + From<sqlx::Error>>(
+    pool: &PgPool,
+    org_id: i64,
+    id: &str,
+    key: &Key,
+    chosen: Chosen,
+) -> Result<(), E> {
     let known: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM plugin WHERE id = $1)")
         .bind(id)
         .fetch_one(pool)
         .await?;
     if !known {
-        return Err(Error::new(StatusCode::NOT_FOUND, "Plugin not installed"));
+        return Err(Error::new(StatusCode::NOT_FOUND, "Plugin not installed").into());
     }
     let old: Option<(bool, bool, Value, Vec<u8>)> = sqlx::query_as(
         "SELECT enabled, pinned, json_data, secrets FROM plugin_setting WHERE org_id = $1 AND plugin_id = $2",
@@ -228,15 +235,27 @@ pub(crate) async fn provision(pool: &PgPool, policy: &Policy, entry: &Value) -> 
         _ => 1,
     };
     let enabled = entry["disabled"] != true;
+    // A field of the wrong shape is refused by name, never with its value, which may be a secret.
+    let object = |field: &str| match &entry[field] {
+        Value::Null => Ok(None),
+        Value::Object(found) => Ok(Some(found)),
+        _ => Err(anyhow::anyhow!("{id}: {field} has to be a map of names to values")),
+    };
+    let mut secrets = Secrets::new();
+    for (name, value) in object("secureJsonData")?.into_iter().flatten() {
+        let text = value.as_str();
+        let text = text.ok_or_else(|| anyhow::anyhow!("{id}: secureJsonData.{name} has to be text, quote it"))?;
+        secrets.insert(name.clone(), text.to_owned());
+    }
     let chosen = Chosen {
         enabled: Some(enabled),
         pinned: Some(enabled),
-        json_data: entry["jsonData"].as_object().cloned(),
-        secure_json_data: serde_json::from_value(entry["secureJsonData"].clone()).unwrap_or_default(),
+        json_data: object("jsonData")?.cloned(),
+        secure_json_data: secrets,
     };
-    save(pool, org_id, id, &Key::from_env(), chosen)
+    save::<anyhow::Error>(pool, org_id, id, &Key::from_env(), chosen)
         .await
-        .map_err(|_| anyhow::anyhow!("{id} of org {org_id} was not written, is it installed?"))
+        .map_err(|error| anyhow::anyhow!("{id} of org {org_id} was not written: {error}"))
 }
 
 pub(super) async fn change(
@@ -249,6 +268,6 @@ pub(super) async fn change(
 ) -> Result<Json<Value>, Error> {
     me.require_org_admin()?;
     policy.require_enabled()?;
-    save(&pool, me.org_id, &id, &key, chosen).await?;
+    save::<Error>(&pool, me.org_id, &id, &key, chosen).await?;
     Ok(Json(json!({ "message": "Plugin settings updated" })))
 }

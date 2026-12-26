@@ -223,7 +223,7 @@ async fn installed_files_and_settings_reach_the_frontend(pool: PgPool) {
     let chosen = serde_json::from_value(json!({ "enabled": true, "jsonData": { "a": 1 },
         "secureJsonData": { "token": "secret" } }))
     .unwrap();
-    catalog::save(&pool, org, "acme-desk-app", &sealed, chosen)
+    catalog::save::<crate::error::Error>(&pool, org, "acme-desk-app", &sealed, chosen)
         .await
         .unwrap();
     let kept = catalog::settings(&pool, &yes, org, "acme-desk-app", &sealed)
