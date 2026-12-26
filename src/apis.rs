@@ -733,11 +733,14 @@ async fn storage_replace(
     }
     let version = body["metadata"]["resourceVersion"].as_str().ok_or(BAD)?;
     let data: BTreeMap<String, String> = serde_json::from_value(body["spec"]["data"].clone()).map_err(|_| BAD)?;
-    let before = user_storage::data(&pool, &me, service).await?.ok_or(NOT_FOUND)?;
-    if revision(&before) != version || !user_storage::compare_and_swap(&pool, &me, service, &before, &data).await? {
+    let (_, before) = user_storage::data(&pool, &me, service).await?.ok_or(NOT_FOUND)?;
+    if before.to_string() != version {
         return Err(Error::new(StatusCode::CONFLICT, "It was changed by someone else"));
     }
-    Ok(Json(storage_of(&me, &name, &data)))
+    let revision = user_storage::compare_and_swap(&pool, &me, service, before, &data)
+        .await?
+        .ok_or(Error::new(StatusCode::CONFLICT, "It was changed by someone else"))?;
+    Ok(Json(storage_of(&me, &name, &data, revision)))
 }
 
 /// A merge patch: a value of null removes its key. A named `resourceVersion` must still be current.

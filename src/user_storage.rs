@@ -32,14 +32,7 @@ struct Kept {
 }
 
 async fn stored(pool: &PgPool, me: &Session, service: &str) -> Result<Option<Kept>, Error> {
-    let found: Option<Stored<BTreeMap<String, String>>> =
-        sqlx::query_scalar("SELECT data FROM user_storage WHERE org_id = $1 AND account_id = $2 AND service = $3")
-            .bind(me.org_id)
-            .bind(me.account_id)
-            .bind(service)
-            .fetch_optional(pool)
-            .await?;
-    Ok(found.map(|data| Kept { data: data.0 }))
+    Ok(data(pool, me, service).await?.map(|(data, _)| Kept { data }))
 }
 
 /// What a service keeps for the caller, for the `/apis` shape of the same storage.
@@ -103,7 +96,7 @@ pub(crate) async fn compare_and_swap(
 ) -> Result<Option<i64>, Error> {
     validate(service, after)?;
     let revision = sqlx::query_scalar(
-        "UPDATE user_storage SET data = $1 WHERE org_id = $2 AND account_id = $3 AND service = $4 AND revision = $5 RETURNING revision",
+        "UPDATE user_storage SET data = $1, revision = nextval('user_storage_revision_seq') WHERE org_id = $2 AND account_id = $3 AND service = $4 AND revision = $5 RETURNING revision",
     )
     .bind(Stored(after))
     .bind(me.org_id)
@@ -121,7 +114,7 @@ async fn store(pool: &PgPool, me: &Session, service: &str, kept: Kept) -> Result
         "INSERT INTO user_storage (org_id, account_id, service, data)
          SELECT $1, $2, $3, $4
          WHERE (SELECT count(*) FROM user_storage WHERE org_id = $1 AND account_id = $2 AND service <> $3) < $5
-         ON CONFLICT (org_id, account_id, service) DO UPDATE SET data = excluded.data",
+         ON CONFLICT (org_id, account_id, service) DO UPDATE SET data = excluded.data, revision = nextval('user_storage_revision_seq')",
     )
     .bind(me.org_id)
     .bind(me.account_id)

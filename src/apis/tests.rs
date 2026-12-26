@@ -272,6 +272,20 @@ async fn user_storage_and_names_belong_to_the_caller(pool: PgPool) {
         409
     );
     let read = restored;
+    assert_eq!(
+        call(
+            &pool,
+            "PUT",
+            "/api/user/storage/explore",
+            ME,
+            Some(json!({"data":{"a":"1","b":"2"}}))
+        )
+        .await
+        .0,
+        200
+    );
+    assert_eq!(call(&pool, "PUT", &mine, ME, Some(json!({"metadata":{"name":format!("explore:{user}"),"resourceVersion":read["metadata"]["resourceVersion"]},"spec":{"data":{"a":"stale"}}}))).await.0, 409);
+    let read = ok(&pool, "GET", &mine, Value::Null).await;
     let replacement = json!({ "metadata": { "name": format!("explore:{user}"), "resourceVersion": read["metadata"]["resourceVersion"] }, "spec": { "data": { "only": "new" } } });
     let replaced = call(&pool, "PUT", &mine, ME, Some(replacement.clone())).await;
     assert_eq!(replaced.0, 200);
