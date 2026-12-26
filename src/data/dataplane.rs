@@ -1,4 +1,4 @@
-//! The wire form of Loki and Prometheus answers, as the query editors of the frontend read them:
+//! The wire form of Loki, Prometheus and Graphite answers, as the query editors of the frontend read them:
 //! the query that ran, display names, steps, and log lines as one table. Zenith keeps its own shape
 //! inside, only the query API answers with this one, so nothing that reads frames has to change.
 
@@ -67,6 +67,7 @@ pub(super) fn logs(frame: &Frame, ref_id: &str) -> Option<Value> {
 /// What the answer of one Loki or Prometheus query says about the query itself.
 pub(super) struct Shape {
     loki: bool,
+    graphite: bool,
     /// Loki log lines in the "log lines" form (`jsonData.logsDataplane`).
     dataplane: bool,
     query: Value,
@@ -84,6 +85,7 @@ impl Shape {
         let written = query["expr"].as_str().unwrap_or_default();
         Self {
             loki,
+            graphite: kind == "graphite",
             dataplane: loki && json_data["logsDataplane"] == true,
             query: query.clone(),
             expr: http::interpolate(json_data, written, step, range),
@@ -100,6 +102,9 @@ impl Shape {
 
     /// The frames of this query as `/api/ds/query` answers them.
     pub(super) fn frames(&self, frames: &[Frame], ref_id: &str) -> Vec<Value> {
+        if self.graphite {
+            return frames.iter().map(|frame| graphite(frame, ref_id)).collect();
+        }
         let lines = |f: &Frame| f.fields.get(2).is_some_and(|field| field.name == "tsNs");
         let logs =
             self.loki && frames.iter().all(lines) && (!frames.is_empty() || self.expr.trim_start().starts_with('{'));
@@ -128,6 +133,7 @@ impl Shape {
     /// One series, table or exemplar frame.
     fn series(&self, frame: &Frame, ref_id: &str) -> Value {
         let mut out = frame.to_json(ref_id);
+        entities(frame, &mut out);
         if frame.exemplar {
             return out;
         }
@@ -153,6 +159,10 @@ impl Shape {
             meta["custom"]["resultType"] = json!(if self.instant() { "vector" } else { "matrix" });
             meta["custom"]["calculatedMinStep"] = json!(self.step * 1000);
         }
+        // The counts stay as they are, the frontend takes the bounds apart.
+        if format == Some("heatmap") {
+            out["schema"]["meta"]["preferredVisualisationType"] = json!("heatmap");
+        }
         if !self.instant() {
             out["schema"]["fields"][0]["config"]["interval"] = json!(self.step * 1000);
         }
@@ -171,9 +181,9 @@ impl Shape {
             if let Some(metric) = value.labels.get("__name__") {
                 out["schema"]["fields"][1]["name"] = json!(metric);
             }
-            // Heatmap rows are named after their bound.
-            if format != Some("heatmap") {
-                out["schema"]["name"] = json!("");
+            // Upstream's frames have no name, the frontend names heatmap rows after their bound.
+            if let Some(schema) = out["schema"].as_object_mut() {
+                schema.remove("name");
             }
         }
         out
@@ -248,6 +258,50 @@ impl Shape {
             meta["notices"] = json!([{ "severity": "warning", "text": text }]);
         }
         json!({ "schema": { "refId": ref_id, "name": "", "meta": meta, "fields": fields }, "data": { "values": values } })
+    }
+}
+
+/// A Graphite series: `time` and `value`, shown under the target.
+fn graphite(frame: &Frame, ref_id: &str) -> Value {
+    let mut out = frame.to_json(ref_id);
+    // Event frames keep their own columns.
+    if !matches!(frame.fields.as_slice(), [time, value] if time.name == "Time" && value.name == "Value") {
+        return out;
+    }
+    out["schema"]["name"] = json!("");
+    out["schema"]["meta"]["type"] = json!("timeseries-multi");
+    out["schema"]["fields"][0]["name"] = json!("time");
+    out["schema"]["fields"][1]["name"] = json!("value");
+    out["schema"]["fields"][1]["config"]["displayNameFromDS"] = json!(frame.name);
+    out
+}
+
+/// JSON has no NaN or infinity, so they travel as null and `entities` says which rows were which.
+fn entities(frame: &Frame, out: &mut Value) {
+    let found: Vec<Value> = frame
+        .fields
+        .iter()
+        .map(|field| {
+            let Values::Number(cells) = &field.values else {
+                return Value::Null;
+            };
+            let mut rows = serde_json::Map::new();
+            for (row, number) in cells.iter().enumerate() {
+                let name = match number {
+                    Some(n) if n.is_nan() => "NaN",
+                    Some(n) if *n == f64::INFINITY => "Inf",
+                    Some(n) if *n == f64::NEG_INFINITY => "NegInf",
+                    _ => continue,
+                };
+                if let Some(list) = rows.entry(name).or_insert_with(|| json!([])).as_array_mut() {
+                    list.push(row.into());
+                }
+            }
+            if rows.is_empty() { Value::Null } else { rows.into() }
+        })
+        .collect();
+    if found.iter().any(|field| !field.is_null()) {
+        out["data"]["entities"] = json!(found);
     }
 }
 
