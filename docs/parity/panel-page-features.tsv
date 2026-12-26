@@ -21,10 +21,10 @@ inspect	Inspect panel errors and notices	done	src/ui/explore/inspect.rs::of_pane
 inspect	Download a panel diagnostics summary	done	src/ui/diagnostics.rs; test ui::dashboards::tests::one_panel_is_shown_another_way_and_its_queries_downloaded
 interact	Run a saved panel action with confirmation	done	src/ui/dashboards.rs; test ui::dashboards::tests::a_panel_action_runs_only_as_saved_and_confirmed
 interact	Pan and zoom the time range directly from a panel	todo	Shift drag in static/board.js is written; not yet run in a browser
-interact	Isolate a series from the legend	todo	legend press in static/app.js is written; not yet run in a browser
+interact	Isolate a series from the legend	done	tests/ui-compare/flows.mjs 'isolate a series from the legend' passes in the UI comparison workflow
 interact	Change a series color from the legend	todo	src/ui/shared.rs::Legend::arrange controls order and limit; no legend color-picker handler exists.
 interact	Sort legend series using the configured order	done	src/ui/shared.rs::Legend::arrange; test ui::shared::tests::a_legend_is_ordered_and_limited_and_a_tooltip_fits_its_box
-interact	Change legend order by clicking a displayed heading	todo	legend heading in static/app.js is written; not yet run in a browser
+interact	Change legend order by clicking a displayed heading	done	tests/ui-compare/flows.mjs 'order the legend by a heading' passes in the UI comparison workflow
 editor	Reorder transformation steps	done	src/ui/dashboards/transforms.rs; test ui::dashboards::transforms::tests::steps_are_reordered_switched_off_and_deleted
 editor	Disable a transformation temporarily	done	src/ui/dashboards/transforms.rs; test ui::dashboards::transforms::tests::steps_are_reordered_switched_off_and_deleted
 editor	Delete a transformation	done	src/ui/dashboards/transforms.rs; test ui::dashboards::transforms::tests::steps_are_reordered_switched_off_and_deleted
@@ -41,11 +41,11 @@ inspect	Join query results by time in the inspector	done	src/ui/explore/inspect.
 inspect	Toggle formatted field values in the inspector	done	src/ui/explore/inspect.rs::of_panel; test ui::dashboards::tests::a_panel_is_inspected_with_its_data
 inspect	Download inspector data formatted for Excel	done	src/ui/explore/inspect.rs::of_panel; test ui::dashboards::tests::a_panel_is_inspected_with_its_data
 inspect	Copy a query request and response	done	src/ui/explore/inspect.rs::of_panel; test ui::dashboards::tests::a_panel_is_inspected_with_its_data
-inspect	Inspect a table cell's full content	todo	code: static/app.js cell inspection and src/ui/table.rs; only a test is missing for opening the cell dialog.
+inspect	Inspect a table cell's full content	done	tests/ui-compare/flows.mjs 'inspect the content of a table cell' passes in the UI comparison workflow
 interact	Open a data link from a panel	done	src/ui/links.rs; test ui::dashboards::tests::dashboard_and_panel_links_are_shown_and_checked
 interact	Set a panel-specific time range	done	src/ui/dashboards.rs; test ui::dashboards::tests::rules_hide_panels_rows_and_tabs_and_a_panel_keeps_its_own_time
 interact	Use an action tooltip to run a saved request	done	src/ui/dashboards.rs; test ui::dashboards::tests::a_panel_action_runs_only_as_saved_and_confirmed
-editor	Add an additional panel query	todo	code: templates/editor.html and src/ui/dashboards.rs::edit; only a test is missing for the Add query action.
+editor	Add an additional panel query	done	tests/ui-compare/flows.mjs 'add a second query to a panel' passes in the UI comparison workflow
 editor	Apply a preconfigured visualization style	done	src/ui/dashboards.rs::edit; test ui::dashboards::tests::the_editor_previews_tables_and_styles_and_the_board_has_its_keys
 editor	Get visualization recommendations from query results	done	src/ui/dashboards.rs::edit; test ui::dashboards::tests::the_editor_previews_tables_and_styles_and_the_board_has_its_keys
 editor	Preview the raw query as a table before transformations	done	src/ui/dashboards.rs::edit; test ui::dashboards::tests::the_editor_previews_tables_and_styles_and_the_board_has_its_keys
