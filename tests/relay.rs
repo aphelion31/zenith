@@ -46,6 +46,7 @@ async fn start(database: &str, engine: &str, engine_address: &str) -> Server {
         .env("ZENITH_BIND", &address)
         .env("ZENITH_DATABASE_URL", database)
         .env("ZENITH_SSO_SECRET", SECRET)
+        .env("ZENITH_SECRET_KEY", SECRET)
         .env("ZENITH_LIVE_HA_ENGINE", engine)
         .env("ZENITH_LIVE_HA_ENGINE_ADDRESS", engine_address)
         .env("ZENITH_LIVE_HA_ENGINE_PASSWORD", "zenith")
