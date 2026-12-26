@@ -6,6 +6,7 @@ mod alerting;
 #[cfg(test)]
 mod api_fields;
 mod apis;
+mod audit;
 mod avatar;
 mod boot;
 mod compat;
@@ -93,6 +94,7 @@ fn app(state: AppState) -> Router {
         .merge(webapp::router())
         .layer(axum::middleware::from_fn_with_state(state.clone(), boot::grafana_pages))
         .layer(axum::middleware::from_fn_with_state(state.clone(), access::rights::add))
+        .layer(axum::middleware::from_fn(audit::record))
         .layer(axum::middleware::from_fn(data::calling))
         .layer(axum::middleware::from_fn(obs::observe))
         .with_state(state)
@@ -239,6 +241,7 @@ async fn main() -> anyhow::Result<()> {
     });
     tokio::spawn(dashboards::trash::run(pool.clone()));
     obs::start(&settings, &pool, env("ZENITH_METRICS_BIND")).await?;
+    audit::start(&settings);
     let bind = platform::bind_address(env);
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     tracing::info!(%bind, "zenith is listening");
