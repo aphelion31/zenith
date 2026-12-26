@@ -100,7 +100,14 @@ async fn find(pool: &PgPool, me: &Session, name: &str) -> Result<(Kept, Reposito
         .into_iter()
         .find(|kept| kept.name == name)
         .ok_or_else(missing)?;
-    let found = super::one(pool, me, kept.id).await?;
+    // Each handler says who may ask; the files are open to more than Admins.
+    let sql = format!("SELECT {COLUMNS} FROM git_sync WHERE org_id = $1 AND id = $2");
+    let found = sqlx::query_as(&sql)
+        .bind(me.org_id)
+        .bind(kept.id)
+        .fetch_optional(pool)
+        .await?
+        .ok_or_else(missing)?;
     Ok((kept, found))
 }
 
