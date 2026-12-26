@@ -133,7 +133,9 @@ def seed():
 
 
 server = ThreadingHTTPServer(("127.0.0.1", port), Proxy)
-threading.Thread(target=seed, daemon=True).start()
+# The UI comparison seeds both sides itself, so it turns the sample data off.
+if os.environ.get("PREVIEW_SEED") != "0":
+    threading.Thread(target=seed, daemon=True).start()
 print(f"preview: http://127.0.0.1:{port}/alerting  (signed in as {role}, Ctrl-C removes it)", flush=True)
 try:
     server.serve_forever()
