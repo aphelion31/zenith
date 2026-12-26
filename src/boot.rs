@@ -512,10 +512,21 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         result["unifiedAlerting"]["alertStateHistoryBackend"] = "noop".into();
         result["unifiedAlerting"]["stateHistory"]["backend"] = "noop".into();
     }
+    result["secureSocksDSProxyEnabled"] = (crate::platform::stored(pool, "secure_socks_datasource_proxy.enabled")
+        .await
+        .as_deref()
+        == Some("true")
+        && crate::platform::stored(pool, "secure_socks_datasource_proxy.show_ui")
+            .await
+            .as_deref()
+            != Some("false"))
+    .into();
     if let Some(providers) = crate::platform::stored(pool, "aws.allowed_auth_providers").await {
         result["awsAllowedAuthProviders"] = providers.split(',').map(str::trim).collect::<Vec<_>>().into();
     }
     for (key, pointer) in [
+        ("auth.azure_auth_enabled", "/azureAuthEnabled"),
+        ("auth.sigv4_auth_enabled", "/sigV4AuthEnabled"),
         ("aws.assume_role_enabled", "/awsAssumeRoleEnabled"),
         ("recording_rules.enabled", "/unifiedAlerting/recordingRulesEnabled"),
         ("date_formats.use_browser_locale", "/dateFormats/useBrowserLocale"),
@@ -1134,6 +1145,10 @@ mod tests {
     #[sqlx::test]
     async fn frontend_settings_follow_stored_server_settings(pool: PgPool) {
         for (key, value) in [
+            ("auth.azure_auth_enabled", "true"),
+            ("auth.sigv4_auth_enabled", "true"),
+            ("secure_socks_datasource_proxy.enabled", "true"),
+            ("secure_socks_datasource_proxy.show_ui", "false"),
             ("aws.allowed_auth_providers", "default, keys"),
             ("aws.assume_role_enabled", "false"),
             ("dashboards.panel_series_limit", "42"),
@@ -1161,6 +1176,9 @@ mod tests {
         }
         for who in ["user", "superadmin"] {
             let settings = call(&pool, "GET", "/bootdata", Some(who), None).await.1["settings"].clone();
+            assert_eq!(settings["azureAuthEnabled"], true);
+            assert_eq!(settings["sigV4AuthEnabled"], true);
+            assert_eq!(settings["secureSocksDSProxyEnabled"], false);
             assert_eq!(settings["awsAllowedAuthProviders"], json!(["default", "keys"]));
             assert_eq!(settings["awsAssumeRoleEnabled"], false);
             assert_eq!(settings["panelSeriesLimit"], 42);
@@ -1189,7 +1207,14 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
+        sqlx::query("UPDATE server_setting SET value = $1 WHERE key = $2")
+            .bind("true")
+            .bind("secure_socks_datasource_proxy.show_ui")
+            .execute(&pool)
+            .await
+            .unwrap();
         let boot = call(&pool, "GET", "/bootdata", Some("user"), None).await.1;
+        assert_eq!(boot["settings"]["secureSocksDSProxyEnabled"], true);
         assert_eq!(boot["settings"]["unifiedAlerting"]["stateHistory"]["backend"], "noop");
     }
 
