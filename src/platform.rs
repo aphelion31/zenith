@@ -224,6 +224,12 @@ async fn report(
 
 /// Every optional setting. `section.key` is read from `ZENITH_SECTION_KEY`.
 const SETTINGS: &[(&str, Check)] = &[
+    ("auditing.enabled", flag),
+    ("auditing.file.path", |v| std::path::Path::new(v).is_absolute()),
+    ("auditing.loki.url", |v| {
+        v.starts_with("http://") || v.starts_with("https://")
+    }),
+    ("auditing.loki.tenant_id", |v| !v.is_empty()),
     ("emails.content_types", |v| {
         v.split(',')
             .all(|kind| matches!(kind.trim(), "text/html" | "text/plain"))

@@ -39,9 +39,9 @@ security	Store a managed secret in HashiCorp Vault	done	src/secure/keepers.rs; t
 security	Store a managed secret in AWS Secrets Manager	done	src/secure/aws.rs; test secure::tests::a_value_can_live_in_aws_secrets_manager
 security	Rotate the key protecting stored credentials	done	src/provision.rs; test provision::tests::credentials_move_to_a_new_key
 security	Block link-local and metadata endpoints in outbound requests	done	src/data/http.rs::blocked; test data::http::tests::link_local_and_metadata_addresses_are_blocked
-security	Log resource changes with actor and outcome	todo	src/obs.rs::observe logs method, route, status and duration but does not record authenticated actor or changed resource details.
-security	Export structured audit records to Loki	todo	src/obs.rs::observe emits request logs; it has no audit event exporter to Loki.
-security	Export structured audit records to a dedicated file	todo	src/obs.rs::observe emits request logs; it has no separate audit event file exporter.
+security	Log resource changes with actor and outcome	done	src/audit.rs, tests audit::tests::changes_are_recorded_with_actor_and_outcome_and_without_secrets
+security	Export structured audit records to Loki	done	auditing.loki.url, test audit::tests::records_reach_the_file_and_loki
+security	Export structured audit records to a dedicated file	done	auditing.file.path, test audit::tests::records_reach_the_file_and_loki
 security	Detect exposed service-account tokens and revoke them	todo	src/access/tokens.rs::revoke revokes a named token manually; it has no public-leak detection or automatic revocation.
 security	Encrypt the database key with AWS KMS	todo	src/data/mod.rs::Key seals credentials with an environment key; src/secure/aws.rs integrates Secrets Manager, not KMS key wrapping.
 security	Encrypt the database key with Azure Key Vault	todo	src/data/mod.rs::Key uses an environment key; there is no Azure Key Vault key-wrapping implementation.
