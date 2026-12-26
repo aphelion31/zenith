@@ -27,7 +27,7 @@ function zipped(kind, version) {
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, 'plugin.json'), JSON.stringify({ id, type: kind, name: `Hello ${kind}`, info: { version } }));
   writeFileSync(join(folder, 'module.js'), sources[kind](`hello from the ${kind} ${version}`));
-  execFileSync('zip', ['-qr', `../${id}.zip`, id], { cwd: join(folder, '..') });
+  execFileSync('zip', ['-qr', `${id}.zip`, id], { cwd: join(folder, '..') });
   return join(folder, '..', `${id}.zip`);
 }
 
