@@ -284,9 +284,17 @@ fn start_html(boot: &Value) -> String {
         .map(|path| format!("<script type=\"module\" src=\"{path}\"></script>"))
         .collect::<String>();
     format!(
-        "<!doctype html><html lang=\"{language}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Zenith</title><base href=\"{prefix}/\"><link rel=\"icon\" href=\"{prefix}/static/zenith-mark.svg\">{links}<link rel=\"stylesheet\" href=\"{theme_path}\"></head><body class=\"theme-{theme}\"><div id=\"reactRoot\"></div><script id=\"zenith-boot\" type=\"application/json\">{json}</script><script src=\"{prefix}/static/grafana-boot.js\"></script>{scripts}</body></html>"
+        "<!doctype html><html lang=\"{language}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Zenith</title><base href=\"{prefix}/\"><link rel=\"icon\" href=\"{prefix}/static/zenith-mark.svg\">{links}<link rel=\"stylesheet\" href=\"{theme_path}\"><style>{LOADER_CSS}</style></head><body class=\"theme-{theme}\"><div id=\"reactRoot\">{LOADER}</div><script id=\"zenith-boot\" type=\"application/json\">{json}</script><script src=\"{prefix}/static/grafana-boot.js\"></script>{scripts}</body></html>"
     )
 }
+
+/// Shown until the frontend draws over it, the same mark as the other Orbit tools.
+const LOADER: &str = concat!(
+    "<div class=\"orbit-loader\" role=\"status\" aria-label=\"Loading Orbit Zenith\"><div class=\"orbit-loader-badge\">",
+    "<div class=\"orbit-loader-ring\"></div><img src=\"static/zenith-mark.svg\" alt=\"\" width=\"24\" height=\"24\" class=\"orbit-loader-logo\">",
+    "</div><span class=\"orbit-loader-label\">Orbit · Zenith</span></div>"
+);
+const LOADER_CSS: &str = include_str!("../static/loader.css");
 
 /// Only HTML navigations switch to Grafana; existing APIs, form posts, and assets remain intact.
 pub(crate) async fn grafana_pages(State(state): State<AppState>, request: Request, next: Next) -> Response {
@@ -984,6 +992,8 @@ mod tests {
         assert!(html.contains("\\u003c/script\\u003e"));
         assert!(!html.contains("</script><script>alert"));
         assert!(html.contains("/tools/zenith/static/grafana-boot.js"));
+        assert!(html.contains("<div id=\"reactRoot\"><div class=\"orbit-loader\""));
+        assert!(html.contains("@keyframes orbitSpin"));
         assert!(html.contains("<script type=\"module\" src=\"/tools/zenith/public/build/app.js\"></script>"));
     }
 
