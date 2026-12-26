@@ -98,7 +98,11 @@ fn scan(folder: &Path, prefix: &str, out: &mut BTreeSet<(String, String)>) {
                         out.insert((method.to_uppercase(), path.clone()));
                     }
                 }
-                assert!(out.len() > before, "no method read for {path} in {name}");
+                if out.len() == before {
+                    // A handler built elsewhere. Only the `/api` table needs its methods.
+                    assert!(prefix != "/api/", "no method read for {path} in {name}");
+                    out.insert(("GET".into(), path.clone()));
+                }
             }
         }
     }
@@ -880,25 +884,24 @@ async fn a_route_is_closed_once_its_action_is_taken_from_the_role(pool: PgPool) 
     assert!(open.is_empty(), "{open:#?}");
 }
 
-/// A route outside `/api` that is not listed would be refused to every role an org changed.
+/// A route outside `/api` that is in neither list would be refused to every role an org changed,
+/// without anyone having decided that.
 #[test]
 fn every_route_outside_the_api_is_listed() {
     let mut found = BTreeSet::new();
     scan(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), "/", &mut found);
-    let listed: BTreeSet<(String, String)> = include_str!("page_access.tsv")
-        .lines()
-        .filter(|line| !line.starts_with('#'))
-        .map(|line| {
-            let mut column = line.split('\t');
-            (column.next().unwrap().to_owned(), column.next().unwrap().to_owned())
-        })
-        .collect();
+    let pages = table(include_str!("page_access.tsv"));
     let missing: Vec<_> = found
         .iter()
         .filter(|(_, path)| !path.starts_with("/api/") && !path.starts_with("/apis"))
-        .filter(|route| !listed.contains(route))
+        .filter(|route| !pages.contains_key(*route))
+        .filter(|(method, path)| {
+            !crate::access::basic::OUTSIDE
+                .iter()
+                .any(|(of, route, _)| of == method && route == path)
+        })
         .collect();
-    assert!(missing.is_empty(), "add to page_access.tsv: {missing:?}");
+    assert!(missing.is_empty(), "add to OUTSIDE in basic.rs: {missing:?}");
 }
 
 /// The same for `/apis`, where the action is read off the path.

@@ -20,11 +20,25 @@ use crate::{error::Error, session::Session};
 #[derive(Clone, Copy)]
 pub struct Shell;
 
+/// Routes outside `/api` that stay with a changed role. Every other page route of `page_access.tsv`
+/// is a classic page, which does not ask per action and is refused.
+pub(crate) const OUTSIDE: &[(&str, &str, &str)] = &[
+    ("GET", "/bootdata", "-:shell"),
+    ("GET", "/avatar/{hash}", "-:shell"),
+    ("GET", "/public/{*file}", "-:shell"),
+    ("GET", "/public/img/attachments/{name}", "-:open"),
+    ("POST", "/ofrep/v1/evaluate/flags", "-:shell"),
+    ("GET", "/goto/{uid}", "-:own"),
+    ("GET", "/render/d/{uid}/{slug}", "dashboards:read"),
+    ("GET", "/render/d-solo/{uid}/{slug}", "dashboards:read"),
+    ("GET", "/health", "-:open"),
+    ("GET", "/metrics", "-:open"),
+];
+
 /// Method, route as written, and the actions of the fourth column.
 static ROUTES: LazyLock<Vec<(&str, &str, &str)>> = LazyLock::new(|| {
-    include_str!("../route_access.tsv")
+    let listed = include_str!("../route_access.tsv")
         .lines()
-        .chain(include_str!("../page_access.tsv").lines())
         .filter(|line| !line.starts_with('#'))
         .filter_map(|line| {
             let mut column = line.split('\t');
@@ -32,8 +46,8 @@ static ROUTES: LazyLock<Vec<(&str, &str, &str)>> = LazyLock::new(|| {
             let path = column.next()?;
             let _least = column.next()?;
             Some((method, path, column.next()?))
-        })
-        .collect()
+        });
+    OUTSIDE.iter().copied().chain(listed).collect()
 });
 
 /// The role a uid such as `basic_editor` names.
@@ -159,7 +173,7 @@ pub(crate) async fn gate(pool: &PgPool, me: &Session, parts: &Parts, removed: &[
                 .map(|(_, _, actions)| (*actions).to_owned())
         })
     };
-    let mut actions = actions.filter(|actions| actions != "closed").ok_or_else(refused)?;
+    let mut actions = actions.ok_or_else(refused)?;
     if actions.starts_with('-') {
         return Ok(());
     }

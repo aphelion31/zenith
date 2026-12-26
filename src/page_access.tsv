@@ -1,245 +1,237 @@
-# Every route outside /api and /apis, in the columns of route_access.tsv. The fourth says what an org
-# that took an action from a basic role still lets through: an action, `-:reason` for none, or
-# `closed` for the classic pages, which do not ask per action. A route not listed is refused.
-GET	/	member	closed
-GET	/admin	member	closed
-GET	/admin/advisor	member	closed
-GET	/admin/banner	member	closed
-POST	/admin/banner	member	closed
-GET	/admin/custom	member	closed
-POST	/admin/custom	member	closed
-GET	/admin/custom/{api}	member	closed
-POST	/admin/custom/{api}	member	closed
-GET	/admin/custom/{api}/{resource}	member	closed
-POST	/admin/custom/{api}/{resource}	member	closed
-GET	/admin/git-connections/oauth-callback	member	closed
-GET	/admin/git-sync	member	closed
-POST	/admin/git-sync	member	closed
-GET	/admin/git-sync/{id}	member	closed
-GET	/admin/git-sync/{id}/edit	member	closed
-POST	/admin/git-sync/{id}/edit	member	closed
-GET	/admin/git-sync/{id}/file	member	closed
-POST	/admin/git-sync/{id}/file	member	closed
-GET	/admin/git-sync/{id}/history	member	closed
-GET	/admin/git-sync/{id}/preview	member	closed
-GET	/admin/org	member	closed
-POST	/admin/org	member	closed
-GET	/admin/roles	member	closed
-POST	/admin/roles	member	closed
-GET	/admin/roles/{uid}	member	closed
-POST	/admin/roles/{uid}	member	closed
-GET	/admin/secrets	member	closed
-POST	/admin/secrets	member	closed
-GET	/admin/server/accounts	member	closed
-POST	/admin/server/accounts	member	closed
-GET	/admin/server/accounts/{id}	member	closed
-POST	/admin/server/accounts/{id}	member	closed
-GET	/admin/server/orgs	member	closed
-POST	/admin/server/orgs	member	closed
-GET	/admin/server/orgs/{id}	member	closed
-POST	/admin/server/orgs/{id}	member	closed
-GET	/admin/server/settings	member	closed
-GET	/admin/server/stats	member	closed
-GET	/admin/server/support-bundle	member	closed
-GET	/admin/service-accounts	member	closed
-POST	/admin/service-accounts	member	closed
-GET	/admin/service-accounts/{id}	member	closed
-POST	/admin/service-accounts/{id}	member	closed
-GET	/admin/teams	member	closed
-POST	/admin/teams	member	closed
-GET	/admin/teams/{id}	member	closed
-POST	/admin/teams/{id}	member	closed
-GET	/admin/users	member	closed
-POST	/admin/users	member	closed
-GET	/alerting	member	closed
-GET	/alerting/admin	member	closed
-POST	/alerting/admin	member	closed
-GET	/alerting/admin/alertmanager	member	closed
-POST	/alerting/admin/alertmanager	member	closed
-GET	/alerting/admin/config/{uid}	member	closed
-POST	/alerting/admin/config/{uid}	member	closed
-POST	/alerting/admin/sync	member	closed
-GET	/alerting/config-history	member	closed
-POST	/alerting/config-history	member	closed
-GET	/alerting/contacts	member	closed
-GET	/alerting/contacts/new	member	closed
-POST	/alerting/contacts/new	member	closed
-GET	/alerting/contacts/{uid}	member	closed
-POST	/alerting/contacts/{uid}	member	closed
-POST	/alerting/contacts/{uid}/delete	member	closed
-POST	/alerting/contacts/{uid}/test	member	closed
-GET	/alerting/deleted	member	closed
-POST	/alerting/deleted	member	closed
-GET	/alerting/export	member	closed
-GET	/alerting/firing	member	closed
-GET	/alerting/groups	member	closed
-POST	/alerting/groups	member	closed
-GET	/alerting/history	member	closed
-GET	/alerting/import	member	closed
-POST	/alerting/import	member	closed
-POST	/alerting/import/alertmanager	member	closed
-GET	/alerting/mute-timings	member	closed
-POST	/alerting/mute-timings/delete	member	closed
-GET	/alerting/mute-timings/edit	member	closed
-POST	/alerting/mute-timings/edit	member	closed
-GET	/alerting/new	member	closed
-POST	/alerting/new	member	closed
-GET	/alerting/notifications	member	closed
-GET	/alerting/policies	member	closed
-POST	/alerting/policies/change	member	closed
-GET	/alerting/policies/edit	member	closed
-POST	/alerting/policies/edit	member	closed
-GET	/alerting/requirements	member	closed
-POST	/alerting/requirements	member	closed
-GET	/alerting/rules/{uid}	member	closed
-POST	/alerting/rules/{uid}/delete	member	closed
-GET	/alerting/rules/{uid}/edit	member	closed
-POST	/alerting/rules/{uid}/edit	member	closed
-POST	/alerting/rules/{uid}/pause	member	closed
-GET	/alerting/rules/{uid}/versions	member	closed
-POST	/alerting/rules/{uid}/versions	member	closed
-GET	/alerting/silences	member	closed
-GET	/alerting/silences/new	member	closed
-POST	/alerting/silences/new	member	closed
-GET	/alerting/silences/{id}	member	closed
-POST	/alerting/silences/{id}	member	closed
-POST	/alerting/silences/{id}/end	member	closed
-GET	/alerting/sources	member	closed
-POST	/alerting/sources	member	closed
-GET	/alerting/templates	member	closed
-POST	/alerting/templates/delete	member	closed
-GET	/alerting/templates/edit	member	closed
-POST	/alerting/templates/edit	member	closed
-GET	/alerting/{uid}/groups/new	member	closed
-POST	/alerting/{uid}/groups/new	member	closed
-GET	/alerting/{uid}/namespaces/{namespace}/groups/{group}/edit	member	closed
-POST	/alerting/{uid}/namespaces/{namespace}/groups/{group}/edit	member	closed
-POST	/alerting/{uid}/namespaces/{namespace}/groups/{group}/edit/delete	member	closed
-GET	/alerting/{uid}/namespaces/{namespace}/groups/{group}/view	member	closed
-GET	/avatar/{hash}	member	-:shell
-POST	/banner/dismiss	member	closed
-GET	/bookmarks	member	closed
-POST	/bookmarks	member	closed
-GET	/bootdata	member	-:shell
-GET	/charts	member	closed
-GET	/d-solo/{uid}	member	closed
-GET	/d-solo/{uid}/{slug}	member	closed
-GET	/d/{uid}	member	closed
-POST	/d/{uid}/action/{panel}/{index}	member	closed
-GET	/d/{uid}/diagnostics	member	closed
-POST	/d/{uid}/notebook	member	closed
-GET	/d/{uid}/panel/{panel}	member	closed
-POST	/d/{uid}/panel/{panel}	member	closed
-GET	/d/{uid}/panel/{panel}/inspect	member	closed
-POST	/d/{uid}/publish	member	closed
-GET	/d/{uid}/snapshot	member	closed
-POST	/d/{uid}/snapshot	member	closed
-POST	/d/{uid}/views	member	closed
-GET	/d/{uid}/{slug}	member	closed
-GET	/dashboard/export/{uid}	member	closed
-GET	/dashboard/folder/new	member	closed
-POST	/dashboard/folder/new	member	closed
-GET	/dashboard/folder/{uid}	member	closed
-POST	/dashboard/folder/{uid}	member	closed
-GET	/dashboard/import	member	closed
-POST	/dashboard/import	member	closed
-POST	/dashboard/import/catalogue	member	closed
-GET	/dashboard/insights/{uid}	member	closed
-GET	/dashboard/manage/{uid}	member	closed
-POST	/dashboard/manage/{uid}	member	closed
-GET	/dashboard/new	member	closed
-POST	/dashboard/new	member	closed
-GET	/dashboard/new-with-ds/{source}	member	closed
-POST	/dashboard/new-with-ds/{source}	member	closed
-GET	/dashboard/recently-deleted	member	closed
-POST	/dashboard/recently-deleted	member	closed
-GET	/dashboard/settings/{uid}	member	closed
-POST	/dashboard/settings/{uid}	member	closed
-GET	/dashboard/snapshot/{key}	member	closed
-POST	/dashboard/snapshot/{key}	member	closed
-GET	/dashboard/snapshots	member	closed
-GET	/dashboards	member	closed
-POST	/dashboards/bulk	member	closed
-GET	/dashboards/check	member	closed
-GET	/dashboards/f/{folder}	member	closed
-GET	/dashboards/f/{folder}/{slug}	member	closed
-GET	/dashboards/shared	member	closed
-POST	/dashboards/shared	member	closed
-GET	/dashboards/variables	member	closed
-GET	/dashboards/variables/edit/{uid}	member	closed
-POST	/dashboards/variables/edit/{uid}	member	closed
-GET	/dashboards/variables/new	member	closed
-POST	/dashboards/variables/new	member	closed
-POST	/dashboards/variables/promote	member	closed
-GET	/datasource-usage	member	closed
-GET	/dates.js	member	-:open
-GET	/explore	member	closed
-POST	/explore	member	closed
-GET	/explore/download	member	closed
-GET	/explore/history	member	closed
-POST	/explore/history	member	closed
-GET	/explore/inspect	member	closed
-GET	/explore/logs	member	closed
-GET	/explore/logs/settings	member	closed
-POST	/explore/logs/settings	member	closed
-GET	/explore/metrics	member	closed
-GET	/explore/panel/{uid}/{panel}	member	closed
-GET	/explore/saved	member	closed
-POST	/explore/saved	member	closed
-GET	/explore/stream	member	closed
-GET	/explore/tail	member	closed
-GET	/files	member	closed
-POST	/files	member	closed
-GET	/files/{uid}	member	closed
-POST	/files/{uid}/delete	member	closed
-GET	/find	member	closed
-GET	/goto/{uid}	member	-:own
-GET	/grid.css	member	-:open
-GET	/health	member	-:open
-GET	/library-panels	member	closed
-POST	/library-panels	member	closed
-GET	/library-panels/{uid}	member	closed
-GET	/metrics	member	-:open
-GET	/notebooks	member	closed
-POST	/notebooks	member	closed
-GET	/notebooks/{uid}	member	closed
-POST	/notebooks/{uid}	member	closed
-POST	/notebooks/{uid}/comments	member	closed
-GET	/notebooks/{uid}/render	member	closed
-POST	/ofrep/v1/evaluate/flags	member	-:shell
-GET	/playlists	member	closed
-POST	/playlists	member	closed
-GET	/playlists/{uid}	member	closed
-POST	/playlists/{uid}	member	closed
-GET	/playlists/{uid}/play	member	closed
-GET	/profile	member	closed
-POST	/profile	member	closed
-GET	/profile/notifications	member	closed
-GET	/public-dashboards/{token}	member	-:open
-POST	/public-dashboards/{token}	member	-:open
-GET	/public/img/attachments/{{name}}	member	closed
-GET	/public/{*file}	member	-:shell
-GET	/render/d-solo/{uid}/{slug}	member	dashboards:read
-GET	/render/d/{uid}/{slug}	member	dashboards:read
-GET	/reports	member	closed
-POST	/reports	member	closed
-POST	/reports/settings	member	closed
-GET	/reports/{id}	member	closed
-POST	/reports/{id}	member	closed
-GET	/scopes	member	closed
-POST	/scopes	member	closed
-GET	/scopes/{uid}	member	closed
-POST	/scopes/{uid}	member	closed
-GET	/sources	member	closed
-GET	/sources/correlations	member	closed
-POST	/sources/correlations	member	closed
-GET	/sources/edit/{uid}	member	closed
-POST	/sources/edit/{uid}	member	closed
-GET	/sources/edit/{uid}/cache	member	closed
-POST	/sources/edit/{uid}/cache	member	closed
-GET	/sources/edit/{uid}/permissions	member	closed
-POST	/sources/edit/{uid}/permissions	member	closed
-GET	/sources/new	member	closed
-GET	/sources/new/{kind}	member	closed
-POST	/sources/new/{kind}	member	closed
-GET	/static/{name}	member	-:open
+# Every page route outside /api and the least a caller needs for it: open (no session), member,
+# editor, admin (of the org) or server (superadmin). Read like route_access.tsv.
+GET	/bootdata	member
+GET	/	member
+GET	/admin	admin
+GET	/admin/advisor	admin
+GET	/admin/banner	admin
+POST	/admin/banner	admin
+GET	/admin/custom	admin
+POST	/admin/custom	admin
+GET	/admin/custom/{api}	admin
+POST	/admin/custom/{api}	admin
+GET	/admin/custom/{api}/{resource}	admin
+POST	/admin/custom/{api}/{resource}	admin
+GET	/admin/git-connections/oauth-callback	admin
+GET	/admin/git-sync	admin
+POST	/admin/git-sync	admin
+GET	/admin/git-sync/{id}	admin
+GET	/admin/git-sync/{id}/edit	admin
+POST	/admin/git-sync/{id}/edit	admin
+GET	/admin/git-sync/{id}/file	admin
+POST	/admin/git-sync/{id}/file	admin
+GET	/admin/git-sync/{id}/history	admin
+GET	/admin/git-sync/{id}/preview	admin
+GET	/admin/org	admin
+POST	/admin/org	admin
+GET	/admin/roles	admin
+POST	/admin/roles	admin
+GET	/admin/roles/{uid}	admin
+POST	/admin/roles/{uid}	admin
+GET	/admin/secrets	admin
+POST	/admin/secrets	admin
+GET	/admin/server/accounts	server
+POST	/admin/server/accounts	server
+GET	/admin/server/accounts/{id}	server
+POST	/admin/server/accounts/{id}	server
+GET	/admin/server/orgs	server
+POST	/admin/server/orgs	server
+GET	/admin/server/orgs/{id}	server
+POST	/admin/server/orgs/{id}	server
+GET	/admin/server/settings	server
+GET	/admin/server/stats	server
+GET	/admin/server/support-bundle	server
+GET	/admin/service-accounts	admin
+POST	/admin/service-accounts	admin
+GET	/admin/service-accounts/{id}	admin
+POST	/admin/service-accounts/{id}	admin
+GET	/admin/teams	admin
+POST	/admin/teams	admin
+GET	/admin/teams/{id}	admin
+POST	/admin/teams/{id}	admin
+GET	/admin/users	admin
+POST	/admin/users	admin
+GET	/alerting	member
+GET	/alerting/admin	admin
+POST	/alerting/admin	admin
+GET	/alerting/admin/alertmanager	admin
+POST	/alerting/admin/alertmanager	admin
+GET	/alerting/admin/config/{uid}	admin
+POST	/alerting/admin/config/{uid}	admin
+POST	/alerting/admin/sync	admin
+GET	/alerting/config-history	admin
+POST	/alerting/config-history	admin
+GET	/alerting/contacts	member
+GET	/alerting/contacts/new	editor
+POST	/alerting/contacts/new	editor
+GET	/alerting/contacts/{uid}	editor
+POST	/alerting/contacts/{uid}	admin
+POST	/alerting/contacts/{uid}/delete	editor
+POST	/alerting/contacts/{uid}/test	editor
+GET	/alerting/deleted	editor
+POST	/alerting/deleted	editor
+GET	/alerting/export	member
+GET	/alerting/firing	member
+GET	/alerting/groups	member
+POST	/alerting/groups	member
+GET	/alerting/history	member
+GET	/alerting/import	editor
+POST	/alerting/import	editor
+POST	/alerting/import/alertmanager	editor
+GET	/alerting/mute-timings	member
+POST	/alerting/mute-timings/delete	editor
+GET	/alerting/mute-timings/edit	editor
+POST	/alerting/mute-timings/edit	editor
+GET	/alerting/new	editor
+POST	/alerting/new	editor
+GET	/alerting/notifications	member
+GET	/alerting/policies	member
+POST	/alerting/policies/change	editor
+GET	/alerting/policies/edit	editor
+POST	/alerting/policies/edit	editor
+GET	/alerting/requirements	admin
+POST	/alerting/requirements	admin
+GET	/alerting/rules/{uid}	member
+POST	/alerting/rules/{uid}/delete	admin
+GET	/alerting/rules/{uid}/edit	editor
+POST	/alerting/rules/{uid}/edit	editor
+POST	/alerting/rules/{uid}/pause	admin
+GET	/alerting/rules/{uid}/versions	member
+POST	/alerting/rules/{uid}/versions	admin
+GET	/alerting/silences	member
+GET	/alerting/silences/new	editor
+POST	/alerting/silences/new	editor
+GET	/alerting/silences/{id}	member
+POST	/alerting/silences/{id}	editor
+POST	/alerting/silences/{id}/end	editor
+GET	/alerting/sources	member
+POST	/alerting/sources	admin
+GET	/alerting/templates	member
+POST	/alerting/templates/delete	editor
+GET	/alerting/templates/edit	editor
+POST	/alerting/templates/edit	editor
+GET	/alerting/{uid}/groups/new	editor
+POST	/alerting/{uid}/groups/new	editor
+GET	/alerting/{uid}/namespaces/{namespace}/groups/{group}/edit	editor
+POST	/alerting/{uid}/namespaces/{namespace}/groups/{group}/edit	editor
+POST	/alerting/{uid}/namespaces/{namespace}/groups/{group}/edit/delete	editor
+GET	/alerting/{uid}/namespaces/{namespace}/groups/{group}/view	member
+POST	/banner/dismiss	member
+GET	/bookmarks	member
+POST	/bookmarks	member
+GET	/charts	member
+GET	/d-solo/{uid}	member
+GET	/d-solo/{uid}/{slug}	member
+GET	/d/{uid}	member
+POST	/d/{uid}/action/{panel}/{index}	member
+GET	/d/{uid}/diagnostics	editor
+POST	/d/{uid}/notebook	editor
+GET	/d/{uid}/panel/{panel}	editor
+POST	/d/{uid}/panel/{panel}	editor
+GET	/d/{uid}/panel/{panel}/inspect	editor
+POST	/d/{uid}/publish	editor
+GET	/d/{uid}/snapshot	editor
+POST	/d/{uid}/snapshot	editor
+POST	/d/{uid}/views	member
+GET	/d/{uid}/{slug}	member
+GET	/dashboard/export/{uid}	member
+GET	/dashboard/folder/new	editor
+POST	/dashboard/folder/new	editor
+GET	/dashboard/folder/{uid}	editor
+POST	/dashboard/folder/{uid}	editor
+GET	/dashboard/import	editor
+POST	/dashboard/import	editor
+POST	/dashboard/import/catalogue	editor
+GET	/dashboard/insights/{uid}	member
+GET	/dashboard/manage/{uid}	editor
+POST	/dashboard/manage/{uid}	editor
+GET	/dashboard/new	editor
+POST	/dashboard/new	editor
+GET	/dashboard/new-with-ds/{source}	editor
+POST	/dashboard/new-with-ds/{source}	editor
+GET	/dashboard/recently-deleted	editor
+POST	/dashboard/recently-deleted	editor
+GET	/dashboard/settings/{uid}	editor
+POST	/dashboard/settings/{uid}	editor
+GET	/dashboard/snapshot/{key}	member
+POST	/dashboard/snapshot/{key}	member
+GET	/dashboard/snapshots	member
+GET	/dashboards	member
+POST	/dashboards/bulk	editor
+GET	/dashboards/check	member
+GET	/dashboards/f/{folder}	member
+GET	/dashboards/f/{folder}/{slug}	member
+GET	/dashboards/shared	member
+POST	/dashboards/shared	admin
+GET	/dashboards/variables	member
+GET	/dashboards/variables/edit/{uid}	editor
+POST	/dashboards/variables/edit/{uid}	editor
+GET	/dashboards/variables/new	editor
+POST	/dashboards/variables/new	editor
+POST	/dashboards/variables/promote	editor
+GET	/datasource-usage	editor
+GET	/dates.js	open
+GET	/explore	member
+POST	/explore	member
+GET	/explore/download	member
+GET	/explore/history	member
+GET	/explore/inspect	member
+POST	/explore/history	member
+GET	/explore/logs	member
+GET	/explore/logs/settings	member
+POST	/explore/logs/settings	member
+GET	/explore/metrics	member
+GET	/explore/panel/{uid}/{panel}	member
+GET	/explore/tail	member
+GET	/explore/saved	member
+POST	/explore/saved	member
+GET	/explore/stream	member
+GET	/files	member
+POST	/files	admin
+GET	/files/{uid}	member
+POST	/files/{uid}/delete	admin
+GET	/find	member
+GET	/grid.css	open
+GET	/library-panels	member
+POST	/library-panels	editor
+GET	/library-panels/{uid}	member
+GET	/notebooks	member
+POST	/notebooks	editor
+GET	/notebooks/{uid}	member
+POST	/notebooks/{uid}	editor
+POST	/notebooks/{uid}/comments	member
+GET	/notebooks/{uid}/render	member
+GET	/playlists	member
+POST	/playlists	editor
+GET	/playlists/{uid}	member
+POST	/playlists/{uid}	editor
+GET	/playlists/{uid}/play	member
+GET	/profile	member
+POST	/profile	member
+GET	/profile/notifications	member
+GET	/public-dashboards/{token}	open
+POST	/public-dashboards/{token}	open
+GET	/render/d-solo/{uid}/{slug}	member
+GET	/render/d/{uid}/{slug}	member
+GET	/reports	admin
+POST	/reports	admin
+POST	/reports/settings	admin
+GET	/reports/{id}	admin
+POST	/reports/{id}	admin
+GET	/scopes	member
+POST	/scopes	editor
+GET	/scopes/{uid}	member
+POST	/scopes/{uid}	editor
+GET	/sources	member
+GET	/sources/correlations	member
+POST	/sources/correlations	member
+GET	/sources/edit/{uid}	member
+POST	/sources/edit/{uid}	admin
+GET	/sources/edit/{uid}/cache	admin
+POST	/sources/edit/{uid}/cache	admin
+GET	/sources/edit/{uid}/permissions	admin
+POST	/sources/edit/{uid}/permissions	admin
+GET	/sources/new	editor
+GET	/sources/new/{kind}	editor
+POST	/sources/new/{kind}	admin
+GET	/static/{name}	open
