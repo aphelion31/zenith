@@ -129,22 +129,39 @@ async function timeEditor(page) {
   const { profile } = await session.send('Profiler.stop');
   const side = servers.indexOf(new URL(page.url()).origin);
   await writeFile(`${output}/editor-${side}.cpuprofile`, JSON.stringify(profile));
-  // What entering the editor copies: the panel's state, counted by where it hangs.
+  // What entering the editor copies: every state value of every scene object, with all the own
+  // keys a deep copy follows.
   const sizes = await page.evaluate(() => {
-    const found = new Map();
-    const seen = new Set();
-    const count = (value, path) => {
-      if (!value || typeof value !== 'object' || seen.has(value)) return 0;
-      seen.add(value);
-      let total = 1;
-      for (const [key, child] of Object.entries(value.state && value !== value.state ? value.state : value)) {
-        if (key !== '_parent') total += count(child, `${path}.${Number.isNaN(Number(key)) ? key : '*'}`);
+    const isScene = (value) => value && typeof value.clone === 'function' && value.state;
+    const size = (value) => {
+      const seen = new Set();
+      const queue = [value];
+      const inside = [];
+      while (queue.length && seen.size < 200000) {
+        const [next, path] = [queue.pop(), inside.pop() ?? ''];
+        if (!next || typeof next !== 'object' || seen.has(next)) continue;
+        seen.add(next);
+        for (const key of Object.keys(next)) {
+          queue.push(next[key]);
+          inside.push(path);
+        }
       }
-      if (path.split('.').length < 9) found.set(path, (found.get(path) ?? 0) + total);
-      return total;
+      return seen.size;
     };
-    count(window.__grafanaSceneContext, 'scene');
-    return [...found].sort((a, b) => b[1] - a[1]).slice(0, 40).map(([path, total]) => `${total} ${path}`);
+    const found = [];
+    const visited = new Set();
+    const walk = (object, path) => {
+      if (visited.has(object)) return;
+      visited.add(object);
+      for (const [key, value] of Object.entries(object.state)) {
+        for (const [name, child] of Array.isArray(value) ? value.entries() : [['', value]]) {
+          if (isScene(child)) walk(child, `${path}.${key}${name === '' ? '' : `.${name}`}`);
+          else if (child && typeof child === 'object') found.push([size(child), `${path}.${key}${name === '' ? '' : `.${name}`} ${Object.keys(child).slice(0, 8)}`]);
+        }
+      }
+    };
+    walk(window.__grafanaSceneContext, 'scene');
+    return found.sort((a, b) => b[0] - a[0]).slice(0, 25).map((row) => row.join(' '));
   });
   await writeFile(`${output}/editor-${side}-state.txt`, sizes.join('\n'));
   // The source of the three functions that took longest, the build being minified.
@@ -188,7 +205,7 @@ const flows = {
     await board(page, 'flow-link', {});
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     const seen = [];
-    page.on('console', (message) => message.type() === 'error' && seen.push(message.text().slice(0, 200)));
+    page.on('console', (message) => ['error', 'warning'].includes(message.type()) && seen.push(message.text().slice(0, 200)));
     page.on('request', (request) => /short-?url/i.test(request.url()) && seen.push(`${request.method()} ${new URL(request.url()).pathname}`));
     // The link names the configured root address, so only its path and query are followed.
     const follow = async (step, wanted) => {
@@ -206,6 +223,11 @@ const flows = {
     };
     // By key: a click lands on the menu's arrow while the toolbar is still settling.
     await page.getByTestId('data-testid new share link-button').press('Enter');
+    await page.waitForTimeout(2000);
+    seen.push(await page.evaluate(() => {
+      const button = document.querySelector('[data-testid="data-testid new share link-button"]');
+      return `button ${button?.outerHTML.slice(0, 160)} stored ${localStorage.getItem('grafana.dashboard.link.shareConfiguration')}`;
+    }));
     await follow('toolbar', /\/d\/flow-link\b.*from=2024-01-01/);
     // The drawer "Share internally" of the menu next to the button.
     await page.goto('/d/flow-link?shareView=link');
