@@ -31,7 +31,7 @@ pub fn router() -> Router<AppState> {
             "/api/datasources/proxy/{id}/{*path}",
             get(handle).post(handle).delete(handle),
         )
-        .route("/api/datasources/uid/{uid}/resources/{*path}", get(handle))
+        .route("/api/datasources/uid/{uid}/resources/{*path}", get(handle).post(handle))
 }
 
 /// A path that climbs out of the configured base URL, however it is spelled.
@@ -43,6 +43,24 @@ fn escapes(path: &str) -> bool {
         .replace("%5c", "/")
         .replace('\\', "/");
     decoded.split('/').any(|part| part == "." || part == "..")
+}
+
+/// The Prometheus resources that only read, whatever the method.
+fn reads(path: &str) -> bool {
+    let label = path
+        .strip_prefix("api/v1/label/")
+        .and_then(|rest| rest.strip_suffix("/values"))
+        .is_some_and(|name| !name.contains('/'));
+    label
+        || matches!(
+            path,
+            "api/v1/query"
+                | "api/v1/query_range"
+                | "api/v1/query_exemplars"
+                | "api/v1/series"
+                | "api/v1/labels"
+                | "api/v1/metadata"
+        )
 }
 
 #[allow(clippy::too_many_arguments)] // one extractor per part of the request
@@ -78,8 +96,15 @@ async fn handle(
         &[serde_json::json!({ "datasource": uid })],
     )
     .await?;
-    // Anything but reading can change or delete data on the other side.
-    if method != Method::GET {
+    // Anything but reading can change or delete data on the other side. Prometheus takes its
+    // long queries as a POST, those below read.
+    let asks = method == Method::POST
+        && source.kind == "prometheus"
+        && uri
+            .path()
+            .split_once("/resources/")
+            .is_some_and(|(before, rest)| !before.starts_with("/api/datasources/proxy/") && reads(rest));
+    if method != Method::GET && !asks {
         me.require_editor()?;
     }
     // The path as it was sent, so that its encoding reaches the data source unchanged.
@@ -95,12 +120,21 @@ async fn handle(
     if escapes(raw) {
         return Err(bad("The path must stay below the data source URL"));
     }
+    // Loki resources are named below its API, as its plugin asks for them.
+    let below = match source.kind.as_str() {
+        "loki" if !proxied => "loki/api/v1/",
+        _ => "",
+    };
     let target = match uri.query() {
-        Some(query) => format!("{raw}?{query}"),
-        None => raw.to_owned(),
+        Some(query) => format!("{below}{raw}?{query}"),
+        None => format!("{below}{raw}"),
     };
     // The test source has no server behind it.
-    if source.kind == "testdata" && method == Method::GET && !proxied && raw == "scenarios" {
+    if matches!(source.kind.as_str(), "testdata" | "grafana-testdata-datasource")
+        && method == Method::GET
+        && !proxied
+        && raw == "scenarios"
+    {
         return Ok(axum::Json(super::testdata::scenarios()).into_response());
     }
     let secrets = key.open(&source.owner(), &source.secrets)?;

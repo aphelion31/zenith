@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use axum::{
     Json, Router,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
     routing::get,
 };
@@ -79,6 +79,9 @@ async fn grafana_preview(
     }
     definition.insert("folderUID".into(), json!(folder));
     definition.insert("ruleGroup".into(), json!("preview"));
+    if definition.get("title").is_none_or(Value::is_null) {
+        definition.insert("title".into(), json!(""));
+    }
     for key in ["for", "labels", "annotations"] {
         if let Some(value) = item.get(key) {
             definition.insert(key.into(), value.clone());
@@ -87,7 +90,7 @@ async fn grafana_preview(
     let rule: super::rules::Rule = serde_json::from_value(Value::Object(definition)).map_err(|_| bad())?;
     super::rules::require_sources(&pool, &me, &rule).await?;
     let now = chrono::Utc::now();
-    let (seen, _) = super::evaluator::observe(&pool, me.org_id, &rule, now, super::evaluator::TIMEOUT).await;
+    let (seen, queries) = super::evaluator::observe(&pool, me.org_id, &rule, now, super::evaluator::TIMEOUT).await;
     let seen = seen.map_err(|error| Error::owned(StatusCode::BAD_REQUEST, error))?;
     let folder_title = sqlx::query_scalar::<_, String>("SELECT title FROM folder WHERE org_id = $1 AND uid = $2")
         .bind(me.org_id)
@@ -99,7 +102,8 @@ async fn grafana_preview(
         .into_iter()
         .filter(|(_, value)| value.is_some_and(|value| value != 0.0))
         .map(|(labels, _)| {
-            let (labels, annotations) = rule.texts(&folder_title, &labels, &json!({}));
+            let values = super::evaluator::about(&queries, &labels);
+            let (labels, annotations) = rule.texts(&folder_title, &labels, &json!(values));
             json!({ "labels": labels, "annotations": annotations, "startsAt": now, "endsAt": null, "generatorURL": "" })
         })
         .collect();
@@ -154,7 +158,13 @@ async fn grafana_group(
     me: Session,
     State(pool): State<PgPool>,
     Path((namespace, group)): Path<(String, String)>,
+    Query(params): Query<BTreeMap<String, String>>,
 ) -> Result<Json<Value>, Error> {
+    let group = if group == "QUERY_GROUP" {
+        params.get("group").cloned().unwrap_or(group)
+    } else {
+        group
+    };
     let Json(found) = super::groups::read(me, State(pool), Path((namespace, group))).await?;
     let rules = found
         .rules
@@ -179,6 +189,7 @@ async fn grafana_list(pool: PgPool, me: Session, namespace: Option<String>) -> R
                 me.clone(),
                 State(pool.clone()),
                 Path((rule.folder_uid, rule.rule_group)),
+                Query(BTreeMap::new()),
             )
             .await?;
             entries.push(group);
@@ -258,7 +269,13 @@ async fn grafana_delete(
     me: Session,
     State(pool): State<PgPool>,
     Path((namespace, group)): Path<(String, String)>,
+    Query(params): Query<BTreeMap<String, String>>,
 ) -> Result<StatusCode, Error> {
+    let group = if group == "QUERY_GROUP" {
+        params.get("group").cloned().unwrap_or(group)
+    } else {
+        group
+    };
     super::rules::require_folder(&pool, &me, &namespace, crate::dashboards::permissions::EDIT).await?;
     super::provenance::unlocked_group(&pool, me.org_id, &namespace, &group).await?;
     super::groups::remove(me, State(pool), Path((namespace, group))).await?;
@@ -438,6 +455,98 @@ mod frontend_tests {
     }
 
     #[sqlx::test]
+    async fn grafana_save_rejects_rule_from_folder_without_edit_access(pool: PgPool) {
+        let admin = Some("superadmin");
+        let user = Some("user");
+        for (uid, title) in [("open", "Open"), ("closed", "Closed")] {
+            assert_eq!(
+                call(
+                    &pool,
+                    "POST",
+                    "/api/folders",
+                    admin,
+                    Some(json!({"uid": uid, "title": title}))
+                )
+                .await
+                .0,
+                200
+            );
+        }
+        let permissions = json!({"items": [{"role": "Viewer", "permission": 2}]});
+        assert_eq!(
+            call(&pool, "POST", "/api/folders/open/permissions", admin, Some(permissions))
+                .await
+                .0,
+            200
+        );
+        let rule = json!({"uid":"other", "title":"Other", "folderUID":"closed", "ruleGroup":"original", "condition":"A", "for":"0s", "data":[{"refId":"A"}]});
+        assert_eq!(
+            call(&pool, "POST", "/api/v1/provisioning/alert-rules", admin, Some(rule))
+                .await
+                .0,
+            201
+        );
+        sqlx::query("DELETE FROM alert_provenance WHERE org_id = $1 AND kind = $2 AND key = $3")
+            .bind(1_i64)
+            .bind("rule")
+            .bind("other")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let payload = json!({"name":"target", "interval":"1m", "rules":[{"grafana_alert":{"uid":"other", "title":"Taken", "condition":"A", "data":[{"refId":"A"}]}, "for":"0s"}]});
+        assert_eq!(
+            call(
+                &pool,
+                "POST",
+                "/api/ruler/grafana/api/v1/rules/open",
+                user,
+                Some(payload)
+            )
+            .await
+            .0,
+            403
+        );
+        let (status, original) = call(&pool, "GET", "/api/v1/provisioning/alert-rules/other", admin, None).await;
+        assert_eq!(status, 200);
+        assert_eq!(original["folderUID"], "closed");
+        assert_eq!(original["title"], "Other");
+    }
+
+    #[sqlx::test]
+    async fn grafana_group_name_can_contain_slash(pool: PgPool) {
+        let admin = Some("superadmin");
+        assert_eq!(
+            call(
+                &pool,
+                "POST",
+                "/api/folders",
+                admin,
+                Some(json!({"uid":"infra", "title":"Infra"}))
+            )
+            .await
+            .0,
+            200
+        );
+        let rule = json!({"uid":"slash", "title":"Slash", "folderUID":"infra", "ruleGroup":"team/disk", "condition":"A", "for":"5m", "data":[{"refId":"A"}]});
+        assert_eq!(
+            call(&pool, "POST", "/api/v1/provisioning/alert-rules", admin, Some(rule))
+                .await
+                .0,
+            201
+        );
+        let (status, group) = call(
+            &pool,
+            "GET",
+            "/api/ruler/grafana/api/v1/rules/infra/QUERY_GROUP?group=team%2Fdisk",
+            admin,
+            None,
+        )
+        .await;
+        assert_eq!(status, 200);
+        assert_eq!(group["name"], "team/disk");
+    }
+
+    #[sqlx::test]
     async fn frontend_previews_rule_without_saving(pool: PgPool) {
         let admin = Some("superadmin");
         let source = json!({"name": "Test", "uid": "x", "type": "testdata"});
@@ -461,11 +570,22 @@ mod frontend_tests {
             "grafana_alert": {"uid":"N/A", "title":"Preview", "condition":"A", "no_data_state":"Alerting",
                 "data":[{"refId":"A", "datasourceUid":"x", "relativeTimeRange":{"from":600,"to":0},
                 "model":{"scenarioId":"csv_metric_values","stringInput":"1"}}]},
-            "for":"0s", "labels":{"team":"ops"}, "annotations":{}
+            "for":"0s", "labels":{"team":"ops"}, "annotations":{"summary":"value {{ $values.A.Value }}"}
         }});
-        let (status, out) = call(&pool, "POST", "/api/v1/rule/test/grafana", admin, Some(payload)).await;
+        let (status, out) = call(&pool, "POST", "/api/v1/rule/test/grafana", admin, Some(payload.clone())).await;
         assert_eq!(status, 200, "{out}");
-        assert!(out.is_array());
+        assert_eq!(out[0]["annotations"]["summary"], "value 1");
+        let mut unnamed = payload;
+        unnamed["rule"]["grafana_alert"]
+            .as_object_mut()
+            .unwrap()
+            .remove("title");
+        assert_eq!(
+            call(&pool, "POST", "/api/v1/rule/test/grafana", admin, Some(unnamed))
+                .await
+                .0,
+            200
+        );
         let (status, saved) = call(&pool, "GET", "/api/v1/provisioning/alert-rules", admin, None).await;
         assert_eq!(status, 200);
         assert!(saved.as_array().unwrap().is_empty());

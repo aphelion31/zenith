@@ -1,7 +1,7 @@
 //! `POST /api/ds/query`: run the data source queries, then the expressions built on them.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashMap},
     sync::Arc,
     time::{Duration, SystemTime},
 };
@@ -217,22 +217,25 @@ async fn annotations(pool: &PgPool, me: &Session, query: &Value, range: Range) -
 
 /// A frame as `/api/ds/query` answers it.
 pub(crate) fn wire_frame(frame: &Frame, ref_id: &str) -> Value {
-    wire(frame, ref_id, false)
+    frame.to_json(ref_id)
 }
 
-fn wire(frame: &Frame, ref_id: &str, logs: bool) -> Value {
-    let logs = logs.then(|| dataplane::logs(frame, ref_id)).flatten();
-    logs.unwrap_or_else(|| frame.to_json(ref_id))
+/// The frames of one query as the answer carries them, `shape` for Loki and Prometheus.
+fn wire(frames: &[Frame], ref_id: &str, shape: Option<&dataplane::Shape>) -> Vec<Value> {
+    match shape {
+        Some(shape) => shape.frames(frames, ref_id),
+        None => frames.iter().map(|frame| frame.to_json(ref_id)).collect(),
+    }
 }
 
 /// Each frame and each failed query on a line of its own.
-fn lines(results: BTreeMap<String, Outcome>, dataplane_refs: &std::collections::HashSet<String>) -> Response {
+fn lines(results: BTreeMap<String, Outcome>, shapes: &HashMap<String, dataplane::Shape>) -> Response {
     let mut body = String::new();
     for (ref_id, outcome) in results {
         match outcome {
             Ok(frames) => {
-                for (i, frame) in frames.iter().enumerate() {
-                    let line = json!({ "refId": ref_id, "frameId": i.to_string(), "frame": wire(frame, &ref_id, dataplane_refs.contains(&ref_id)) });
+                for (i, frame) in wire(&frames, &ref_id, shapes.get(&ref_id)).into_iter().enumerate() {
+                    let line = json!({ "refId": ref_id, "frameId": i.to_string(), "frame": frame });
                     body.push_str(&format!("{line}\n"));
                 }
             }
@@ -257,21 +260,26 @@ pub async fn handle(
         .map(|(from, to)| Range { from, to })
         .ok_or(bad("Time range is not valid"))?;
     access::require_sources(&pool, me.org_id, me.account_id, &me.org_role, &request.queries).await?;
-    // Queries of Loki sources that answer log lines in the dataplane form.
+    // Loki and Prometheus answers say what was asked, see `dataplane`.
     let asked: Vec<&str> = request.queries.iter().filter_map(source_uid).collect();
-    let chosen: Vec<String> = sqlx::query_scalar(
-        "SELECT uid FROM data_source WHERE org_id = $1 AND uid = ANY($2) AND kind = 'loki'
-         AND json_data->>'logsDataplane' = 'true'",
+    let kinds: Vec<(String, String, Value)> = sqlx::query_as(
+        "SELECT uid, kind, json_data FROM data_source WHERE org_id = $1 AND uid = ANY($2)
+         AND kind IN ('loki', 'prometheus')",
     )
     .bind(me.org_id)
     .bind(&asked)
     .fetch_all(&pool)
     .await?;
-    let dataplane_refs: std::collections::HashSet<String> = request
+    let shapes: HashMap<String, dataplane::Shape> = request
         .queries
         .iter()
-        .filter(|query| source_uid(query).is_some_and(|uid| chosen.iter().any(|c| c == uid)))
-        .map(|query| query["refId"].as_str().unwrap_or("A").to_owned())
+        .filter_map(|query| {
+            let uid = source_uid(query)?;
+            let (_, kind, json_data) = kinds.iter().find(|(found, _, _)| found == uid)?;
+            let range = window(query, range, now).ok()?;
+            let ref_id = query["refId"].as_str().unwrap_or("A").to_owned();
+            Some((ref_id, dataplane::Shape::new(kind, json_data, query, range)))
+        })
         .collect();
     let mut results = run_for(&pool, &me, std::mem::take(&mut request.queries), range).await?;
     if !request.transformations.is_empty()
@@ -281,7 +289,7 @@ pub async fn handle(
     }
     let accept = headers.get(header::ACCEPT).and_then(|value| value.to_str().ok());
     if accept.is_some_and(|accept| accept.contains("text/jsonl")) {
-        return Ok(lines(results, &dataplane_refs));
+        return Ok(lines(results, &shapes));
     }
 
     let mut status = StatusCode::OK;
@@ -290,8 +298,7 @@ pub async fn handle(
         .map(|(ref_id, outcome)| {
             let value = match outcome {
                 Ok(frames) => {
-                    let dataplane = dataplane_refs.contains(&ref_id);
-                    let frames: Vec<Value> = frames.iter().map(|frame| wire(frame, &ref_id, dataplane)).collect();
+                    let frames = wire(&frames, &ref_id, shapes.get(&ref_id));
                     json!({ "status": 200, "frames": frames })
                 }
                 Err(error) => {

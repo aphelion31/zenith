@@ -1230,7 +1230,7 @@ fn default_text(note: &Notification) -> String {
 }
 
 /// The names templates use, which are those of exported alerting files.
-fn template_data(note: &Notification) -> Value {
+pub(super) fn template_data(note: &Notification) -> Value {
     let alerts: Vec<Value> = note
         .alerts
         .iter()
@@ -1825,24 +1825,35 @@ pub async fn deliver(pool: &PgPool, org_id: i64, uid: &str, note: &Notification)
     if row.disable_resolve && note.status == Status::Resolved {
         return Ok(());
     }
-    let library = templates::library(pool, org_id).await.map_err(database)?;
     let failed = |problem: String| format!("{} {}: {problem}", row.kind, row.uid);
     let settings = row
         .all_settings(&Key::from_env(), org_id)
         .map_err(|_| failed("Its credentials cannot be read".into()))?;
-    let mut message = message(&settings, &library, note);
+    attempt(pool, org_id, &row.kind, &settings, note).await.map_err(failed)
+}
+
+/// Sends once with these settings, whether they are stored or not.
+pub async fn attempt(
+    pool: &PgPool,
+    org_id: i64,
+    kind: &str,
+    settings: &Settings,
+    note: &Notification,
+) -> Result<(), String> {
+    let database = |_: sqlx::Error| "The settings could not be read".to_owned();
+    let library = templates::library(pool, org_id).await.map_err(database)?;
+    let mut message = message(settings, &library, note);
     let limits = super::settings::Settings::load(pool).await.map_err(database)?;
     let most = limits.number("unified_alerting.alertmanager_max_template_output_bytes");
     truncate(&mut message, most.unwrap_or(TEMPLATE_OUTPUT_BYTES));
-    let mut outgoing =
-        build(&row.kind, &settings, &message, Utc::now()).map_err(|problem| failed(problem.to_owned()))?;
+    let mut outgoing = build(kind, settings, &message, Utc::now()).map_err(str::to_owned)?;
     if let Outgoing::Mail(mail) = &mut outgoing {
         members_only(pool, org_id, mail).await.map_err(database)?;
         if mail.to.is_empty() {
-            return Err(failed("None of the addresses belongs to a member of the org".into()));
+            return Err("None of the addresses belongs to a member of the org".into());
         }
     }
-    send(outgoing).await.map_err(failed)
+    send(outgoing).await
 }
 
 #[cfg(test)]

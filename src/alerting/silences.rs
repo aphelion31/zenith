@@ -2,7 +2,7 @@
 
 use axum::{
     Json, Router,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
     routing::get,
 };
@@ -107,6 +107,7 @@ impl Silence {
             "matchers": self.matchers.0,
             "startsAt": self.starts_at,
             "endsAt": self.ends_at,
+            "updatedAt": self.starts_at,
             "createdBy": self.created_by,
             "comment": self.comment,
             "status": { "state": state },
@@ -135,22 +136,72 @@ pub async fn apply(pool: &PgPool, org_id: i64, now: DateTime<Utc>, alerts: &mut 
     Ok(())
 }
 
-pub async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Vec<Value>>, Error> {
+/// What the pages of the frontend ask for beside a silence.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+pub struct Extras {
+    accesscontrol: Option<bool>,
+    #[serde(rename = "ruleMetadata")]
+    rule_metadata: Option<bool>,
+}
+
+/// The label a silence of one rule matches on.
+const RULE_LABEL: &str = "__alert_rule_uid__";
+
+async fn detail(pool: &PgPool, me: &Session, row: &Silence, asked: &Extras) -> Result<Value, Error> {
+    let mut view = row.view(Utc::now());
+    if asked.accesscontrol == Some(true) {
+        let write = me.require_editor().is_ok();
+        view["accessControl"] = json!({ "read": true, "create": write, "write": write });
+    }
+    let rule = row.matchers.0.iter().find(|one| one.name == RULE_LABEL);
+    if let Some(rule) = rule.filter(|_| asked.rule_metadata == Some(true)) {
+        // Only of a rule in a folder the caller may see.
+        let found: Option<(String, String)> = sqlx::query_as(
+            "SELECT r.title, r.folder_uid FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
+             WHERE r.org_id = $1 AND r.uid = $2 AND access_level(NULL, f.id, $3, $4) > 0",
+        )
+        .bind(me.org_id)
+        .bind(&rule.value)
+        .bind(me.account_id)
+        .bind(&me.org_role)
+        .fetch_optional(pool)
+        .await?;
+        if let Some((title, folder)) = found {
+            view["metadata"] = json!({ "rule_uid": rule.value, "rule_title": title, "folder_uid": folder });
+        }
+    }
+    Ok(view)
+}
+
+pub async fn list(
+    me: Session,
+    State(pool): State<PgPool>,
+    Query(asked): Query<Extras>,
+) -> Result<Json<Vec<Value>>, Error> {
     let rows: Vec<Silence> = sqlx::query_as("SELECT * FROM silence WHERE org_id = $1 ORDER BY ends_at DESC, id")
         .bind(me.org_id)
         .fetch_all(&pool)
         .await?;
-    let now = Utc::now();
-    Ok(Json(rows.iter().map(|row| row.view(now)).collect()))
+    let mut found = Vec::new();
+    for row in &rows {
+        found.push(detail(&pool, &me, row, &asked).await?);
+    }
+    Ok(Json(found))
 }
 
-pub async fn read(me: Session, State(pool): State<PgPool>, Path(id): Path<String>) -> Result<Json<Value>, Error> {
+pub async fn read(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(id): Path<String>,
+    Query(asked): Query<Extras>,
+) -> Result<Json<Value>, Error> {
     let row: Option<Silence> = sqlx::query_as("SELECT * FROM silence WHERE org_id = $1 AND id = $2")
         .bind(me.org_id)
         .bind(id)
         .fetch_optional(&pool)
         .await?;
-    Ok(Json(row.ok_or(NOT_FOUND)?.view(Utc::now())))
+    Ok(Json(detail(&pool, &me, &row.ok_or(NOT_FOUND)?, &asked).await?))
 }
 
 /// Creates a silence, or changes the one named by `id`. The author is always the signed-in account.
@@ -236,6 +287,18 @@ mod tests {
         assert_eq!(status, 200, "{body}");
         let id = body["silenceID"].as_str().unwrap();
         format!("/api/alertmanager/grafana/api/v2/silence/{id}")
+    }
+
+    #[sqlx::test]
+    async fn the_pages_learn_what_they_may_do(pool: PgPool) {
+        let path = create(&pool, draft(-1, 1)).await;
+        let asked = format!("{path}?accesscontrol=true&ruleMetadata=true");
+        let found = call(&pool, "GET", &asked, Some("user"), None).await.1;
+        assert_eq!(found["accessControl"]["write"], false, "{found}");
+        let listed = call(&pool, "GET", &format!("{SILENCES}?accesscontrol=true"), ADMIN, None)
+            .await
+            .1;
+        assert_eq!(listed[0]["accessControl"]["write"], true, "{listed}");
     }
 
     #[sqlx::test]
