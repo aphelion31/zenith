@@ -16,8 +16,12 @@ use sqlx::{Connection as _, PgConnection};
 const SECRET: &str = "test-secret-test-secret-test-secret";
 
 fn ticket() -> String {
+    ticket_of("ops@example.com", "superadmin")
+}
+
+fn ticket_of(email: &str, role: &str) -> String {
     let now = SystemTime::UNIX_EPOCH.elapsed().unwrap().as_secs();
-    let claims = json!({ "email": "ops@example.com", "name": "Ops", "role": "superadmin",
+    let claims = json!({ "email": email, "name": "Ops", "role": role,
                          "exp": now + 60, "nonce": "00" });
     let payload = URL_SAFE_NO_PAD.encode(claims.to_string());
     let mut mac = Hmac::<sha2::Sha256>::new_from_slice(SECRET.as_bytes()).unwrap();
@@ -77,6 +81,9 @@ async fn the_content_of_a_grafana_arrives() {
     }
     let grants = json!({ "items": [{ "teamId": team, "permission": 2 }] });
     make("/api/folders/ops/permissions", grants).await;
+    // Closed to all but admins.
+    make("/api/folders", json!({ "uid": "secret", "title": "Secret" })).await;
+    make("/api/folders/secret/permissions", json!({ "items": [] })).await;
     make(
         "/api/datasources",
         json!({ "uid": "made", "name": "Made up", "type": "grafana-testdata-datasource", "access": "proxy" }),
@@ -166,6 +173,25 @@ async fn the_content_of_a_grafana_arrives() {
         (&grants[0]["team"], &grants[0]["permission"]),
         (&json!("Night shift"), &json!(2))
     );
+    let viewer = async |path: &str| {
+        let asked = client
+            .get(format!("{zenith}{path}"))
+            .header("x-orbit-sso", ticket_of("viewer@example.com", "user"));
+        asked.send().await.unwrap().status().as_u16()
+    };
+    // The first request makes the account.
+    assert_eq!(viewer("/api/org").await, 200);
+    let mut copied = PgConnection::connect(&format!("{}/{name}", url.rsplit_once('/').unwrap().0))
+        .await
+        .unwrap();
+    sqlx::query(
+        "UPDATE org_member SET role = 'Viewer' WHERE account_id = (SELECT id FROM account WHERE email = 'viewer@example.com')",
+    )
+    .execute(&mut copied)
+    .await
+    .unwrap();
+    let status = viewer("/api/folders/secret").await;
+    assert!(matches!(status, 403 | 404), "a viewer sees the closed folder: {status}");
     // What is changed in Zenith afterwards survives another run.
     let mut group = answer(new(Method::GET, path)).await;
     group["rules"][0]["title"] = "Changed here".into();

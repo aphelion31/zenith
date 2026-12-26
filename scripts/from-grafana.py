@@ -113,7 +113,8 @@ def permissions(source, target, known, what, path):
     """Who may do what with a folder or dashboard that was just copied. Nobody gets more here:
     a person or team that is not in Zenith is left out."""
     grants = source.call("GET", path)
-    if all(grant.get("inherited") for grant in grants):
+    # An empty list is a list too: only admins may then see it.
+    if grants and all(grant.get("inherited") for grant in grants):
         return
     items = []
     for grant in grants:
