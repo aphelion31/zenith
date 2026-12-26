@@ -98,7 +98,11 @@ fn scan(folder: &Path, prefix: &str, out: &mut BTreeSet<(String, String)>) {
                         out.insert((method.to_uppercase(), path.clone()));
                     }
                 }
-                assert!(out.len() > before, "no method read for {path} in {name}");
+                if out.len() == before {
+                    // A handler built elsewhere. Only the `/api` table needs its methods.
+                    assert!(prefix != "/api/", "no method read for {path} in {name}");
+                    out.insert(("GET".into(), path.clone()));
+                }
             }
         }
     }
@@ -462,6 +466,10 @@ pub fn filled(ids: &Value, made: &[(&str, &str, String)], path: &str) -> String 
             let Some(name) = part.strip_prefix('{').and_then(|p| p.strip_suffix('}')) else {
                 return part.to_owned();
             };
+            // A data source passes on only the resources its plugin offers.
+            if name == "*path" && path.contains("/resources/") {
+                return "api/v1/rules".to_owned();
+            }
             if let Some((.., id)) = made
                 .iter()
                 .find(|(starts, of, _)| path.starts_with(starts) && *of == name)
@@ -874,4 +882,42 @@ async fn a_route_is_closed_once_its_action_is_taken_from_the_role(pool: PgPool) 
         }
     }
     assert!(open.is_empty(), "{open:#?}");
+}
+
+/// A route outside `/api` that is in neither list would be refused to every role an org changed,
+/// without anyone having decided that.
+#[test]
+fn every_route_outside_the_api_is_listed() {
+    let mut found = BTreeSet::new();
+    scan(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), "/", &mut found);
+    let pages = table(include_str!("page_access.tsv"));
+    let missing: Vec<_> = found
+        .iter()
+        .filter(|(_, path)| !path.starts_with("/api/") && !path.starts_with("/apis"))
+        .filter(|route| !pages.contains_key(*route))
+        .filter(|(method, path)| {
+            !crate::access::basic::OUTSIDE
+                .iter()
+                .any(|(of, route, _)| of == method && route == path)
+        })
+        .collect();
+    assert!(missing.is_empty(), "add to OUTSIDE in basic.rs: {missing:?}");
+}
+
+/// The same for `/apis`, where the action is read off the path.
+#[test]
+fn every_route_under_apis_is_understood_by_the_gate() {
+    let mut found = BTreeSet::new();
+    scan(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), "/apis", &mut found);
+    let unknown: Vec<_> = found
+        .iter()
+        .filter(|(method, path)| {
+            let method = method.parse().unwrap();
+            crate::access::basic::apis(&method, path).is_none()
+        })
+        .collect();
+    assert!(
+        !found.is_empty() && unknown.is_empty(),
+        "add to apis() in basic.rs: {unknown:?}"
+    );
 }

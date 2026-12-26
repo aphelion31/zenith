@@ -32,7 +32,7 @@ fn cell(values: &Values, row: usize) -> Cell {
         Values::Number(v) => v[row].map_or(Cell::Null, Cell::Real),
         Values::Text(v) => v[row].clone().map_or(Cell::Null, Cell::Text),
         Values::Bool(v) => v[row].map_or(Cell::Null, |b| Cell::Integer(i64::from(b))),
-        Values::Nested(v) => Cell::Text(v[row].to_string()),
+        Values::Json(v) | Values::Nested(v) => Cell::Text(v[row].to_string()),
     }
 }
 

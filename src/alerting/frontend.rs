@@ -270,20 +270,29 @@ mod tests {
         let (status, found) = call(&pool, "GET", CONFIG, Some("user"), None).await;
         assert_eq!(status, 200, "{found}");
         assert!(!found.to_string().contains("hunter2"), "{found}");
-        let receiver = &found["alertmanager_config"]["receivers"][0];
+        let receivers = found["alertmanager_config"]["receivers"].as_array().unwrap();
+        // The empty contact point of the default tree is listed too.
+        let receiver = receivers.iter().find(|receiver| receiver["name"] == "ops").unwrap();
         let one = &receiver["grafana_managed_receiver_configs"][0];
         assert_eq!(
             (&receiver["name"], &one["secureFields"]["password"]),
             (&json!("ops"), &json!(true))
         );
         assert_eq!(one["settings"].get("password"), None);
-        assert_eq!(found["alertmanager_config"]["route"]["receiver"], "default");
+        assert_eq!(found["alertmanager_config"]["route"]["receiver"], "empty");
 
         let status_path = "/api/alertmanager/grafana/config/api/v1/receivers";
         let (status, found) = call(&pool, "GET", status_path, Some("user"), None).await;
         assert_eq!(status, 200, "{found}");
-        assert_eq!(found[0]["integrations"][0]["name"], "webhook");
-        assert_eq!(found[0]["integrations"][0]["lastNotifyAttempt"], "0001-01-01T00:00:00Z");
+        // The empty contact point of the default tree has no integration.
+        let ops = found
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|receiver| receiver["name"] == "ops")
+            .unwrap();
+        assert_eq!(ops["integrations"][0]["name"], "webhook");
+        assert_eq!(ops["integrations"][0]["lastNotifyAttempt"], "0001-01-01T00:00:00Z");
         let (status, found) = call(&pool, "GET", "/api/alert-notifiers?version=2", ADMIN, None).await;
         assert_eq!(status, 200);
         assert!(found.as_array().unwrap().iter().any(|one| one["type"] == "webhook"));

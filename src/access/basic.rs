@@ -20,9 +20,24 @@ use crate::{error::Error, session::Session};
 #[derive(Clone, Copy)]
 pub struct Shell;
 
+/// Routes outside `/api` that stay with a changed role. Every other page route of `page_access.tsv`
+/// is a classic page, which does not ask per action and is refused.
+pub(crate) const OUTSIDE: &[(&str, &str, &str)] = &[
+    ("GET", "/bootdata", "-:shell"),
+    ("GET", "/avatar/{hash}", "-:shell"),
+    ("GET", "/public/{*file}", "-:shell"),
+    ("GET", "/public/img/attachments/{name}", "-:open"),
+    ("POST", "/ofrep/v1/evaluate/flags", "-:shell"),
+    ("GET", "/goto/{uid}", "-:own"),
+    ("GET", "/render/d/{uid}/{slug}", "dashboards:read"),
+    ("GET", "/render/d-solo/{uid}/{slug}", "dashboards:read"),
+    ("GET", "/health", "-:open"),
+    ("GET", "/metrics", "-:open"),
+];
+
 /// Method, route as written, and the actions of the fourth column.
 static ROUTES: LazyLock<Vec<(&str, &str, &str)>> = LazyLock::new(|| {
-    include_str!("../route_access.tsv")
+    let listed = include_str!("../route_access.tsv")
         .lines()
         .filter(|line| !line.starts_with('#'))
         .filter_map(|line| {
@@ -31,8 +46,8 @@ static ROUTES: LazyLock<Vec<(&str, &str, &str)>> = LazyLock::new(|| {
             let path = column.next()?;
             let _least = column.next()?;
             Some((method, path, column.next()?))
-        })
-        .collect()
+        });
+    OUTSIDE.iter().copied().chain(listed).collect()
 });
 
 /// The role a uid such as `basic_editor` names.
@@ -83,7 +98,7 @@ pub(crate) async fn removed(pool: &PgPool, org_id: i64, role: &str) -> Result<Ha
 }
 
 /// The actions under `/apis`, from the group, the kind and the method. `None` is an unknown route.
-fn apis(method: &Method, path: &str) -> Option<String> {
+pub(crate) fn apis(method: &Method, path: &str) -> Option<String> {
     let mut parts = path
         .trim_start_matches("/apis")
         .split('/')
@@ -107,7 +122,8 @@ fn apis(method: &Method, path: &str) -> Option<String> {
             | "userstorage.grafana.app"
             | "collections.grafana.app"
             | "iam.grafana.app"
-            | "quotas.grafana.app",
+            | "quotas.grafana.app"
+            | "shorturl.grafana.app",
             _,
         ) => Some("-".into()),
         ("dashboard.grafana.app", "search") => Some("dashboards:read|folders:read".into()),
@@ -144,19 +160,18 @@ pub(crate) async fn gate(pool: &PgPool, me: &Session, parts: &Parts, removed: &[
     } else {
         &parts.method
     };
+    if parts.extensions.get::<Shell>().is_some() {
+        return Ok(());
+    }
     let actions = if path.starts_with("/apis") {
         apis(method, path)
-    } else if path.starts_with("/api/") {
+    } else {
         parts.extensions.get::<MatchedPath>().and_then(|matched| {
             ROUTES
                 .iter()
                 .find(|(of, route, _)| *of == method.as_str() && *route == matched.as_str())
                 .map(|(_, _, actions)| (*actions).to_owned())
         })
-    } else if parts.extensions.get::<Shell>().is_some() {
-        return Ok(());
-    } else {
-        None
     };
     let mut actions = actions.ok_or_else(refused)?;
     if actions.starts_with('-') {

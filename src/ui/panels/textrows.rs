@@ -18,6 +18,7 @@ fn value(field: &Field, row: usize) -> String {
         Values::Number(v) => v.get(row).copied().flatten().map(|n| n.to_string()),
         Values::Text(v) => v.get(row).cloned().flatten(),
         Values::Bool(v) => v.get(row).copied().flatten().map(|b| b.to_string()),
+        Values::Json(v) => v.get(row).map(ToString::to_string),
         Values::Nested(_) => None,
     }
     .unwrap_or_default()
@@ -67,7 +68,7 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         Values::Number(v) => v.len(),
         Values::Text(v) => v.len(),
         Values::Bool(v) => v.len(),
-        Values::Nested(v) => v.len(),
+        Values::Json(v) | Values::Nested(v) => v.len(),
     });
     let size = options["pageSize"].as_u64().filter(|n| *n > 0);
     let shown = rows.min(size.map_or(MOST, |n| (n as usize).min(MOST)));

@@ -45,6 +45,12 @@ fn escapes(path: &str) -> bool {
     decoded.split('/').any(|part| part == "." || part == "..")
 }
 
+/// The resources upstream's Prometheus plugin passes on. Anything else is refused there, and the
+/// home page reads that refusal: it counts metric names instead of the head series.
+fn offered(path: &str) -> bool {
+    reads(path) || matches!(path, "api/v1/rules" | "api/v1/status/buildinfo") || path.starts_with("api/v1/search/")
+}
+
 /// The Prometheus resources that only read, whatever the method.
 fn reads(path: &str) -> bool {
     let label = path
@@ -119,6 +125,11 @@ async fn handle(
     };
     if escapes(raw) {
         return Err(bad("The path must stay below the data source URL"));
+    }
+    if source.kind == "prometheus" && !proxied && !offered(raw) {
+        let message = "the requested resource path is not supported by this datasource";
+        let body = serde_json::json!({ "message": message });
+        return Ok((StatusCode::FORBIDDEN, axum::Json(body)).into_response());
     }
     // Loki resources are named below its API, as its plugin asks for them.
     let below = match source.kind.as_str() {

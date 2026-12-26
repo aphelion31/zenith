@@ -287,6 +287,7 @@ fn kind(values: &Values) -> &'static str {
         Values::Number(_) => "number",
         Values::Text(_) => "string",
         Values::Bool(_) => "boolean",
+        Values::Json(_) => "other",
         Values::Nested(_) => "frame",
     }
 }
@@ -324,7 +325,7 @@ fn cell(field: &Field, row: usize) -> Value {
         Values::Number(v) => json!(v.get(row).copied().flatten()),
         Values::Text(v) => json!(v.get(row).cloned().flatten()),
         Values::Bool(v) => json!(v.get(row).copied().flatten()),
-        Values::Nested(v) => v.get(row).cloned().unwrap_or_default(),
+        Values::Json(v) | Values::Nested(v) => v.get(row).cloned().unwrap_or_default(),
     }
 }
 
@@ -338,6 +339,7 @@ fn values_like(like: &Values, cells: &[Value]) -> Values {
         Values::Number(_) => numbers(cells),
         Values::Text(_) => Values::Text(cells.iter().map(|c| c.as_str().map(str::to_owned)).collect()),
         Values::Bool(_) => Values::Bool(cells.iter().map(Value::as_bool).collect()),
+        Values::Json(_) => Values::Json(cells.to_vec()),
         Values::Nested(_) => Values::Nested(cells.to_vec()),
     }
 }
@@ -390,6 +392,7 @@ fn with_fields(frame: &Frame, fields: Vec<Field>) -> Frame {
         ref_id: frame.ref_id.clone(),
         name: frame.name.clone(),
         notice: frame.notice.clone(),
+        logs: false,
         exemplar: frame.exemplar,
         fields,
     }
@@ -1169,7 +1172,7 @@ fn convert(values: &Values, to: &str) -> Result<Values, String> {
         Values::Number(v) => v.iter().map(|c| json!(c)).collect(),
         Values::Text(v) => v.iter().map(|c| json!(c)).collect(),
         Values::Bool(v) => v.iter().map(|c| json!(c)).collect(),
-        Values::Nested(v) => v.clone(),
+        Values::Json(v) | Values::Nested(v) => v.clone(),
     };
     let number = |c: &Value| match c {
         Value::Bool(b) => Some(f64::from(u8::from(*b))),

@@ -812,7 +812,7 @@ mod tests {
         setup(&pool).await;
         let found = get(&pool, ALERTS, USER).await;
         assert_eq!(found[0]["status"]["state"], "active");
-        assert_eq!(found[0]["receivers"], json!([{ "name": "default" }]));
+        assert_eq!(found[0]["receivers"], json!([{ "name": "empty" }]));
         let groups = get(&pool, &format!("{ALERTS}/groups"), USER).await;
         assert_eq!(
             groups[0]["labels"],

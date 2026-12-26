@@ -214,7 +214,7 @@ async fn firing_alerts_are_listed_with_their_contact_point_and_can_be_silenced(p
     .await
     .unwrap();
     let (_, _, html) = send(&pool, "superadmin", "/alerting/firing", None).await;
-    assert!(html.contains("sent to default") && html.contains("/alerting/silences/new?matchers="));
+    assert!(html.contains("sent to empty") && html.contains("/alerting/silences/new?matchers="));
     assert!(html.contains("host=a") && !html.contains("<full>"));
     let (_, _, html) = send(&pool, "user", "/alerting/firing", None).await;
     assert!(!html.contains("/alerting/silences/new"));
@@ -421,7 +421,7 @@ async fn mute_timings_are_written_from_typed_lists(pool: PgPool) {
 #[sqlx::test]
 async fn policies_show_what_they_inherit_and_can_be_edited(pool: PgPool) {
     let (_, _, html) = send(&pool, "user", "/alerting/policies", None).await;
-    assert!(html.contains("Every alert") && html.contains("default") && !html.contains("Add policy inside"));
+    assert!(html.contains("Every alert") && html.contains("empty") && !html.contains("Add policy inside"));
     assert_eq!(send(&pool, "user", "/alerting/policies/edit?at=", None).await.0, 403);
     api(
         &pool,
