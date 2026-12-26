@@ -29,7 +29,7 @@ rules	Resolve a missing alert series after the configured evaluations	done	src/a
 rules	Review quality score and missing-field findings	todo	src/alerting/requirements.rs::missing rejects missing fields; it does not calculate scores or list findings.
 rules	Select detect-only rather than enforced field requirements	todo	src/alerting/requirements.rs::missing enforces all configured names; it has no detect-only mode.
 rules	Assign distinct quality requirements to teams	todo	src/alerting/requirements.rs::save stores organization requirements only; team-specific policies and folder ownership are absent.
-rules	Preview annotation and label templates with query values	todo	src/ui/alerting/rule.rs::try_out previews evaluation, but does not display rendered annotation or label templates.
+rules	Preview annotation and label templates with query values	done	src/ui/alerting/rule.rs::try_out; test ui::alerting::tests::the_editor_previews_creates_and_reports_mistakes (CI 51917109580).
 rules	Bulk pause or resume all rules in a folder	todo	src/ui/alerting.rs::pause accepts one rule UID; the page has no folder-wide pause action.
 rules	Save a rule search for later	todo	src/ui/alerting.rs::list filters query parameters; it does not save searches.
 history	Inspect rule versions and restore a prior version	done	src/ui/alerting/versions.rs::restore_version; test ui::alerting::tests::rules_go_back_to_a_version_and_come_back_after_deletion
@@ -40,8 +40,8 @@ history	Filter notification history by delivery outcome	done	src/ui/alerting/sen
 history	See firing alerts and their contact point	done	src/ui/alerting/firing.rs::page_of; test ui::alerting::tests::firing_alerts_are_listed_with_their_contact_point_and_can_be_silenced
 history	Start a silence from a firing alert	done	src/ui/alerting/firing.rs::page_of; test ui::alerting::tests::firing_alerts_are_listed_with_their_contact_point_and_can_be_silenced
 history	Permanently remove a deleted rule from its recovery list	todo	src/ui/alerting/versions.rs::restore_deleted restores entries; it has no permanent-delete action.
-history	Compare any two selected versions of a rule	todo	src/ui/alerting/versions.rs::of_rule shows changes from the previous version; it has no two-version selector.
-history	Filter notification history by one alert rule	todo	src/ui/alerting/sent.rs::page_of filters receiver and outcome, not rule UID.
+history	Compare any two selected versions of a rule	done	src/ui/alerting/versions.rs::listing; test ui::alerting::tests::any_two_visible_rule_versions_can_be_compared (CI 51917109580).
+history	Filter notification history by one alert rule	done	src/ui/alerting/sent.rs::page_of; test ui::alerting::tests::sent_notifications_are_listed_only_for_folders_one_may_see (CI 51917109580).
 silences	Create a label-matcher silence	done	src/ui/alerting/silences.rs::submit; test ui::alerting::tests::silences_are_created_changed_and_ended_with_plain_forms
 silences	Edit a silence	done	src/ui/alerting/silences.rs::submit; test ui::alerting::tests::silences_are_created_changed_and_ended_with_plain_forms
 silences	End a silence early	done	src/ui/alerting/silences.rs::end; test ui::alerting::tests::silences_are_created_changed_and_ended_with_plain_forms
