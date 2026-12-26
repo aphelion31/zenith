@@ -52,8 +52,8 @@ monitoring	Track request counts by route	done	src/obs.rs::record; test obs::test
 monitoring	Send metrics to Graphite	done	src/obs.rs::graphite; test obs::tests::graphite_gets_the_metrics_under_the_prefix_at_every_interval
 monitoring	Export tracing spans to a collector	done	src/obs.rs::export; test obs::tests::spans_reach_the_collector
 monitoring	Check database health	done	src/platform.rs::health; test platform::tests::health_reports_the_database_and_only_a_superadmin_reads_settings
-monitoring	Install a ready-made server monitoring dashboard	todo	src/obs.rs::exposition emits metrics; the repo has no provisioned Zenith self-monitoring dashboard.
-monitoring	Install ready-made server health alerts	todo	src/obs.rs::exposition emits metrics; the repo has no provisioned Zenith self-monitoring alert rules.
+monitoring	Install a ready-made server monitoring dashboard	done	examples/monitoring; test provision::tests::the_monitoring_kit_of_the_repository_applies
+monitoring	Install ready-made server health alerts	done	examples/monitoring/alerting/zenith.yaml; test provision::tests::the_monitoring_kit_of_the_repository_applies
 live	Receive dashboard change notifications over a WebSocket	done	src/live.rs::Hub::listen; test live::tests::dashboard_changes_reach_those_who_may_see_the_dashboard
 live	Publish metrics to an organization live stream	done	src/live.rs::push; test live::tests::pushed_metrics_stay_in_their_org_and_need_an_editor
 live	Reject a WebSocket from another origin	done	src/live.rs::connect; test live::tests::another_origin_and_too_many_sockets_are_refused
