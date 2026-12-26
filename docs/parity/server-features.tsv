@@ -10,7 +10,7 @@ install	Restore a complete server from backup	todo	src/dashboards/trash.rs::rest
 install	Migrate an existing Grafana instance	todo	src/provision.rs imports selected dashboard and data source files; it does not migrate users, permissions and server settings together.
 install	Run multiple Zenith instances against one database with verified failover	todo	src/live.rs::Hub::listen relays events through PostgreSQL, but no multi-instance failover test or deployment manifest exists.
 install	Use NATS as a live messaging backend	todo	src/live.rs::Hub::listen subscribes to PostgreSQL notifications; it has no NATS backend.
-install	Serve HTTPS directly	done	src/tls.rs, `server.protocol`; test tls::tests::https_is_served_with_the_given_certificate
+install	Serve HTTPS directly	done	src/tls.rs, `server.protocol`; test tls::tests::https_follows_a_replaced_certificate
 admin	Run advisor checks	done	src/advisor.rs::run; test ui::admin::tests::the_advisor_finds_what_is_broken_and_links_to_it
 admin	Show advisor findings with links to fixes	done	src/ui/admin.rs::advice; test ui::admin::tests::the_advisor_finds_what_is_broken_and_links_to_it
 admin	Schedule advisor checks	todo	src/advisor.rs::run executes when requested; it has no scheduler.
@@ -42,7 +42,7 @@ security	Block link-local and metadata endpoints in outbound requests	done	src/d
 security	Log resource changes with actor and outcome	done	src/audit.rs, tests audit::tests::changes_are_recorded_with_actor_and_outcome_and_without_secrets
 security	Export structured audit records to Loki	done	auditing.loki.url, test audit::tests::records_reach_the_file_and_loki
 security	Export structured audit records to a dedicated file	done	auditing.file.path, test audit::tests::records_reach_the_file_and_loki
-security	Detect exposed service-account tokens and revoke them	todo	src/access/tokens.rs::revoke revokes a named token manually; it has no public-leak detection or automatic revocation.
+security	Detect exposed service-account tokens and revoke them	done	src/access/leaks.rs, test access::leaks::tests::an_exposed_token_is_revoked_and_told (stub scanning service)
 security	Encrypt the database key with AWS KMS	done	src/data/wrapping.rs, test data::wrapping::tests::every_provider_opens_what_it_sealed (HTTP stubs only, not tried against the service); zenith rotate-data-key
 security	Encrypt the database key with Azure Key Vault	done	src/data/wrapping.rs, test data::wrapping::tests::every_provider_opens_what_it_sealed (HTTP stubs only, not tried against the service); zenith rotate-data-key
 security	Encrypt the database key with Google Cloud KMS	done	src/data/wrapping.rs, test data::wrapping::tests::every_provider_opens_what_it_sealed (HTTP stubs only, not tried against the service); zenith rotate-data-key
@@ -57,15 +57,15 @@ monitoring	Install ready-made server health alerts	todo	src/obs.rs::exposition e
 live	Receive dashboard change notifications over a WebSocket	done	src/live.rs::Hub::listen; test live::tests::dashboard_changes_reach_those_who_may_see_the_dashboard
 live	Publish metrics to an organization live stream	done	src/live.rs::push; test live::tests::pushed_metrics_stay_in_their_org_and_need_an_editor
 live	Reject a WebSocket from another origin	done	src/live.rs::connect; test live::tests::another_origin_and_too_many_sockets_are_refused
-security	Send a webhook when a service token is exposed	todo	src/access/tokens.rs::revoke handles manual revocation, but there is no leak-detection webhook.
+security	Send a webhook when a service token is exposed	done	src/access/leaks.rs, test access::leaks::tests::an_exposed_token_is_revoked_and_told (stub scanning service)
 security	Use a HashiCorp Vault key to encrypt database credentials	done	src/data/wrapping.rs, test data::wrapping::tests::every_provider_opens_what_it_sealed (HTTP stubs only, not tried against the service); zenith rotate-data-key
 security	Rotate an encrypted data key without replacing the root key	done	src/data/wrapping.rs, test data::wrapping::tests::every_provider_opens_what_it_sealed (HTTP stubs only, not tried against the service); zenith rotate-data-key
-admin	View the server version from the command line	todo	src/platform.rs::USAGE lists serve, migrate, create-org, set-role and rotate-key; it has no version command.
-admin	List installed plugins from the command line	todo	src/platform.rs::command handles organization commands, and src/main.rs links built-in modules without a plugin registry.
+admin	View the server version from the command line	done	src/main.rs `zenith version`, src/platform.rs::version
+admin	List installed plugins from the command line	done	src/main.rs `zenith plugins`; test boot::tests::the_command_line_lists_a_plugin_to_a_line. All are built in, none is installed or removed.
 provision	Reload provisioned data sources without restarting	done	src/provision.rs::reload_datasources; test provision::tests::data_sources_are_applied_once_updated_on_change_and_never_removed
 provision	Reload provisioned dashboards without restarting	done	src/provision.rs::reload_dashboards; test provision::tests::dashboards_are_loaded_into_their_folder
 provision	Preserve manually created resources during provisioning	done	src/provision.rs::data_source; test provision::tests::an_object_made_by_hand_is_left_alone
-live	Stream Telegraf line protocol as parsed metric frames	todo	src/live.rs::push publishes non-JSON request bodies as text; it does not parse Influx line protocol into data frames.
+live	Stream Telegraf line protocol as parsed metric frames	done	src/live/lines.rs, src/live.rs::push and ::push_socket; test live::tests::line_protocol_reaches_a_panel_as_frames and ::line_protocol_is_taken_over_a_socket_from_editors_only
 live	Subscribe to data source plugin live channels	todo	src/live.rs::Viewer::may_read accepts dashboard and stream channels; it has no data source plugin channel scope.
 live	Relay live updates across nodes using Redis	todo	src/live.rs::Hub::listen relays through PostgreSQL notifications; it has no Redis live engine.
 security	Block configured hostnames for all outgoing requests	done	src/data/egress.rs, tests data::egress::tests and data::tests::denied_hosts_and_listed_headers_apply_to_data_sources
