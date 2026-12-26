@@ -801,6 +801,81 @@ mod tests {
     }
 
     #[sqlx::test]
+    async fn alert_state_metrics_are_written_to_prometheus(pool: PgPool) {
+        use std::sync::{Arc, Mutex};
+        let written = Arc::new(Mutex::new(Vec::<(String, Vec<u8>)>::new()));
+        let log = written.clone();
+        let app = axum::Router::new().fallback(move |uri: axum::http::Uri, body: axum::body::Bytes| {
+            log.lock().unwrap().push((uri.to_string(), body.to_vec()));
+            async { axum::http::StatusCode::NO_CONTENT }
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        assert_eq!(
+            call(
+                &pool,
+                "POST",
+                "/api/folders",
+                ADMIN,
+                Some(json!({"uid":"infra", "title":"Infra"}))
+            )
+            .await
+            .0,
+            200
+        );
+        let source = call(
+            &pool,
+            "POST",
+            "/api/datasources",
+            ADMIN,
+            Some(json!({"name":"Prom", "type":"prometheus", "access":"proxy", "url":url})),
+        )
+        .await
+        .1;
+        let uid = source["datasource"]["uid"].as_str().unwrap();
+        for (key, value) in [
+            ("unified_alerting.state_history.backend", "prometheus"),
+            ("unified_alerting.state_history.prometheus_target_datasource_uid", uid),
+        ] {
+            sqlx::query("INSERT INTO server_setting (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = excluded.value")
+                .bind(key).bind(value).execute(&pool).await.unwrap();
+        }
+        let testdata = call(
+            &pool,
+            "POST",
+            "/api/datasources",
+            ADMIN,
+            Some(json!({"name":"Test", "type":"testdata", "access":"proxy"})),
+        )
+        .await
+        .1;
+        let query_uid = testdata["datasource"]["uid"].as_str().unwrap();
+        let rule = json!({"uid":"load", "folderUID":"infra", "ruleGroup":"cpu", "title":"Load", "condition":"A", "for":"0s", "labels":{"team":"ops"}, "data":[{"refId":"A", "datasourceUid":query_uid, "relativeTimeRange":{"from":600,"to":0}, "model":{"scenarioId":"csv_metric_values", "stringInput":"1"}}]});
+        assert_eq!(
+            call(&pool, "POST", "/api/v1/provisioning/alert-rules", ADMIN, Some(rule))
+                .await
+                .0,
+            201
+        );
+        tick(&pool, "2026-12-24T07:00:00Z".parse().unwrap()).await.unwrap();
+        let found = written.lock().unwrap();
+        assert_eq!((found.len(), found[0].0.as_str()), (1, "/api/v1/write"));
+        let text = String::from_utf8_lossy(&found[0].1);
+        for part in [
+            "GRAFANA_ALERTS",
+            "grafana_rule_uid",
+            "load",
+            "alertstate",
+            "firing",
+            "team",
+            "ops",
+        ] {
+            assert!(text.contains(part), "missing {part}");
+        }
+    }
+
+    #[sqlx::test]
     async fn a_recording_rule_stores_its_result_as_a_metric(pool: PgPool) {
         use std::sync::{Arc, Mutex};
         let written = Arc::new(Mutex::new(Vec::<(String, Vec<u8>)>::new()));
