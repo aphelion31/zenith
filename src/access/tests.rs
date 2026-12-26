@@ -1539,3 +1539,64 @@ async fn a_folder_scoped_role_silences_the_rules_of_that_folder_only(pool: PgPoo
     assert_eq!(status(&pool, "DELETE", &end(&theirs), USER, Value::Null).await, 403);
     assert_eq!(status(&pool, "DELETE", &end(&made), USER, Value::Null).await, 200);
 }
+
+#[sqlx::test]
+async fn reading_silences_taken_away_is_not_given_back_by_a_permission_elsewhere(pool: PgPool) {
+    let id = viewer(&pool).await;
+    root(&pool, "POST", "/api/folders", json!({ "uid": "a", "title": "a" })).await;
+    let give = json!({ "items": [{ "userId": id, "permission": 2 }] });
+    root(&pool, "POST", "/api/folders/a/permissions", give).await;
+    let silences = "/api/alertmanager/grafana/api/v2/silences";
+    assert_eq!(status(&pool, "GET", silences, USER, Value::Null).await, 200);
+    take(
+        &pool,
+        "viewer",
+        &["alert.silences:read", "alert.instances.external:read"],
+    )
+    .await;
+    assert_eq!(status(&pool, "GET", silences, USER, Value::Null).await, 403);
+}
+
+#[sqlx::test]
+async fn a_silence_offers_what_its_folder_role_or_the_org_role_still_allows(pool: PgPool) {
+    let id = viewer(&pool).await;
+    let source = json!({ "uid": "one", "name": "one", "type": "prometheus", "url": "http://127.0.0.1:1",
+        "access": "proxy" });
+    root(&pool, "POST", "/api/datasources", source).await;
+    root(&pool, "POST", "/api/folders", json!({ "uid": "a", "title": "a" })).await;
+    let rules = "/api/v1/provisioning/alert-rules";
+    assert_eq!(status(&pool, "POST", rules, ROOT, rule_in("a")).await, 201);
+    let silence = json!({ "matchers": [{ "name": "__alert_rule_uid__", "value": "in-a" }],
+        "startsAt": "2030-01-01T00:00:00Z", "endsAt": "2031-01-01T00:00:00Z", "comment": "work" });
+    let silences = "/api/alertmanager/grafana/api/v2/silences";
+    let made = root(&pool, "POST", silences, silence).await;
+    let one = format!(
+        "/api/alertmanager/grafana/api/v2/silence/{}?accesscontrol=true",
+        made["silenceID"].as_str().unwrap()
+    );
+    let may = |of: Value| {
+        [
+            of["accessControl"]["create"] == true,
+            of["accessControl"]["write"] == true,
+        ]
+    };
+    assert_eq!(may(call(&pool, "GET", &one, USER, None).await.1), [false; 2]);
+
+    let role = json!({ "name": "quiet", "uid": "quiet", "permissions": [
+        { "action": "alert.silences:create", "scope": "folders:uid:a" },
+        { "action": "alert.silences:write", "scope": "folders:uid:a" }] });
+    root(&pool, "POST", "/api/access-control/roles", role).await;
+    let given = format!("/api/access-control/users/{id}/roles");
+    root(&pool, "POST", &given, json!({ "roleUid": "quiet" })).await;
+    assert_eq!(may(call(&pool, "GET", &one, USER, None).await.1), [true; 2]);
+
+    // An Editor who lost both is offered neither, without the role of the folder.
+    root(&pool, "DELETE", &format!("{given}/quiet"), Value::Null).await;
+    sqlx::query("UPDATE org_member SET role = 'Editor' WHERE account_id = $1")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    take(&pool, "editor", &["alert.silences:create", "alert.silences:write"]).await;
+    assert_eq!(may(call(&pool, "GET", &one, USER, None).await.1), [false; 2]);
+}

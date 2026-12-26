@@ -152,7 +152,7 @@ const RULE_LABEL: &str = "__alert_rule_uid__";
 async fn detail(pool: &PgPool, me: &Session, row: &Silence, asked: &Extras) -> Result<Value, Error> {
     let mut view = row.view(Utc::now());
     if asked.accesscontrol == Some(true) {
-        let may = async |action| crate::access::editor_or(me, pool, action).await.is_ok();
+        let may = async |action| permit(pool, me, action, &row.matchers.0).await.is_ok();
         let (create, write) = (may("alert.silences:create").await, may("alert.silences:write").await);
         view["accessControl"] = json!({ "read": true, "create": create, "write": write });
     }

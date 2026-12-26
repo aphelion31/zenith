@@ -134,6 +134,20 @@ fn owner(org_id: i64, id: &str) -> String {
     format!("plugin:{org_id}:{id}")
 }
 
+/// Whether the org turned the plugin on, and its settings with the secrets opened.
+pub(crate) async fn stored(pool: &PgPool, org_id: i64, id: &str, key: &Key) -> Result<(bool, Value, Secrets), Error> {
+    let found: Option<(bool, Value, Vec<u8>)> =
+        sqlx::query_as("SELECT enabled, json_data, secrets FROM plugin_setting WHERE org_id = $1 AND plugin_id = $2")
+            .bind(org_id)
+            .bind(id)
+            .fetch_optional(pool)
+            .await?;
+    Ok(match found {
+        Some((enabled, data, sealed)) => (enabled, data, key.open(&owner(org_id, id), &sealed)?),
+        None => (false, json!({}), Secrets::new()),
+    })
+}
+
 /// One installed plugin with the settings of the org. The secrets are only named.
 pub(crate) async fn settings(pool: &PgPool, policy: &Policy, org_id: i64, id: &str, key: &Key) -> Result<Value, Error> {
     let mut plugin = installed(pool, policy, org_id)
@@ -141,16 +155,7 @@ pub(crate) async fn settings(pool: &PgPool, policy: &Policy, org_id: i64, id: &s
         .into_iter()
         .find(|plugin| plugin["id"] == id)
         .ok_or(Error::new(StatusCode::NOT_FOUND, "Plugin not found"))?;
-    let stored: Option<(Value, Vec<u8>)> =
-        sqlx::query_as("SELECT json_data, secrets FROM plugin_setting WHERE org_id = $1 AND plugin_id = $2")
-            .bind(org_id)
-            .bind(id)
-            .fetch_optional(pool)
-            .await?;
-    let (json_data, secrets) = match stored {
-        Some((data, sealed)) => (data, key.open(&owner(org_id, id), &sealed)?),
-        None => (json!({}), Secrets::new()),
-    };
+    let (_, json_data, secrets) = stored(pool, org_id, id, key).await?;
     plugin["jsonData"] = json_data;
     plugin["secureJsonFields"] = secrets
         .keys()

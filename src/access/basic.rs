@@ -151,9 +151,10 @@ fn per_object(action: &str) -> bool {
         || by_folder_scope(action)
 }
 
-/// Actions a role can name on one folder, which the handler decides.
+/// Actions a role can name on one folder, which the handler decides. Reading silences is not one:
+/// the handlers that list them do not filter by folder.
 fn by_folder_scope(action: &str) -> bool {
-    action.starts_with("alert.rules:") || action.starts_with("alert.silences:")
+    action.starts_with("alert.rules:") || matches!(action, "alert.silences:create" | "alert.silences:write")
 }
 
 fn refused() -> Error {
