@@ -198,7 +198,8 @@ async fn query(
             } else {
                 "It did not arrive".into()
             };
-            entries.push(json!({"uuid":id.to_string(),"timestamp":at,"pipelineTime":at,"integrationIndex":integration_index,"receiver":receiver,"integration":integration,"status":status,"outcome":outcome,"error":error,"alertCount":visible.len(),"alerts":[],"ruleUIDs":rules,"groupLabels":group_labels,"groupKey":group_key,"duration":duration,"retry":retry}));
+            let pipeline_time = at - chrono::Duration::nanoseconds(duration.unwrap_or_default());
+            entries.push(json!({"uuid":id.to_string(),"timestamp":at,"pipelineTime":pipeline_time,"integrationIndex":integration_index,"receiver":receiver,"integration":integration,"status":status,"outcome":outcome,"error":error,"alertCount":visible.len(),"alerts":[],"ruleUIDs":rules,"groupLabels":group_labels,"groupKey":group_key,"duration":duration,"retry":retry}));
         }
     }
     let counts = match kind {

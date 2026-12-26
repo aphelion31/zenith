@@ -500,12 +500,13 @@ where
     let error = outcome.as_ref().err().map_or("", String::as_str);
     // The message is out by now: failing here would send it again.
     let duration_ns = i64::try_from(started.elapsed().as_nanos()).unwrap_or(i64::MAX);
+    let finished = now + chrono::TimeDelta::nanoseconds(duration_ns);
     if let Err(problem) = deliveries::record(
         pool,
         stored.org_id,
         &stored.integration,
         &note,
-        now,
+        finished,
         error,
         deliveries::Attempt {
             group_key: &stored.key,

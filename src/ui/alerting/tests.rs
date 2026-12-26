@@ -666,6 +666,18 @@ async fn sent_notifications_are_listed_only_for_folders_one_may_see(pool: PgPool
     let listed = crate::tests::call(&pool, "POST", listing, ADMIN, Some(json!({}))).await;
     assert_eq!(listed.0, 200);
     assert_eq!(listed.1["entries"].as_array().unwrap().len(), 1);
+    let entry = &listed.1["entries"][0];
+    let timestamp = entry["timestamp"]
+        .as_str()
+        .unwrap()
+        .parse::<chrono::DateTime<chrono::Utc>>()
+        .unwrap();
+    let pipeline = entry["pipelineTime"]
+        .as_str()
+        .unwrap()
+        .parse::<chrono::DateTime<chrono::Utc>>()
+        .unwrap();
+    assert_eq!((timestamp - pipeline).num_nanoseconds(), Some(10));
     let filtered = json!({"groupLabels":[{"label":"team","type":"=","value":"ops"}]});
     assert_eq!(
         crate::tests::call(&pool, "POST", listing, ADMIN, Some(filtered.clone()))
