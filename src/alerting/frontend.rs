@@ -4,12 +4,25 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use axum::{Json, Router, extract::State, http::header, response::IntoResponse, routing::get};
+use axum::{
+    Json, Router,
+    extract::State,
+    http::header,
+    response::IntoResponse,
+    routing::{get, post},
+};
 use chrono::{DateTime, SecondsFormat, Utc};
+use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use sqlx::PgPool;
 
-use super::{contact_points, mute_timings, policies, templates};
+use super::{
+    contact_points, mute_timings,
+    notification::{Alert, Notification, Status},
+    policies,
+    routing::Labels,
+    send, templates,
+};
 use crate::{AppState, error::Error, session::Session};
 
 /// The fields of each contact point type this server can send. A `secure` one is a credential.
@@ -20,6 +33,123 @@ pub fn router() -> Router<AppState> {
         .route("/api/alert-notifiers", get(notifiers))
         .route("/api/alertmanager/grafana/config/api/v1/alerts", get(configuration))
         .route("/api/alertmanager/grafana/config/api/v1/receivers", get(deliveries))
+        .route("/api/alertmanager/grafana/config/api/v1/templates/test", post(preview))
+}
+
+/// An alert made up for a test or a preview.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+pub struct Sample {
+    labels: Sent,
+    annotations: Sent,
+}
+
+/// Labels come as a map from the contact point test and as key and value pairs from the preview.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Sent {
+    Map(Labels),
+    Pairs(Vec<Pair>),
+}
+
+#[derive(Deserialize)]
+struct Pair {
+    key: String,
+    value: String,
+}
+
+impl Default for Sent {
+    fn default() -> Self {
+        Self::Map(Labels::new())
+    }
+}
+
+impl Sent {
+    fn labels(self) -> Labels {
+        match self {
+            Self::Map(map) => map,
+            Self::Pairs(pairs) => pairs.into_iter().map(|pair| (pair.key, pair.value)).collect(),
+        }
+    }
+}
+
+/// The message these alerts would make, firing now.
+pub fn sample(receiver: &str, alerts: Vec<Sample>) -> Notification {
+    let alerts: Vec<Alert> = alerts
+        .into_iter()
+        .map(|one| {
+            let mut labels = one.labels.labels();
+            labels.entry("alertname".into()).or_insert_with(|| "TestAlert".into());
+            Alert {
+                status: Status::Firing,
+                labels,
+                annotations: one.annotations.labels(),
+                starts_at: Utc::now(),
+                ends_at: None,
+                value: None,
+                fingerprint: "test".into(),
+                url: String::new(),
+            }
+        })
+        .collect();
+    let first = alerts.first();
+    Notification {
+        receiver: receiver.to_owned(),
+        status: Status::Firing,
+        group_labels: first.map(|one| one.labels.clone()).unwrap_or_default(),
+        common_labels: first.map(|one| one.labels.clone()).unwrap_or_default(),
+        common_annotations: first.map(|one| one.annotations.clone()).unwrap_or_default(),
+        alerts,
+        url: String::new(),
+        image: None,
+    }
+}
+
+#[derive(Deserialize)]
+struct Preview {
+    name: String,
+    template: String,
+    #[serde(default)]
+    alerts: Vec<Sample>,
+}
+
+/// The names a template group defines.
+fn defined(source: &str) -> Vec<&str> {
+    source
+        .split("{{")
+        .filter_map(|action| {
+            let rest = action.trim_start_matches('-').trim_start().strip_prefix("define")?;
+            rest.trim_start()
+                .strip_prefix('"')?
+                .split_once('"')
+                .map(|(name, _)| name)
+        })
+        .collect()
+}
+
+/// What each template of an unsaved group would render.
+async fn preview(me: Session, State(pool): State<PgPool>, Json(new): Json<Preview>) -> Result<Json<Value>, Error> {
+    me.require_editor()?;
+    let mut library = templates::library(&pool, me.org_id).await?;
+    library.retain(|(name, _)| *name != new.name);
+    library.push((new.name.clone(), new.template.clone()));
+    let data = send::template_data(&sample("preview", new.alerts));
+    let names = defined(&new.template);
+    let wanted: Vec<(&str, String)> = match names.is_empty() {
+        true => vec![(new.name.as_str(), new.template.clone())],
+        false => names
+            .into_iter()
+            .map(|name| (name, format!("{{{{ template \"{name}\" . }}}}")))
+            .collect(),
+    };
+    let (mut results, mut errors) = (Vec::new(), Vec::new());
+    for (name, source) in wanted {
+        match templates::render_with(&library, &source, &data) {
+            Ok(text) => results.push(json!({ "name": name, "text": text })),
+            Err(problem) => errors.push(json!({ "name": name, "message": problem, "kind": "execution_error" })),
+        }
+    }
+    Ok(Json(json!({ "results": results, "errors": errors })))
 }
 
 async fn notifiers(_me: Session) -> impl IntoResponse {
@@ -118,6 +248,17 @@ mod tests {
                 assert!(send::secret_settings(kind).contains(&kept), "{kind} {name}");
             }
         }
+    }
+
+    #[sqlx::test]
+    async fn a_template_can_be_previewed(pool: PgPool) {
+        let body = json!({ "name": "mine", "template": "{{ define \"hi\" }}{{ .Status }}{{ end }}",
+            "alerts": [{ "labels": [{ "key": "team", "value": "db" }], "annotations": [] }] });
+        let path = "/api/alertmanager/grafana/config/api/v1/templates/test";
+        let (status, found) = call(&pool, "POST", path, ADMIN, Some(body.clone())).await;
+        assert_eq!(status, 200, "{found}");
+        assert_eq!(found["results"], json!([{ "name": "hi", "text": "firing" }]), "{found}");
+        assert_eq!(call(&pool, "POST", path, Some("user"), Some(body)).await.0, 403);
     }
 
     #[sqlx::test]
