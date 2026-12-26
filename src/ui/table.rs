@@ -290,7 +290,7 @@ fn length(values: &Values) -> usize {
         Values::Number(v) => v.len(),
         Values::Text(v) => v.len(),
         Values::Bool(v) => v.len(),
-        Values::Nested(v) => v.len(),
+        Values::Json(v) | Values::Nested(v) => v.len(),
     }
 }
 
