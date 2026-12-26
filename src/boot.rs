@@ -508,6 +508,9 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
             *result.pointer_mut(pointer).unwrap() = value.into();
         }
     }
+    if let Some(target) = crate::platform::stored(pool, "recording_rules.default_datasource_uid").await {
+        result["unifiedAlerting"]["defaultRecordingRulesTargetDatasourceUID"] = target.into();
+    }
     if let Some(backend) = crate::platform::stored(pool, "unified_alerting.state_history.backend").await {
         result["unifiedAlerting"]["alertStateHistoryBackend"] = backend.into();
     }
@@ -1170,6 +1173,7 @@ mod tests {
             ("unified_alerting.state_history.primary", "annotations"),
             ("unified_alerting.state_history.prometheus_metric_name", "CUSTOM_ALERTS"),
             ("recording_rules.enabled", "false"),
+            ("recording_rules.default_datasource_uid", "metrics-target"),
             ("date_formats.full_date", "DD/MM/YYYY"),
             ("date_formats.interval_day", "DD/MM"),
             ("date_formats.default_timezone", "UTC"),
@@ -1204,6 +1208,10 @@ mod tests {
                 "CUSTOM_ALERTS"
             );
             assert_eq!(settings["unifiedAlerting"]["recordingRulesEnabled"], false);
+            assert_eq!(
+                settings["unifiedAlerting"]["defaultRecordingRulesTargetDatasourceUID"],
+                "metrics-target"
+            );
             assert_eq!(settings["dateFormats"]["fullDate"], "DD/MM/YYYY");
             assert_eq!(settings["dateFormats"]["interval"]["day"], "DD/MM");
             assert_eq!(settings["dateFormats"]["defaultTimezone"], "UTC");
