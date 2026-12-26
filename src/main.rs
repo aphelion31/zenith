@@ -157,6 +157,18 @@ fn logging(settings: &platform::Settings) -> anyhow::Result<Box<dyn tracing::Sub
 async fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    // Answered from the binary and its files alone: no settings, no database.
+    match args.as_slice() {
+        ["version" | "--version" | "-v"] => {
+            println!("{}", platform::version());
+            return Ok(());
+        }
+        ["plugins"] => {
+            println!("{}", boot::plugin_list());
+            return Ok(());
+        }
+        _ => {}
+    }
     let env = |name: &str| std::env::var(name).ok();
     let settings = platform::read(env)?;
     logging(&settings)?.init();
@@ -249,6 +261,7 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(provision::watch(pool.clone(), secret.clone()));
     tokio::spawn(git_sync::run(pool.clone()));
     tokio::spawn(secure::run(pool.clone()));
+    access::leaks::start(&pool, &settings);
     let (notes, kept) = (pool.clone(), settings.clone());
     tokio::spawn(async move {
         let mut clock = tokio::time::interval(std::time::Duration::from_secs(600));
