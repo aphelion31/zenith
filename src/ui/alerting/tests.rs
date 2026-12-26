@@ -664,6 +664,19 @@ async fn sent_notifications_are_listed_only_for_folders_one_may_see(pool: PgPool
     let listed = crate::tests::call(&pool, "POST", listing, ADMIN, Some(json!({}))).await;
     assert_eq!(listed.0, 200);
     assert_eq!(listed.1["entries"].as_array().unwrap().len(), 1);
+    let filtered = json!({"groupLabels":[{"label":"team","type":"=","value":"ops"}]});
+    assert_eq!(
+        crate::tests::call(&pool, "POST", listing, ADMIN, Some(filtered.clone()))
+            .await
+            .0,
+        422
+    );
+    assert_eq!(
+        crate::tests::call(&pool, "POST", listing, Some("user"), Some(filtered))
+            .await
+            .0,
+        403
+    );
     let counts = crate::tests::call(&pool, "POST", listing, ADMIN, Some(json!({"type":"counts"}))).await;
     assert_eq!(counts.1["counts"][0]["count"], 1);
     let (_, _, html) = send(&pool, "superadmin", "/alerting/notifications", None).await;

@@ -123,8 +123,26 @@ async fn query(
     };
     let group_matchers = compile(req.group_labels)?;
     let label_matchers = compile(req.labels)?;
-    let rows: Vec<Row> = sqlx::query_as("WITH seen AS (SELECT r.uid FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid WHERE r.org_id = $1 AND access_level(NULL, f.id, $2, $3) > 0) SELECT h.id, h.at, h.receiver, COALESCE(c.kind, ''), h.status, a.alerts, h.error, h.group_labels, h.group_key, h.duration_ns, h.retry FROM notification_history h LEFT JOIN contact_point c ON c.org_id = h.org_id AND c.uid = h.integration CROSS JOIN LATERAL (SELECT jsonb_agg(x) AS alerts FROM jsonb_array_elements(h.alerts) x WHERE ($3 = 'Admin' OR split_part(x ->> 'url', '/alerting/rules/', 2) IN (SELECT uid FROM seen)) AND ($8::text IS NULL OR split_part(x ->> 'url', '/alerting/rules/', 2) = $8)) a WHERE h.org_id = $1 AND ($4::timestamptz IS NULL OR h.at >= $4) AND ($5::timestamptz IS NULL OR h.at <= $5) AND a.alerts IS NOT NULL AND ($6::text IS NULL OR h.receiver = $6) AND ($7::text IS NULL OR h.status = $7) AND ($9::text IS NULL OR (h.error = '') = ($9 = 'success')) ORDER BY h.at DESC, h.id DESC LIMIT 10000")
+    let rows: Vec<Row> = sqlx::query_as("WITH seen AS (SELECT r.uid FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid WHERE r.org_id = $1 AND access_level(NULL, f.id, $2, $3) > 0) SELECT h.id, h.at, h.receiver, COALESCE(c.kind, ''), h.status, a.alerts, h.error, h.group_labels, h.group_key, h.duration_ns, h.retry FROM notification_history h LEFT JOIN contact_point c ON c.org_id = h.org_id AND c.uid = h.integration CROSS JOIN LATERAL (SELECT jsonb_agg(x) AS alerts FROM jsonb_array_elements(h.alerts) x WHERE ($3 = 'Admin' OR split_part(x ->> 'url', '/alerting/rules/', 2) IN (SELECT uid FROM seen)) AND ($8::text IS NULL OR split_part(x ->> 'url', '/alerting/rules/', 2) = $8)) a WHERE h.org_id = $1 AND ($4::timestamptz IS NULL OR h.at >= $4) AND ($5::timestamptz IS NULL OR h.at <= $5) AND a.alerts IS NOT NULL AND ($6::text IS NULL OR h.receiver = $6) AND ($7::text IS NULL OR h.status = $7) AND ($9::text IS NULL OR (h.error = '') = ($9 = 'success')) ORDER BY h.at DESC, h.id DESC LIMIT 10001")
         .bind(me.org_id).bind(me.account_id).bind(&me.org_role).bind(req.from).bind(req.to).bind(&req.receiver).bind(&req.status).bind(&req.rule_uid).bind(&req.outcome).fetch_all(&pool).await?;
+    if rows.len() > 10000 {
+        return Err(Error::new(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "Notification history query exceeds 10000 attempts; narrow the time range",
+        ));
+    }
+    if !group_matchers.is_empty() && me.require_org_admin().is_err() {
+        return Err(Error::new(
+            StatusCode::FORBIDDEN,
+            "Group label filters require administrator access",
+        ));
+    }
+    if !group_matchers.is_empty() && rows.iter().any(|row| row.7.is_none()) {
+        return Err(Error::new(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "Older notification attempts do not contain group labels",
+        ));
+    }
     let mut entries = Vec::new();
     let mut buckets = std::collections::BTreeMap::<i64, i64>::new();
     let mut count = 0;
@@ -132,10 +150,6 @@ async fn query(
         let visible = alerts.as_array().ok_or(INVALID)?;
         let labels: super::routing::Labels =
             serde_json::from_value(group_labels.clone().unwrap_or(json!({}))).map_err(|_| INVALID)?;
-        // Group labels can reveal an inaccessible alert. Require access to the whole notification.
-        if !group_matchers.is_empty() && (group_labels.is_none() || me.require_org_admin().is_err()) {
-            continue;
-        }
         if !group_matchers.iter().all(|m| m.accepts(&labels)) {
             continue;
         }
