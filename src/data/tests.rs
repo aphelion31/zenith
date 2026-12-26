@@ -1118,8 +1118,16 @@ async fn a_trace_is_looked_up_within_a_time_when_its_source_says_so(pool: PgPool
 #[sqlx::test]
 async fn grafana_api_obeys_the_requesters_permissions_and_stays_local(pool: PgPool) {
     let uid = create(&pool, json!({ "name": "Sample", "type": "testdata" })).await;
+    let _ = create(
+        &pool,
+        json!({ "name": "Private source", "uid": "private-source", "type": "testdata" }),
+    )
+    .await;
+    sqlx::query("INSERT INTO resource_acl (org_id, kind, resource_id, builtin, permission) SELECT org_id, 'datasources', id, 'Admin', 4 FROM data_source WHERE uid = $1")
+        .bind("private-source").execute(&pool).await.unwrap();
     for (role, path, expected) in [
-        ("superadmin", "users", 200),
+        ("superadmin", "datasources", 200),
+        ("user", "datasources", 200),
         ("user", "users", 400),
         ("superadmin", "https://example.com/", 400),
         ("superadmin", "../health", 400),
@@ -1129,6 +1137,10 @@ async fn grafana_api_obeys_the_requesters_permissions_and_stays_local(pool: PgPo
         }] });
         let (status, out) = call(&pool, "POST", "/api/ds/query", Some(role), Some(body)).await;
         assert_eq!(status, expected, "{role} {path}: {out}");
+        if path == "datasources" {
+            let cells = values(&out, "A").to_string();
+            assert_eq!(cells.contains("private-source"), role == "superadmin", "{out}");
+        }
     }
 }
 
