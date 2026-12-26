@@ -761,8 +761,52 @@ async fn sent_notifications_are_listed_only_for_folders_one_may_see(pool: PgPool
     )
     .await;
     assert_eq!(bad.0, 400);
+    let by = json!({"type":"counts", "groupBy":{"receiver":true,"outcome":true,"ruleUID":true}});
+    let grouped = crate::tests::call(&pool, "POST", listing, ADMIN, Some(by.clone())).await;
+    assert_eq!(grouped.0, 200, "{}", grouped.1);
+    assert_eq!(
+        grouped.1["counts"],
+        json!([{"receiver":"ops","outcome":"error","ruleUID":"full","count":1,"values":[]}])
+    );
     let counts = crate::tests::call(&pool, "POST", listing, ADMIN, Some(json!({"type":"counts"}))).await;
     assert_eq!(counts.1["counts"][0]["count"], 1);
+    // More attempts than one page of memory would hold, all of them counted.
+    let many = sqlx::query(
+        "INSERT INTO notification_history (org_id, at, receiver, integration, status, alerts, error)
+         SELECT org_id, at, receiver, integration, status, alerts, error
+         FROM notification_history, generate_series(1, 10001) WHERE id = $1",
+    )
+    .bind(id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert_eq!(many.rows_affected(), 10001);
+    let total = crate::tests::call(&pool, "POST", listing, ADMIN, Some(json!({"type":"counts"}))).await;
+    assert_eq!(total.1["counts"][0]["count"], 10002, "{}", total.1);
+    sqlx::query("DELETE FROM notification_history WHERE id <> $1")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    // An attempt with an alert one may not see is in no count and names no group.
+    sqlx::query(
+        "INSERT INTO notification_history (org_id, at, receiver, integration, status, alerts, error)
+         SELECT org_id, at, 'hidden', integration, status,
+             alerts || '[{\"status\":\"firing\",\"labels\":{},\"url\":\"/alerting/rules/elsewhere\"}]', error
+         FROM notification_history WHERE id = $1",
+    )
+    .bind(id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let seen = crate::tests::call(&pool, "POST", listing, Some("user"), Some(by)).await;
+    assert_eq!(seen.1["counts"][0]["count"], 1, "{}", seen.1);
+    assert!(!seen.1.to_string().contains("hidden") && !seen.1.to_string().contains("elsewhere"));
+    sqlx::query("DELETE FROM notification_history WHERE id <> $1")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
     let visible = crate::tests::call(&pool, "POST", listing, Some("user"), Some(json!({}))).await;
     assert_eq!(visible.0, 200);
     assert_eq!(visible.1["entries"].as_array().unwrap().len(), 1);
@@ -801,6 +845,28 @@ async fn sent_notifications_are_listed_only_for_folders_one_may_see(pool: PgPool
         html.contains("Nothing was sent") && !html.contains("10.0.0.1"),
         "{html}"
     );
+    // Reading rules taken from the basic role: the attempt is in no count and names no group.
+    for role in ["Editor", "Admin"] {
+        sqlx::query("UPDATE org_member SET role = $1 WHERE account_id = (SELECT id FROM account WHERE email = 'user@example.com')")
+            .bind(role)
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO basic_role_removed (org_id, role, action)
+             SELECT org_id, $1, 'alert.rules:read' FROM notification_history LIMIT 1",
+        )
+        .bind(role)
+        .execute(&pool)
+        .await
+        .unwrap();
+        let by = json!({"type":"counts", "groupBy":{"receiver":true,"ruleUID":true}});
+        let counts = crate::tests::call(&pool, "POST", listing, Some("user"), Some(by)).await;
+        assert_eq!(counts.0, 200, "{role}: {}", counts.1);
+        assert_eq!(counts.1["counts"], json!([{"count":0,"values":[]}]), "{role}");
+        let entries = crate::tests::call(&pool, "POST", listing, Some("user"), Some(json!({}))).await;
+        assert_eq!(entries.1["entries"], json!([]), "{role}");
+    }
 }
 
 #[sqlx::test]
