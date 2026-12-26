@@ -73,7 +73,8 @@ impl Server {
 
 /// Waits until every rule was last evaluated after `since`, on the clock of the database.
 async fn all_evaluated_after(database: &mut PgConnection, since: &str) {
-    for _ in 0..900 {
+    // A rule the dead server had claimed stays claimed until that runs out, about 4.5 minutes.
+    for _ in 0..4000 {
         let behind: i64 = sqlx::query_scalar(
             "SELECT count(*) FROM alert_rule WHERE evaluated_at IS NULL OR evaluated_at <= $1::timestamptz",
         )
