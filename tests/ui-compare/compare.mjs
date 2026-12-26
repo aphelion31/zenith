@@ -105,7 +105,7 @@ try {
                     }
                   });
                   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-                  while (walker.nextNode()) walker.currentNode.nodeValue = walker.currentNode.nodeValue.replace(/Grafana/g, 'Zenith');
+                  while (walker.nextNode()) walker.currentNode.nodeValue = walker.currentNode.nodeValue.replace(/Grafana(?!\.com)/g, 'Zenith');
                 });
                 await page.evaluate(() => Promise.all([...document.images].map((img) => img.decode().catch(() => {}))));
               }

@@ -19,7 +19,10 @@ use super::{
 };
 use crate::{AppState, error::Error, session::Session};
 
+/// What an org without a saved tree used to send to, and still does when it made this contact point.
 const DEFAULT_RECEIVER: &str = "default";
+/// The contact point of a new org, which has no integrations and so tells nobody.
+pub const EMPTY_RECEIVER: &str = "empty";
 const MAX_DEPTH: usize = 16;
 const GROUP_BY: [&str; 2] = ["grafana_folder", "alertname"];
 const WAIT: i64 = 30;
@@ -132,8 +135,9 @@ impl Policy {
     /// Refuses contact points and mute timings the org does not have.
     pub async fn check_names(&self, pool: &PgPool, org_id: i64) -> Result<(), Error> {
         for name in self.receivers() {
-            // The default tree names this one before anybody has made it.
-            if name != DEFAULT_RECEIVER && !contact_points::exists(pool, org_id, name).await? {
+            // A default tree names these before anybody has made them.
+            if name != DEFAULT_RECEIVER && name != EMPTY_RECEIVER && !contact_points::exists(pool, org_id, name).await?
+            {
                 return Err(Error::new(StatusCode::BAD_REQUEST, "This contact point does not exist"));
             }
         }
@@ -231,7 +235,18 @@ pub async fn load(pool: &PgPool, org_id: i64) -> Result<Policy, sqlx::Error> {
             .bind(org_id)
             .fetch_optional(pool)
             .await?;
-    Ok(tree.map_or_else(Policy::fallback, |tree| tree.0))
+    if let Some(tree) = tree {
+        return Ok(tree.0);
+    }
+    // An org that relies on its own contact point called "default" keeps sending to it.
+    if contact_points::exists(pool, org_id, DEFAULT_RECEIVER).await? {
+        return Ok(Policy::fallback());
+    }
+    Ok(Policy {
+        receiver: EMPTY_RECEIVER.into(),
+        group_by: GROUP_BY.map(String::from).to_vec(),
+        ..Policy::default()
+    })
 }
 
 async fn load_named(pool: &PgPool, org_id: i64, name: &str) -> Result<Option<Policy>, sqlx::Error> {
@@ -417,7 +432,7 @@ pub async fn reset(me: Session, State(pool): State<PgPool>) -> Result<(StatusCod
         .bind(me.org_id)
         .execute(&pool)
         .await?;
-    Ok((StatusCode::ACCEPTED, Json(Policy::fallback())))
+    Ok((StatusCode::ACCEPTED, Json(load(&pool, me.org_id).await?)))
 }
 
 #[cfg(test)]
@@ -429,10 +444,28 @@ mod tests {
     const ADMIN: Option<&str> = Some("superadmin");
 
     #[sqlx::test]
+    async fn a_new_org_has_the_default_tree_and_a_saved_one_stays(pool: PgPool) {
+        let fresh = call(&pool, "GET", POLICIES, ADMIN, None).await.1;
+        assert_eq!(fresh["receiver"], "empty");
+        assert_eq!(fresh["group_by"], json!(["grafana_folder", "alertname"]));
+        let found = contact_points::receivers(&pool, 1).await.unwrap();
+        assert_eq!(found.get("empty"), Some(&Vec::new()), "{found:?}");
+
+        // A contact point called "default" made earlier keeps receiving.
+        contact_points::webhook(&pool, "old", "default").await;
+        assert_eq!(call(&pool, "GET", POLICIES, ADMIN, None).await.1["receiver"], "default");
+
+        let own = json!({ "receiver": "default", "group_by": ["team"] });
+        assert_eq!(call(&pool, "PUT", POLICIES, ADMIN, Some(own.clone())).await.0, 202);
+        assert_eq!(call(&pool, "GET", POLICIES, ADMIN, None).await.1, own);
+        assert!(!contact_points::receivers(&pool, 1).await.unwrap().contains_key("empty"));
+    }
+
+    #[sqlx::test]
     async fn a_tree_can_be_saved_and_reset(pool: PgPool) {
         contact_points::webhook(&pool, "ops", "ops").await;
         contact_points::webhook(&pool, "dba", "dba").await;
-        assert_eq!(call(&pool, "GET", POLICIES, ADMIN, None).await.1["receiver"], "default");
+        assert_eq!(call(&pool, "GET", POLICIES, ADMIN, None).await.1["receiver"], "empty");
         let tree = json!({
             "receiver": "ops", "group_by": ["team"], "group_wait": "30s",
             "routes": [{ "receiver": "dba", "object_matchers": [["team", "=~", "db.*"]], "continue": true }]
@@ -442,7 +475,7 @@ mod tests {
         assert_eq!(saved["routes"][0]["object_matchers"], json!([["team", "=~", "db.*"]]));
         assert_eq!(saved["routes"][0]["continue"], true);
         assert_eq!(call(&pool, "DELETE", POLICIES, ADMIN, None).await.0, 202);
-        assert_eq!(call(&pool, "GET", POLICIES, ADMIN, None).await.1["receiver"], "default");
+        assert_eq!(call(&pool, "GET", POLICIES, ADMIN, None).await.1["receiver"], "empty");
     }
 
     #[sqlx::test]
@@ -534,6 +567,6 @@ mod tests {
             .1;
         let switch = format!("/api/user/using/{}", org["orgId"]);
         assert_eq!(call(&pool, "POST", &switch, ADMIN, None).await.0, 200);
-        assert_eq!(call(&pool, "GET", POLICIES, ADMIN, None).await.1["receiver"], "default");
+        assert_eq!(call(&pool, "GET", POLICIES, ADMIN, None).await.1["receiver"], "empty");
     }
 }

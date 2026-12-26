@@ -389,8 +389,10 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
     }
     let configured = std::env::var("ZENITH_BASE_PATH").unwrap_or_default();
     let prefix = base_path(&configured);
+    // On unless an admin turned it off, as `data::ruler::sources` reads it.
+    let manage = crate::platform::stored(pool, "datasources.default_manage_alerts_ui_toggle").await;
     let mut result = json!({
-        "appSubUrl":prefix, "appUrl":format!("{prefix}/"), "windowTitlePrefix":"Zenith - ",
+        "appSubUrl":prefix, "defaultDatasourceManageAlertsUiToggle":manage.as_deref() != Some("false"), "appUrl":format!("{prefix}/"), "windowTitlePrefix":"Zenith - ",
         "buildInfo":{"version":env!("CARGO_PKG_VERSION"),"versionString":env!("CARGO_PKG_VERSION"),"commit":"","commitShort":"","buildstamp":0,"env":"production","edition":"Open Source","latestVersion":"","hasUpdate":false,"hideVersion":false},
         "datasources":datasources,"defaultDatasource":default,"panels":plugins.into_iter().filter(|p| p["type"] == "panel").filter_map(|p| Some((p["id"].as_str()?.to_owned(),p))).collect::<Map<String,Value>>(),"apps":{},"auth":{"basicAuthStrongPasswordPolicy":false,"disableLogin":true,"disableSignoutMenu":true},"oauth":{},
         "featureToggles":feature_toggles(),"unifiedAlertingEnabled":true,"unifiedAlerting":{"minInterval":"10s"},"licenseInfo":{"edition":"Open Source","enabledFeatures":{},"expiry":0,"licenseUrl":"","stateInfo":""},"exploreEnabled":true,"queryHistoryEnabled":true,
@@ -416,7 +418,7 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         "cspReportOnlyEnabled":false,"dashboardDefaultPreload":false,"dashboardPerformanceMetrics":[],
         "dateFormats":{"defaultTimezone":"browser","defaultWeekStart":"browser","fullDate":"YYYY-MM-DD HH:mm:ss","useBrowserLocale":false,
             "interval":{"day":"MM/DD","hour":"MM/DD HH:mm","millisecond":"HH:mm:ss.SSS","minute":"HH:mm","month":"YYYY-MM","second":"HH:mm:ss","year":"YYYY"}},
-        "defaultAllowRecordingRulesTargetAlertsUiToggle":false,"defaultDatasourceManageAlertsUiToggle":false,
+        "defaultAllowRecordingRulesTargetAlertsUiToggle":false,
         "disableSanitizeHtml":false,"enableFrontendSandboxForPlugins":null,"exploreDefaultTimeOffset":"1h",
         "exploreHideLogsDownload":false,"expressionsEnabled":true,"externalUserMngAnalytics":false,
         "externalUserMngAnalyticsParams":"","externalUserMngInfo":"","externalUserMngLinkName":"",
@@ -1024,6 +1026,7 @@ mod tests {
         assert_eq!(boot["settings"]["datasources"]["-- Grafana --"]["uid"], "grafana");
         assert_eq!(boot["settings"]["newsFeedEnabled"], false);
         assert_eq!(boot["settings"]["pluginAdminEnabled"], false);
+        assert_eq!(boot["settings"]["defaultDatasourceManageAlertsUiToggle"], true);
         let (status, settings) = call(&pool, "GET", "/api/frontend/settings", Some("user"), None).await;
         assert_eq!(status, 200);
         assert_eq!(settings["buildInfo"], boot["settings"]["buildInfo"]);

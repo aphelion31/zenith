@@ -277,7 +277,7 @@ mod tests {
             (&json!("ops"), &json!(true))
         );
         assert_eq!(one["settings"].get("password"), None);
-        assert_eq!(found["alertmanager_config"]["route"]["receiver"], "default");
+        assert_eq!(found["alertmanager_config"]["route"]["receiver"], "empty");
 
         let status_path = "/api/alertmanager/grafana/config/api/v1/receivers";
         let (status, found) = call(&pool, "GET", status_path, Some("user"), None).await;

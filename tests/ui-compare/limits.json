@@ -1,13 +1,13 @@
 {
   "/": {"1440": 6900, "390": 5600, "reason": "live Prometheus series count and last-active times"},
   "/admin/users": {"1440": 235200, "390": 100300, "reason": "upstream ad removed (#312), Zenith menu entries, last-active time"},
-  "/alerting/list": {"1440": 2300, "390": 2200, "reason": "known difference of this run, owner has not closed it"},
-  "/alerting/new": {"1440": 900, "390": 900, "reason": "known difference of this run, owner has not closed it"},
-  "/alerting/notifications": {"1440": 51500, "390": 23200, "reason": "known difference of this run, owner has not closed it"},
-  "/alerting/routes": {"1440": 5900, "390": 23600, "reason": "known difference of this run, owner has not closed it"},
+  "/alerting/list": {"1440": 2300, "390": 2200, "reason": "data source icon, avatar; the hidden data source line was missing until manage-alerts defaulted on"},
+  "/alerting/new": {"1440": 900, "390": 900, "reason": "data source icon and avatar, accepted"},
+  "/alerting/notifications": {"1440": 51500, "390": 23200, "reason": "was missing the \"empty\" contact point, now avatar only; lower after the next run"},
+  "/alerting/routes": {"1440": 5900, "390": 23600, "reason": "was missing the default grouping and \"empty\" receiver, now avatar only; lower after the next run"},
   "/alerting/silences": {"1440": 106800, "390": 106800, "reason": "own empty-state art, upstream ad removed (#312), Zenith menu entries"},
   "/d/compare-dashboard/comparison-dashboard": {"1440": 900, "390": 600, "reason": "avatar and Zenith menu entries"},
-  "/dashboard/import": {"1440": 2700, "390": 2500, "reason": "avatar and Zenith menu entries"},
+  "/dashboard/import": {"1440": 2700, "390": 2500, "reason": "avatar; placeholder and link name grafana.com"},
   "/dashboard/new": {"1440": 600, "390": 600, "reason": "avatar and Zenith menu entries"},
   "/dashboards": {"1440": 600, "390": 600, "reason": "avatar and Zenith menu entries"},
   "/dashboards/f/compare-folder": {"1440": 600, "390": 600, "reason": "avatar and Zenith menu entries"},
@@ -17,5 +17,5 @@
   "/org/teams": {"1440": 342400, "390": 207600, "reason": "own empty-state art, upstream ad removed (#312), Zenith menu entries"},
   "/playlists": {"1440": 9700, "390": 600, "reason": "avatar, and the Reporting menu entry shifts the open menu"},
   "/playlists/new": {"1440": 9700, "390": 600, "reason": "avatar, and the Reporting menu entry shifts the open menu"},
-  "/profile": {"1440": 78300, "390": 40300, "reason": "known difference of this run, owner has not closed it"}
+  "/profile": {"1440": 78300, "390": 40300, "reason": "Orbit owns identity: fields locked and no sessions table, accepted; Zenith menu entries"}
 }

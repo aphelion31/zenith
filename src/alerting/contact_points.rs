@@ -415,6 +415,14 @@ pub async fn receivers(pool: &PgPool, org_id: i64) -> Result<BTreeMap<String, Ve
             "settings": settings, "secureFields": secure,
         }));
     }
+    // The empty one exists for as long as a tree sends to it.
+    let empty = crate::alerting::policies::EMPTY_RECEIVER;
+    if !found.contains_key(empty)
+        && (crate::alerting::policies::load(pool, org_id).await?.receiver == empty
+            || routed(pool, org_id, empty).await?)
+    {
+        found.insert(empty.to_owned(), Vec::new());
+    }
     Ok(found)
 }
 
