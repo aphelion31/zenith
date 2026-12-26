@@ -32,7 +32,7 @@ provision	Provision data sources from files	done	src/provision.rs::data_source; 
 provision	Provision custom roles and team assignments	done	src/provision.rs::role and ::team_roles; test provision::tests::roles_of_files_are_applied_given_to_teams_and_removed
 provision	Provision alerting rules and mute timings	done	src/provision.rs::rule_group and ::mute_timing; test provision::tests::alerting_files_apply_and_leave_hand_made_rules_alone
 provision	Expand environment variables in provisioning files	done	src/provision.rs; test provision::tests::environment_variables_are_expanded_but_templates_are_not
-provision	Create a nested folder tree from the provisioning filesystem	todo	src/provision.rs::provider loads dashboard files into its configured folder; it does not derive nested folders from directory hierarchy.
+provision	Create a nested folder tree from the provisioning filesystem	done	src/provision.rs::directories; test provision::tests::dashboard_providers_lock_delete_and_follow_directories
 provision	Provision plugin configuration	todo	src/provision.rs::run covers data sources, dashboards, alerting and access; it has no plugin provisioning kind.
 security	Store and remove managed secrets without displaying them	done	src/ui/secrets.rs; test ui::secrets::tests::secrets_are_added_and_deleted_without_being_shown
 security	Store a managed secret in HashiCorp Vault	done	src/secure/keepers.rs; test secure::tests::a_value_can_live_in_vault
