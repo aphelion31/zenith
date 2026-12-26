@@ -1,130 +1,220 @@
+<div align="center">
+
+<img src="static/zenith-mark.svg" alt="Zenith" width="128">
+
 # Zenith
 
-A self-hosted monitoring and dashboard server written in Rust. It runs as its
-own container and is embedded in Orbit at `/tools/zenith/`.
+<p>
+  <strong>Self-hosted dashboards, alerting and exploration for metrics, logs, traces and profiles.</strong><br>
+  A server written in Rust (axum + sqlx) under the interface of Grafana v13.4.1. It needs one PostgreSQL database and nothing else.
+</p>
 
-**Status:** early development. [`docs/parity/ledger.tsv`](docs/parity/ledger.tsv)
-lists every capability in scope and whether it is done.
+[![CI](https://github.com/aphelion31/zenith/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/aphelion31/zenith/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/aphelion31/zenith?style=flat-square&logo=github)](https://github.com/aphelion31/zenith/releases)
+[![Last Commit](https://img.shields.io/github/last-commit/aphelion31/zenith/develop?style=flat-square&logo=github)](https://github.com/aphelion31/zenith/commits/develop)
+[![GitHub Stars](https://img.shields.io/github/stars/aphelion31/zenith?style=flat-square&logo=github)](https://github.com/aphelion31/zenith/stargazers)
+[![Rust](https://img.shields.io/badge/backend-Rust%20(axum%20%2B%20sqlx)-orange?style=flat-square&logo=rust)](Cargo.toml)
+[![License](https://img.shields.io/badge/license-AGPL--3.0--only-lightgrey?style=flat-square)](LICENSE)
 
-## Configuration
+</div>
 
-| Variable | Meaning |
+<div align="center">
+
+  <a href="https://github.com/aphelion31/zenith/releases/download/readme-assets/zenith-demo.mp4">
+    <img src="https://github.com/aphelion31/zenith/releases/download/readme-assets/zenith-demo.gif" alt="Zenith demo: a dashboard with another time range, the panel editor, hosts, logs in Explore, alert rules, contact points, a map and the light theme" width="900">
+  </a>
+
+  <p><em>Made-up data. Click the preview for the full MP4.</em></p>
+
+</div>
+
+> **Independent project.** The server is Zenith's own and follows the public HTTP API of [Grafana](https://github.com/grafana/grafana), so existing dashboards, rules and scripts can be used with it. The interface is Grafana's own frontend, v13.4.1 under AGPL-3.0, built from the pinned source with the changes in [`web/`](web/README.md). The name and logo are Zenith's. Zenith is not affiliated with or endorsed by Grafana Labs. See [Origin and license](#origin-and-license).
+
+---
+
+<div align="center">
+
+## Name &amp; Philosophy
+
+</div>
+
+| Product | Color | Root | Meaning | Role |
+| --- | --- | --- | --- | --- |
+| <img src="static/zenith-mark.svg" alt="Zenith" width="24" align="absmiddle"> **Zenith** | `#6B2D5C` | Titik di langit yang tepat berada di atas pengamat | Pandangan dari titik tertinggi, tempat semua terlihat sekaligus | Pusat pemantauan: metrik, log, trace, dan peringatan dalam satu halaman |
+
+- **Nothing new to learn.** The pages, the panel editor and the shortcuts are the ones people know from Grafana.
+- **One process.** The Rust server answers every request and hands out the built interface. No Node.js in production, no separate image renderer, no cache server.
+- **Nothing calls home.** No telemetry, no CDN, no requests to grafana.com. Only a map panel fetches its background tiles, from the map server you choose.
+- **Your files keep working.** Dashboards, alert rules and API calls keep the shape they already have.
+
+---
+
+<div align="center">
+
+## Features
+
+</div>
+
+- **Dashboards.** Every panel kind Grafana ships, variables, repeated rows, tabs, conditional panels, library panels, versions, folders with permissions, playlists, snapshots, public links and scheduled reports.
+- **Data sources.** Prometheus, Loki, Tempo, Pyroscope, InfluxDB, Elasticsearch, OpenSearch, Graphite, OpenTSDB, Jaeger, Zipkin, PostgreSQL, MySQL, Alertmanager, CloudWatch, Azure Monitor, Google Cloud Monitoring and test data.
+- **Explore.** Ask a source directly, browse metrics, logs, traces and profiles without writing a query, and keep queries for later.
+- **Alerting.** Alert and recording rules, contact points, routing policies, silences, mute timings, templates, history, tests on past data, and import of Prometheus rules.
+- **Expressions and transformations.** Math, reduce, resample, thresholds and SQL over the results of other queries, and transformations.
+- **Teams.** Orgs, teams, service accounts, custom roles, quotas and permissions per folder, dashboard and data source.
+- **As code.** Provisioning files, two-way Git sync, and an HTTP API for everything the pages do.
+- **Secrets.** Credentials are encrypted at rest. Values can live in HashiCorp Vault or AWS Secrets Manager.
+- **Pictures.** Panels and whole dashboards as PNG, for mail, chat and reports, drawn by the same binary.
+
+[`docs/parity/ledger.tsv`](docs/parity/ledger.tsv) lists every capability in scope and whether it is done.
+
+---
+
+<div align="center">
+
+## Quick Start
+
+</div>
+
+Zenith has no sign-in page of its own. [Orbit](https://github.com/aphelion31/orbit), or any proxy that signs the same ticket, stands in front of it.
+
+1. Copy the compose file from [Installation and upgrade](docs/guide/01.INSTALL.md) and build the image:
+
+   ```bash
+   docker build -t zenith:latest .
+   ```
+
+2. Put the secrets next to it. Orbit gets the same `ZENITH_SSO_SECRET`:
+
+   ```bash
+   DB=$(openssl rand -hex 24)
+   printf 'ZENITH_SSO_SECRET=%s\nZENITH_SECRET_KEY=%s\nPOSTGRES_PASSWORD=%s\nZENITH_DATABASE_URL=%s\n' \
+     "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" "$DB" "postgres://zenith:$DB@zenith-postgres:5432/db_zenith" > .env
+   ```
+
+3. Start it and wait for `healthy`:
+
+   ```bash
+   docker compose up -d && docker compose ps
+   ```
+
+To look at a commit with sample data and without Orbit: `sh scripts/preview.sh [git-ref]`.
+
+[Installation and upgrade](docs/guide/01.INSTALL.md) has the whole setup, [Configuration](docs/guide/02.CONFIGURATION.md) every setting.
+
+---
+
+<div align="center">
+
+## Footprint
+
+</div>
+
+| What | Size |
 | --- | --- |
-| `ZENITH_SSO_SECRET` | Required, at least 32 bytes. Shared with Orbit, signs the `x-orbit-sso` ticket |
-| `ZENITH_DATABASE_URL` | Required. PostgreSQL database owned by Zenith, migrated on start. On the VPS its host is `zenith-postgres` |
-| `ZENITH_SECRET_KEY` | Required, at least 32 bytes. Encrypts data source credentials, keep it: without it they cannot be read |
-| `ZENITH_BIND` | Listen address, default `127.0.0.1:3000` |
-| `ZENITH_DASHBOARD_VERSIONS_TO_KEEP` | Versions kept per dashboard, default `20` |
-| `ZENITH_SMTP_HOST` | Mail server as `host:port`, needed for email contact points and reports |
-| `ZENITH_SMTP_USER`, `ZENITH_SMTP_PASSWORD` | Mail login, optional |
-| `ZENITH_SMTP_FROM_ADDRESS`, `ZENITH_SMTP_FROM_NAME` | Sender of alert mail |
-| `ZENITH_SMTP_STARTTLS_POLICY` | `mandatory` (default), `opportunistic` or `none`. Port 465 uses TLS from the start |
-| `ZENITH_SMTP_ENABLED`, `ZENITH_SMTP_SKIP_VERIFY`, `ZENITH_SMTP_EHLO_IDENTITY` | `false` turns mail off, `true` accepts any certificate, and the EHLO name |
-| `ZENITH_UNIFIED_ALERTING_SCREENSHOTS_CAPTURE` | `true` draws the panel an alert names. `_CAPTURE_TIMEOUT` (10s, at most 30s), `_MAX_CONCURRENT_SCREENSHOTS` (5) and `_UPLOAD_EXTERNAL_IMAGE_STORAGE` go with it |
-| `ZENITH_EXTERNAL_IMAGE_STORAGE_PROVIDER` | `local`, `webdav`, `s3`, `azure_blob` or `gcs`. The keys of each follow the same prefix, such as `_S3_BUCKET` or `_WEBDAV_URL`. `local` keeps files in `_LOCAL_PATH` (the image sets `/var/lib/zenith/images`, mount a volume there or they are lost on every redeploy) for `ZENITH_PATHS_TEMP_DATA_LIFETIME` (24h, `0` for good) and serves them without sign-in under an unguessable name, so it needs `ZENITH_SERVER_ROOT_URL` to be reachable by the receiver |
-| `ZENITH_UNIFIED_ALERTING_EXECUTE_ALERTS`, `ZENITH_UNIFIED_ALERTING_DISABLED_ORGS` | `false` stops evaluating rules, or the org ids to skip |
-| `ZENITH_UNIFIED_ALERTING_ALLOWED_INTEGRATIONS` | Contact point types that may be set up, all when unset |
-| `ZENITH_UNIFIED_ALERTING_MIN_INTERVAL`, `_EVALUATION_TIMEOUT`, `_MAX_ATTEMPTS`, `_INITIAL_RETRY_DELAY`, `_MAX_RETRY_DELAY` | Evaluation pace and retries |
-| `ZENITH_UNIFIED_ALERTING_ALERTMANAGER_MAX_SILENCES_COUNT`, `_MAX_SILENCE_SIZE_BYTES` | Limits on silences |
-| `ZENITH_UNIFIED_ALERTING_STATE_HISTORY_ENABLED`, `_ANNOTATIONS_MAX_AGE` | Whether state history is kept and for how long, 30d when unset |
-| `ZENITH_UNIFIED_ALERTING_STATE_HISTORY_BACKEND`, `_PRIMARY`, `_SECONDARIES` | `annotations` (PostgreSQL, default), `loki` or `multiple` |
-| `ZENITH_UNIFIED_ALERTING_STATE_HISTORY_LOKI_REMOTE_URL` | Loki for state history, with `_REMOTE_READ_URL`, `_REMOTE_WRITE_URL`, `_TENANT_ID`, `_BASIC_AUTH_USERNAME`, `_BASIC_AUTH_PASSWORD` (the password is read from the environment and never stored, addresses must not carry a login) |
-| `ZENITH_UNIFIED_ALERTING_LIMIT_EMAIL_TO_ORG_MEMBERS` | `true` sends alert mail only to members of the org |
-| `ZENITH_RECORDING_RULES_ENABLED`, `_TIMEOUT`, `_MAX_WRITE_BATCH_SIZE` | Recording rule evaluation and writes |
-| `ZENITH_UNIFIED_ALERTING_DELETED_RULE_RETENTION`, `_RULE_VERSION_RECORD_LIMIT` | How long deleted rules stay (30d, `0` not at all) and how many versions a rule keeps |
-| `ZENITH_ANNOTATIONS_API_MAX_AGE`, `_API_MAX_ANNOTATIONS_TO_KEEP`, `_DASHBOARD_MAX_AGE`, `_DASHBOARD_MAX_ANNOTATIONS_TO_KEEP` | How long and how many annotations stay per organisation, without and with a dashboard. All stay when unset |
-| `ZENITH_ANNOTATIONS_TAGS_LENGTH`, `_CLEANUPJOB_BATCHSIZE` | Longest tags of one annotation together (500), and rows removed at once (100) |
-| `ZENITH_DATABASE_CONN_MAX_LIFETIME`, `_LOG_QUERIES`, `_SKIP_MIGRATIONS` | Seconds a connection lives, `true` logs every statement without its values, and `true` leaves migrating to `zenith migrate` |
-| `ZENITH_DASHBOARDS_MIN_REFRESH_INTERVAL`, `_PANEL_SERIES_LIMIT` | Fastest refresh a dashboard page offers (5s) and series per panel (20) |
-| `ZENITH_DASHBOARD_CLEANUP_INTERVAL`, `_BATCH_SIZE` | How often (1h) and how many at once (100) deleted dashboards are removed |
-| `ZENITH_EXPLORE_ENABLED`, `ZENITH_PROFILE_ENABLED`, `ZENITH_EXPLORE_DEFAULTTIMEOFFSET` | `false` takes the page away, and how far back explore looks (1h) |
-| `ZENITH_LOG_CONSOLE_LEVEL`, `ZENITH_LOG_FILTERS`, `ZENITH_PATHS_LOGS` | Level on the terminal, `target:level` pairs, and a directory that also gets `zenith.log` |
-| `ZENITH_LOG_USER_FACING_DEFAULT_ERROR` | What people are told when something unexpected broke |
-| `ZENITH_METRICS_BASIC_AUTH_USERNAME`, `_PASSWORD` | Sign-in of the metrics port, both or neither |
-| `ZENITH_METRICS_GRAPHITE_ADDRESS`, `_PREFIX`, `ZENITH_METRICS_INTERVAL_SECONDS` | Also send the metrics to Graphite (`zenith.`, every 10s) |
-| `ZENITH_METRICS_CLASSIC_HTTP_HISTOGRAM_ENABLED` | `false` leaves only the sum and count of request durations |
-| `ZENITH_PATHS_DATA` | Where local files are kept, `data` by default |
-| `ZENITH_DATE_FORMATS_DEFAULT_TIMEZONE` | Zone of dashboards when the dashboard, person and org chose none |
-| `ZENITH_EMAILS_CONTENT_TYPES` | `text/plain` sends mail without the page part, `text/html,text/plain` (default) sends both |
-| `ZENITH_BASE_PATH` | Path prefix of all links and assets, empty by default, `/tools/zenith` behind Orbit |
-| `ZENITH_LOG_LEVEL` | `error`, `warn`, `info` (default), `debug` or `trace` |
-| `ZENITH_DATABASE_MAX_OPEN_CONN` | Connection pool size, default 10 |
-| `ZENITH_USERS_AUTO_ASSIGN_ORG` | `false` leaves new people without an org |
-| `ZENITH_USERS_AUTO_ASSIGN_ORG_ID` | Org that new people join, default the first one |
-| `ZENITH_USERS_AUTO_ASSIGN_ORG_ROLE` | Their role, default `Viewer` |
-| `ZENITH_SERVICE_ACCOUNTS_TOKEN_EXPIRATION_DAY_LIMIT` | Longest token lifetime in days |
-| `ZENITH_QUOTA_ORG_USER`, `ZENITH_QUOTA_ORG_API_KEY`, `ZENITH_QUOTA_USER_ORG` | Default quotas, `-1` is unlimited |
-| `ZENITH_QUOTA_ORG_ALERT_RULE`, `ZENITH_QUOTA_GLOBAL_ALERT_RULE` | Most alert rules of an org and of the server |
-| `ZENITH_QUOTA_ALERTING_RULE_GROUP_RULES`, `ZENITH_QUOTA_ALERTING_RULE_EVALUATION_RESULTS` | Most rules in a group and most series of one evaluation |
+| Source | 143,702 lines of Rust in 316 files, 984 tests |
+| Container image | 412 MB, most of it the interface |
+| Memory | 9 MB for Zenith, 80 MB for its PostgreSQL |
+| Processes | `zenith` and `postgres` |
 
-Commands: `zenith` serves, `zenith migrate`, `zenith create-org <name>`,
-`zenith set-role <email> <Viewer|Editor|Admin> [org-id]`, and `zenith rotate-key`
-(stop the server, run it with `ZENITH_NEW_SECRET_KEY` set, then start with the new key).
+Measured on the production server on 26 December 2026.
 
-## Secrets
+---
 
-Org Admins keep secure values on `/admin/secrets` and use them as `$secret:<name>` in secret fields.
-A value can live in HashiCorp Vault (KV version 2) or AWS Secrets Manager. Zenith reads it again every five minutes.
+<div align="center">
 
-## Provisioning
+## Screenshots
 
-Set `ZENITH_PATHS_PROVISIONING` to an absolute folder. Files are applied at start and by
-`POST /api/admin/provisioning/{datasources,dashboards}/reload`. Provisioning only changes what it
-created, and deletes only what a file says to. See [the guide](docs/guide/06.PROVISIONING.md).
+Taken by [`demo.yml`](.github/workflows/demo.yml) with made-up data, at twice the pixel density.
 
-Git sync also reads folders of the server. `ZENITH_PROVISIONING_BOOTSTRAP_PATH` registers one as a
-repository of the first organization at start, and deletes its dashboards when the setting is emptied.
-`ZENITH_PATHS_PERMITTED_PROVISIONING_PATHS` lists the other absolute paths, split by `|`, a
-repository may point at.
+<table>
+  <tr>
+    <td align="center"><a href="docs/screenshots/dashboard.png"><img src="docs/screenshots/dashboard.png" alt="A dashboard in Zenith" width="440"></a><br>A dashboard</td>
+    <td align="center"><a href="docs/screenshots/panel-editor.png"><img src="docs/screenshots/panel-editor.png" alt="Panel editor in Zenith" width="440"></a><br>Panel editor</td>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/screenshots/hosts.png"><img src="docs/screenshots/hosts.png" alt="Heatmap, state timeline and flame graph in Zenith" width="440"></a><br>Heatmap, state timeline and flame graph</td>
+    <td align="center"><a href="docs/screenshots/explore.png"><img src="docs/screenshots/explore.png" alt="Explore in Zenith" width="440"></a><br>Explore</td>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/screenshots/logs-and-traces.png"><img src="docs/screenshots/logs-and-traces.png" alt="Logs, traces and a service map in Zenith" width="440"></a><br>Logs, traces and a service map</td>
+    <td align="center"><a href="docs/screenshots/map.png"><img src="docs/screenshots/map.png" alt="Map in Zenith" width="440"></a><br>Map</td>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/screenshots/alert-rules.png"><img src="docs/screenshots/alert-rules.png" alt="Alert rules in Zenith" width="440"></a><br>Alert rules</td>
+    <td align="center"><a href="docs/screenshots/contact-points.png"><img src="docs/screenshots/contact-points.png" alt="Contact points in Zenith" width="440"></a><br>Contact points</td>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/screenshots/folders.png"><img src="docs/screenshots/folders.png" alt="Folders in Zenith" width="440"></a><br>Folders</td>
+    <td align="center"><a href="docs/screenshots/dashboard-light.png"><img src="docs/screenshots/dashboard-light.png" alt="Light theme in Zenith" width="440"></a><br>Light theme</td>
+  </tr>
+</table>
 
-- `datasources/*.yaml`: a `datasources` list with the fields of the data source API, each with a `uid`.
-- `dashboards/*.yaml`: a `providers` list with `options.path` (a folder of dashboard JSON, each with a
-  `uid`), and optionally `folder`, `folderUid` and `orgId`.
-`zenith set-role <email> <Viewer|Editor|Admin> [org-id]`.
-| `ZENITH_LIVE_MAX_CONNECTIONS` | Open live sockets allowed, default 100 |
-| `ZENITH_LIVE_MESSAGE_SIZE_LIMIT` | Bytes per live message, default 65536 |
-| `ZENITH_RECORDING_RULES_DEFAULT_DATASOURCE_UID` | Prometheus data source for recording rules that name none |
-| `ZENITH_UNIFIED_ALERTING_PROMETHEUS_CONVERSION_DEFAULT_DATASOURCE_UID` | Data source of imported rules when no header names one |
-| `ZENITH_UNIFIED_ALERTING_PROMETHEUS_CONVERSION_MAX_REQUEST_BODY_BYTES` | Largest rule file accepted, 1 MiB when unset |
-| `ZENITH_UNIFIED_ALERTING_PROMETHEUS_CONVERSION_RULE_QUERY_OFFSET` | How far back imported rules look when the group sets no `query_offset`, 1m when unset |
+</div>
 
-Live updates: open a WebSocket at `/api/live/ws` and send `{"subscribe": "dashboard/<uid>"}` or
-`{"subscribe": "stream/<name>"}`. Publish to a stream with `POST /api/live/push/<name>`.
-| `ZENITH_LOG_CONSOLE_FORMAT` | `text` (default) or `json` |
-| `ZENITH_SERVER_ROUTER_LOGGING` | `false` stops the log line per request |
-| `ZENITH_METRICS_BIND` | Internal address that serves `/metrics` without sign-in, never publish it |
-| `ZENITH_METRICS_ENABLED` | `false` switches metrics off |
-| `ZENITH_SECURITY_*` | Response headers: `ALLOW_EMBEDDING` (default true, keep it for Orbit), `X_CONTENT_TYPE_OPTIONS`, `X_XSS_PROTECTION`, `STRICT_TRANSPORT_SECURITY[_MAX_AGE_SECONDS, _PRELOAD, _SUBDOMAINS]`, `CONTENT_SECURITY_POLICY[_REPORT_ONLY]` with `..._TEMPLATE` |
-| `ZENITH_PUBLIC_DASHBOARDS_ENABLED`, `ZENITH_QUERY_HISTORY_ENABLED`, `ZENITH_SNAPSHOTS_ENABLED` | `false` switches the feature off |
-| `ZENITH_UNIFIED_ALERTING_EXECUTE_ALERTS` | `false` stops rule evaluation |
-| `ZENITH_DATASOURCES_DATASOURCE_LIMIT` | Most data sources one org can hold |
-| `ZENITH_QUOTA_ORG_DASHBOARD`, `ZENITH_QUOTA_ORG_DATA_SOURCE` | Most dashboards and data sources of an org |
-| `ZENITH_QUOTA_GLOBAL_*` | Most on the whole server of `USER`, `ORG`, `DASHBOARD`, `API_KEY`, `CORRELATIONS` |
-| `ZENITH_TRACING_OPENTELEMETRY_OTLP_ADDRESS` | OTLP over HTTP collector, such as `http://collector:4318` |
+---
 
-On the public port `/metrics` needs a superadmin.
-- `alerting/*.yaml`: `groups` (`folder`, `name`, `interval`, `rules` with a `uid` each), `policies` and
-  `muteTimes`, in the shapes of the alerting provisioning API.
+<div align="center">
 
-Strings in the YAML files may use `$NAME`, `${NAME}` or `$__env{NAME}` for environment variables, and
-`$$` for a dollar sign.
+## Sign-in Through Orbit
 
-## Tests
+</div>
 
-`sh scripts/test-vps.sh [git-ref]` runs format, clippy and tests in Docker on the VPS.
+```mermaid
+flowchart LR
+    B["Browser"] -- "session" --> O["Orbit<br/>/tools/zenith/"]
+    O -- "signed ticket,<br/>60 seconds" --> Z["Zenith"]
+    Z --> P["PostgreSQL"]
+    Z -- "queries" --> D["Data sources"]
+    Z -- "alerts" --> C["Contact points"]
+    S["Scripts"] -- "service account token" --> O
+```
+
+Orbit signs a short ticket for every request. A person needs the Zenith grant or must be a superadmin of Orbit. Programs use service account tokens. [Sign-in and roles](docs/guide/03.SIGN-IN-AND-ROLES.md) explains who may do what.
+
+---
+
+<div align="center">
+
+## Star History
+
+<a href="https://github.com/aphelion31/zenith/stargazers">
+  <img src="docs/images/star-history.svg" alt="Zenith cumulative GitHub stars over time" width="800">
+</a>
+
+<p><em>Updated by <a href=".github/workflows/update-star-history.yml"><code>update-star-history.yml</code></a>.</em></p>
+
+</div>
+
+---
+
+## Documentation
+
+| Read | For |
+| --- | --- |
+| [Installation and upgrade](docs/guide/01.INSTALL.md) | Compose file, first start, rollback |
+| [Configuration](docs/guide/02.CONFIGURATION.md) | Every setting and its variable |
+| [Sign-in and roles](docs/guide/03.SIGN-IN-AND-ROLES.md) | Orgs, permissions, custom roles, tokens |
+| [Data sources](docs/guide/04.DATA-SOURCES.md) and [Alerting](docs/guide/05.ALERTING.md) | What each kind needs |
+| [Dashboards](docs/guide/09.DASHBOARDS.md) and [Explore](docs/guide/10.EXPLORE.md) | Panels, sharing, reports, queries |
+| [Provisioning](docs/guide/06.PROVISIONING.md), [HTTP API](docs/guide/07.HTTP-API.md) and [Backup](docs/guide/08.BACKUP.md) | Running it as code, and keeping it safe |
+
+Branches, commits and pull requests follow [`docs/github/`](docs/github/). Set up the hooks after cloning:
+
+```bash
+git config core.hooksPath .githooks
+scripts/new-branch.sh feat-my-change
+```
+
+CI runs format, Clippy with warnings denied, and the tests. `sh scripts/test-vps.sh [git-ref]` runs the same in Docker on the server.
 
 ## Origin and license
 
-Zenith is an independent project that targets functional compatibility with
-[Grafana](https://github.com/grafana/grafana) (AGPL-3.0-only, Copyright Grafana
-Labs) at the HTTP API level. Its code is written in Rust from that public
-interface. Zenith is not affiliated with or endorsed by Grafana Labs. Its name,
-logo, interface, icons and texts are its own. Zenith is licensed under
-[AGPL-3.0-only](LICENSE). Vendored browser files keep their own licenses, see
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+Zenith is an independent project. Its server is written in Rust and follows the public HTTP API of
+[Grafana](https://github.com/grafana/grafana). Its interface is Grafana's own frontend, v13.4.1
+(AGPL-3.0-only, Copyright Grafana Labs). [`web/`](web/README.md) names the exact source and holds every
+change made to it. Zenith is not affiliated with or endorsed by Grafana Labs, and its name and logo are its own.
 
-## Panel images
-
-`/render/d-solo/{uid}/{slug}?panelId=1` and `/render/d/{uid}/{slug}` return PNG (`width`, `height`, `scale`, `theme`, `from`, `to`, `var-*`). Text is drawn with the bundled DejaVu Sans font, under its Bitstream Vera derived license.
-
-The world outline of the map panel and the lists of countries, states and airports are made from [Natural Earth](https://www.naturalearthdata.com/) data, which is in the public domain.
+Zenith is licensed under [AGPL-3.0-only](LICENSE). Vendored browser files keep their own licenses, see
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Pictures are drawn with the DejaVu Sans font, under
+its Bitstream Vera derived license. The world outline of the map panel is made from
+[Natural Earth](https://www.naturalearthdata.com/), which is in the public domain.

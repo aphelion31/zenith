@@ -45,17 +45,15 @@ async fn import_alertmanager(
 ) -> Result<(StatusCode, Json<Value>), Error> {
     crate::access::require(&me, &pool, "alert.notifications:write").await?;
     let sent = document(&pool, &body).await?;
-    if sent["template_files"]
-        .as_object()
-        .is_some_and(|files| !files.is_empty())
-    {
-        return Err(refuse(
-            "Template files are not imported, add them as notification templates",
-        ));
-    }
     let Some(config) = sent["alertmanager_config"].as_str() else {
         return Err(refuse("The body needs alertmanager_config"));
     };
+    // With template files the importer reads the whole body, which holds both.
+    let whole = sent["template_files"]
+        .as_object()
+        .is_some_and(|files| !files.is_empty())
+        .then(|| sent.to_string());
+    let config = whole.as_deref().unwrap_or(config);
     // One label pair picks the imported policy, by default the name of the configuration.
     let matcher = text(&headers, "x-grafana-alerting-merge-matchers");
     let (label, value) = match matcher.split_once('=') {
@@ -666,7 +664,7 @@ async fn stored(
     let rows: Vec<(String, String, Value)> = sqlx::query_as(
         "SELECT f.title, r.rule_group, r.prometheus
          FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
-         WHERE r.org_id = $1 AND r.prometheus IS NOT NULL AND access_level(NULL, f.id, $2, $3) > 0
+         WHERE r.org_id = $1 AND r.prometheus IS NOT NULL AND may_rules(f.id, $2, $3, 'alert.rules:read')
            AND ($4::text IS NULL OR f.title = $4) AND ($5::text IS NULL OR r.rule_group = $5)
          ORDER BY f.title, f.id, r.rule_group, r.position",
     )
@@ -742,7 +740,7 @@ async fn delete(
     me.require_editor()?;
     let folders: Vec<String> = sqlx::query_scalar(
         "SELECT DISTINCT f.uid FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
-         WHERE r.org_id = $1 AND r.prometheus IS NOT NULL AND access_level(NULL, f.id, $2, $3) > 0
+         WHERE r.org_id = $1 AND r.prometheus IS NOT NULL AND may_rules(f.id, $2, $3, 'alert.rules:read')
            AND f.title = $4 AND ($5::text IS NULL OR r.rule_group = $5)",
     )
     .bind(me.org_id)
@@ -756,7 +754,7 @@ async fn delete(
         return Err(NO_SUCH_RULES);
     }
     for folder in &folders {
-        rules::require_folder(pool, me, folder, EDIT).await?;
+        rules::require_folder(pool, me, folder, rules::Verb::Delete).await?;
     }
     sqlx::query(
         "DELETE FROM alert_rule WHERE org_id = $1 AND prometheus IS NOT NULL AND folder_uid = ANY($2)

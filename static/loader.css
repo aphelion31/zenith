@@ -18,6 +18,8 @@
 }
 /* Its own ground: the theme's stylesheet arrives later, and the page would be white until then. */
 .theme-dark .orbit-loader { --orbit-loader-bg: #111217; --orbit-loader-fg: #a5a7b0; --orbit-loader-accent: #c77bb3; }
+/* Over the whole window, so the margin a browser gives a page without its stylesheet does not show. */
+.preloader { position: fixed; inset: 0; z-index: 2000; }
 .orbit-loader-sm { min-height: 180px; background: transparent; gap: 10px; }
 .orbit-loader-badge { position: relative; width: 48px; height: 48px; display: grid; place-items: center; }
 .orbit-loader-sm .orbit-loader-badge { width: 30px; height: 30px; }

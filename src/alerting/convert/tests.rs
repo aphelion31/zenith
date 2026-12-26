@@ -373,3 +373,115 @@ async fn an_imported_alertmanager_file_is_read_only_until_promoted(pool: PgPool)
     assert_eq!(call(&pool, "GET", points, ADMIN, None).await.1[0]["provenance"], "");
     assert_eq!(send(&pool, "POST", promote, &[], "").await.0, 404);
 }
+
+#[sqlx::test]
+async fn an_alertmanager_file_brings_its_templates_rules_and_defaults(pool: PgPool) {
+    let config = r##"
+global: { slack_api_url: "http://slack.test/hook", opsgenie_api_key: k }
+route: { receiver: nobody, routes: [{ receiver: team }] }
+receivers:
+  - name: nobody
+  - name: team
+    slack_configs: [{ channel: "#a" }]
+    webhook_configs:
+      - url: http://x.test
+        http_config:
+          oauth2: { client_id: id, client_secret: s3cret, token_url: "http://x.test/token", scopes: [a] }
+inhibit_rules:
+  - source_matchers: ['severity="critical"']
+    target_match: { severity: warning }
+    equal: [alertname]
+templates: ["*.tmpl"]
+"##;
+    let body = json!({ "alertmanager_config": config,
+        "template_files": { "mine.tmpl": "{{ define \"mine\" }}x{{ end }}" } });
+    let headers = [("x-grafana-alerting-config-identifier", "old")];
+    for _ in 0..2 {
+        let (status, reply) = send(&pool, "POST", "/api/convert/api/v1/alerts", &headers, &body.to_string()).await;
+        assert_eq!(status, 202, "{reply}");
+    }
+    let points = "/api/v1/provisioning/contact-points";
+    let found = call(&pool, "GET", points, ADMIN, None).await.1;
+    let slack = found.as_array().unwrap().iter().find(|p| p["type"] == "slack").unwrap();
+    assert_eq!(slack["settings"]["url"], "[REDACTED]", "{found}");
+    let hook = found
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["type"] == "webhook")
+        .unwrap();
+    assert_eq!(hook["settings"]["oauth2"]["client_id"], "id", "{found}");
+    assert!(!found.to_string().contains("s3cret"));
+    let tree = call(&pool, "GET", "/api/v1/provisioning/policies", ADMIN, None).await.1;
+    assert_eq!(tree["routes"][0]["receiver"], "empty", "{tree}");
+    let templates: Vec<String> = sqlx::query_scalar("SELECT name FROM notification_template ORDER BY name")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(templates, ["mine.tmpl", "mine.tmpl_old"]);
+    // The second import replaced the rules of the first.
+    let rules: Vec<String> = sqlx::query_scalar("SELECT name FROM inhibition_rule")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(rules, ["old/0"]);
+    // As in Grafana, an imported rule only holds back the alerts of the imported policy.
+    let spec: Value = sqlx::query_scalar("SELECT spec FROM inhibition_rule")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let scope = json!({ "label": "__grafana_managed_route__", "type": "=", "value": "old" });
+    for side in ["source_matchers", "target_matchers"] {
+        assert!(spec[side].as_array().unwrap().contains(&scope), "{spec}");
+    }
+}
+
+#[sqlx::test]
+async fn an_import_keeps_the_rules_of_a_file_with_a_like_name(pool: PgPool) {
+    let mine = json!({ "source_matchers": [{ "label": "a", "value": "b" }],
+        "target_matchers": [{ "label": "c", "value": "d" }] });
+    for name in ["old/0", "old/mine"] {
+        crate::alerting::inhibitions::provision(&pool, 1, name, &mine)
+            .await
+            .unwrap();
+    }
+    let body = json!({ "alertmanager_config": "route: { receiver: hook }\nreceivers: [{ name: hook }]\ninhibit_rules: [{ source_matchers: ['e=f'], target_matchers: ['g=h'] }]\n" });
+    let headers = [("x-grafana-alerting-config-identifier", "old")];
+    let (status, reply) = send(&pool, "POST", "/api/convert/api/v1/alerts", &headers, &body.to_string()).await;
+    assert_eq!(status, 202, "{reply}");
+    let rules: Vec<(String, Value)> = sqlx::query_as("SELECT name, spec FROM inhibition_rule ORDER BY name")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(rules.len(), 3, "{rules:?}");
+    for (name, spec) in &rules {
+        let label = &spec["source_matchers"][0]["label"];
+        assert!(
+            if name == "old/0" || name == "old/mine" {
+                label == "a"
+            } else {
+                label == "e"
+            },
+            "{rules:?}"
+        );
+    }
+}
+
+#[sqlx::test]
+async fn a_global_sign_in_that_a_destination_cannot_carry_is_refused(pool: PgPool) {
+    let file = |receiver: &str| {
+        json!({ "alertmanager_config": format!(
+            "global: {{ http_config: {{ basic_auth: {{ username: u, password: p }} }} }}\nroute: {{ receiver: team }}\nreceivers: [{{ name: team, {receiver} }}]\n"
+        ) })
+        .to_string()
+    };
+    let path = "/api/convert/api/v1/alerts";
+    let headers = [("x-grafana-alerting-config-identifier", "old")];
+    let slack = file("slack_configs: [{ api_url: 'http://slack.test/hook' }]");
+    let (status, reply) = send(&pool, "POST", path, &headers, &slack).await;
+    assert_eq!(status, 400, "{reply}");
+    assert!(reply.contains("http_config"), "{reply}");
+    let hook = file("webhook_configs: [{ url: 'http://x.test' }]");
+    let (status, reply) = send(&pool, "POST", path, &headers, &hook).await;
+    assert_eq!(status, 202, "{reply}");
+}
