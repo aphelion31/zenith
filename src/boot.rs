@@ -526,7 +526,9 @@ pub(crate) fn feature_toggles() -> Value {
         serde_json::from_str(include_str!("boot_features.json")).expect("valid bundled feature defaults");
     // Orbit owns identity. Notification history, alert triage and cross-dashboard variables lack
     // their frontend APIs. The ruler does not filter, so the frontend must filter its own list.
+    // The upstream feedback form is not a Zenith support channel.
     for name in [
+        "feedbackButton",
         "enableSCIM",
         "alertingNotificationHistory",
         "alertingTriage",
@@ -1012,6 +1014,7 @@ mod tests {
         assert_eq!(boot["user"]["permissions"], expected_permissions);
         let mut expected_flags = fixture["settings"]["featureToggles"].clone();
         for name in [
+            "feedbackButton",
             "enableSCIM",
             "alertingNotificationHistory",
             "alertingTriage",
