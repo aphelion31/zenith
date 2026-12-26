@@ -432,8 +432,13 @@ fn renamed(route: &mut Value, receivers: &HashMap<String, String>, timings: &Has
     }
 }
 
-/// The uids of the contact points and the names of the mute timings an import created.
-pub type Made = (Vec<String>, Vec<String>);
+/// The uids of the contact points, the names of the mute timings and of the templates an import created.
+pub type Made = (Vec<String>, Vec<String>, Vec<String>);
+
+/// The configuration list a contact point type is imported from.
+pub(super) fn configs_of(kind: &str) -> Option<&'static str> {
+    KINDS.iter().find(|of| of.1 == kind).map(|of| of.0)
+}
 
 /// Reads the file and refuses what could not be created, without creating anything.
 pub async fn check(me: &Session, pool: &PgPool, file: &str, label: &str, value: &str) -> Result<(), Error> {
@@ -506,7 +511,7 @@ pub async fn import(me: Session, pool: PgPool, file: &str, label: &str, value: &
             mute_timings::remove(me.clone(), State(pool.clone()), Path(name)).await?;
         }
     }
-    done.map(|()| (points, timings))
+    done.map(|()| (points, timings, added))
 }
 
 async fn create(
