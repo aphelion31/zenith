@@ -547,7 +547,7 @@ async fn a_revert_that_cannot_finish_changes_nothing(pool: PgPool) {
         ("x-grafana-alerting-config-identifier", "old"),
     ];
     let file = json!({
-        "alertmanager_config": "route: { receiver: hook }\nreceivers: [{ name: spare, webhook_configs: [{ url: 'http://x.test' }] }, { name: hook, webhook_configs: [{ url: 'http://x.test' }] }]\ntime_intervals: [{ name: nights, time_intervals: [] }]\ninhibit_rules: [{ source_matchers: ['a=b'], target_matchers: ['c=d'] }]\n",
+        "alertmanager_config": "route: { receiver: hook }\nreceivers: [{ name: spare, webhook_configs: [{ url: 'http://x.test' }] }, { name: hook, webhook_configs: [{ url: 'http://x.test' }] }]\ntime_intervals: [{ name: nights, time_intervals: [{ weekdays: [saturday] }] }]\ninhibit_rules: [{ source_matchers: ['a=b'], target_matchers: ['c=d'] }]\n",
         "template_files": { "greeting": "{{ define \"g\" }}hi{{ end }}" },
     });
     let path = "/api/convert/api/v1/alerts";
