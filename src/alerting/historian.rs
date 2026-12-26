@@ -58,6 +58,7 @@ struct Query {
     status: Option<String>,
     outcome: Option<String>,
     receiver: Option<String>,
+    #[serde(rename = "ruleUID")]
     rule_uid: Option<String>,
     group_labels: Option<Vec<Matcher>>,
     labels: Option<Vec<Matcher>>,
