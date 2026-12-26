@@ -36,6 +36,12 @@ async fn alerts(
     Json(req): Json<Request>,
 ) -> Result<Json<Value>, Error> {
     apis::within(&me, &namespace)?;
+    if me.require_org_admin().is_err() {
+        return Err(Error::new(
+            StatusCode::FORBIDDEN,
+            "Notification history is available to organization administrators only",
+        ));
+    }
     let id: i64 = req.uuid.parse().map_err(|_| INVALID)?;
     let limit = req.limit.unwrap_or(100);
     if !(1..=1000).contains(&limit) || matches!((req.from, req.to), (Some(a), Some(b)) if a > b) {
@@ -96,6 +102,12 @@ async fn query(
     Json(req): Json<Query>,
 ) -> Result<Json<Value>, Error> {
     apis::within(&me, &namespace)?;
+    if me.require_org_admin().is_err() {
+        return Err(Error::new(
+            StatusCode::FORBIDDEN,
+            "Notification history is available to organization administrators only",
+        ));
+    }
     let limit = req.limit.unwrap_or(100);
     let kind = req.kind.as_deref().unwrap_or("entries");
     if !(1..=1000).contains(&limit)
@@ -129,12 +141,6 @@ async fn query(
         return Err(Error::new(
             StatusCode::UNPROCESSABLE_ENTITY,
             "Notification history query exceeds 10000 attempts; narrow the time range",
-        ));
-    }
-    if !group_matchers.is_empty() && me.require_org_admin().is_err() {
-        return Err(Error::new(
-            StatusCode::FORBIDDEN,
-            "Group label filters require administrator access",
         ));
     }
     if !group_matchers.is_empty() && rows.iter().any(|row| row.7.is_none()) {
@@ -178,10 +184,10 @@ async fn query(
             } else {
                 "It did not arrive".into()
             };
-            let groups = if me.require_org_admin().is_ok() {
-                group_labels
+            let (groups, group_key) = if me.require_org_admin().is_ok() {
+                (group_labels, group_key)
             } else {
-                None
+                (None, None)
             };
             entries.push(json!({"uuid":id.to_string(),"timestamp":at,"receiver":receiver,"integration":integration,"status":status,"outcome":outcome,"error":error,"alertCount":visible.len(),"alerts":[],"ruleUIDs":rules,"groupLabels":groups,"groupKey":group_key,"duration":duration,"retry":retry}));
         }

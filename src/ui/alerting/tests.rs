@@ -690,10 +690,9 @@ async fn sent_notifications_are_listed_only_for_folders_one_may_see(pool: PgPool
     let permissions = "/api/folders/infra/permissions";
     api(&pool, "POST", permissions, json!({ "items": [] })).await;
     let hidden_list = crate::tests::call(&pool, "POST", listing, Some("user"), Some(json!({}))).await;
-    assert_eq!(hidden_list.1["entries"], json!([]));
+    assert_eq!(hidden_list.0, 403);
     let hidden = crate::tests::call(&pool, "POST", historian, Some("user"), Some(request)).await;
-    assert_eq!(hidden.0, 200);
-    assert_eq!(hidden.1["alerts"], json!([]));
+    assert_eq!(hidden.0, 403);
     let (_, _, html) = send(&pool, "user", "/alerting/notifications", None).await;
     assert!(
         html.contains("Nothing was sent") && !html.contains("10.0.0.1"),
