@@ -81,11 +81,14 @@ impl Server {
 async fn source() -> (String, Arc<Mutex<String>>) {
     let seen = Arc::new(Mutex::new(String::new()));
     let kept = seen.clone();
-    let app = Router::new().fallback(move |headers: HeaderMap| async move {
-        if let Some(value) = headers.get("authorization") {
-            *kept.lock().unwrap() = value.to_str().unwrap().to_owned();
+    let app = Router::new().fallback(move |headers: HeaderMap| {
+        let kept = kept.clone();
+        async move {
+            if let Some(value) = headers.get("authorization") {
+                *kept.lock().unwrap() = value.to_str().unwrap().to_owned();
+            }
+            Json(json!({ "status": "success", "data": { "resultType": "scalar", "result": [1, "1"] } }))
         }
-        Json(json!({ "status": "success", "data": { "resultType": "scalar", "result": [1, "1"] } }))
     });
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
