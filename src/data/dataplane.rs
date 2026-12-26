@@ -1,4 +1,4 @@
-//! The wire form of Loki and Prometheus answers, as the query editors of the frontend read them:
+//! The wire form of Loki, Prometheus and Graphite answers, as the query editors of the frontend read them:
 //! the query that ran, display names, steps, and log lines as one table. Zenith keeps its own shape
 //! inside, only the query API answers with this one, so nothing that reads frames has to change.
 
@@ -67,6 +67,7 @@ pub(super) fn logs(frame: &Frame, ref_id: &str) -> Option<Value> {
 /// What the answer of one Loki or Prometheus query says about the query itself.
 pub(super) struct Shape {
     loki: bool,
+    graphite: bool,
     /// Loki log lines in the "log lines" form (`jsonData.logsDataplane`).
     dataplane: bool,
     query: Value,
@@ -84,6 +85,7 @@ impl Shape {
         let written = query["expr"].as_str().unwrap_or_default();
         Self {
             loki,
+            graphite: kind == "graphite",
             dataplane: loki && json_data["logsDataplane"] == true,
             query: query.clone(),
             expr: http::interpolate(json_data, written, step, range),
@@ -100,6 +102,9 @@ impl Shape {
 
     /// The frames of this query as `/api/ds/query` answers them.
     pub(super) fn frames(&self, frames: &[Frame], ref_id: &str) -> Vec<Value> {
+        if self.graphite {
+            return frames.iter().map(|frame| graphite(frame, ref_id)).collect();
+        }
         let lines = |f: &Frame| f.fields.get(2).is_some_and(|field| field.name == "tsNs");
         let logs =
             self.loki && frames.iter().all(lines) && (!frames.is_empty() || self.expr.trim_start().starts_with('{'));
@@ -249,6 +254,21 @@ impl Shape {
         }
         json!({ "schema": { "refId": ref_id, "name": "", "meta": meta, "fields": fields }, "data": { "values": values } })
     }
+}
+
+/// A Graphite series: `time` and `value`, shown under the target.
+fn graphite(frame: &Frame, ref_id: &str) -> Value {
+    let mut out = frame.to_json(ref_id);
+    // Event frames keep their own columns.
+    if !matches!(frame.fields.as_slice(), [time, value] if time.name == "Time" && value.name == "Value") {
+        return out;
+    }
+    out["schema"]["name"] = json!("");
+    out["schema"]["meta"]["type"] = json!("timeseries-multi");
+    out["schema"]["fields"][0]["name"] = json!("time");
+    out["schema"]["fields"][1]["name"] = json!("value");
+    out["schema"]["fields"][1]["config"]["displayNameFromDS"] = json!(frame.name);
+    out
 }
 
 /// The name a Prometheus series is shown under, `None` to leave it to the frontend.

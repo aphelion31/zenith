@@ -698,7 +698,14 @@ async fn graphite_targets(pool: PgPool) {
     .await;
     let source = json!({ "type": "graphite", "url": url });
     let out = roundtrip(&pool, source, json!({ "target": "aliasByNode(servers.*.cpu, 1)" })).await;
-    assert_eq!(out["results"]["A"]["frames"][0]["schema"]["name"], "cpu");
+    // The shape of upstream's `successful_single_query_with_tags` golden file.
+    let schema = &out["results"]["A"]["frames"][0]["schema"];
+    assert_eq!(schema["name"], "", "{out}");
+    assert_eq!(schema["meta"]["type"], "timeseries-multi", "{out}");
+    assert_eq!(schema["fields"][0]["name"], "time", "{out}");
+    assert_eq!(schema["fields"][1]["name"], "value", "{out}");
+    assert_eq!(schema["fields"][1]["labels"], json!({ "name": "cpu" }), "{out}");
+    assert_eq!(schema["fields"][1]["config"]["displayNameFromDS"], "cpu", "{out}");
     assert_eq!(
         values(&out, "A"),
         json!([[1700000000000_i64, 1700000010000_i64], [1.5, null]])

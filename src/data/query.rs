@@ -264,7 +264,7 @@ pub async fn handle(
     let asked: Vec<&str> = request.queries.iter().filter_map(source_uid).collect();
     let kinds: Vec<(String, String, Value)> = sqlx::query_as(
         "SELECT uid, kind, json_data FROM data_source WHERE org_id = $1 AND uid = ANY($2)
-         AND kind IN ('loki', 'prometheus')",
+         AND kind IN ('loki', 'prometheus', 'graphite')",
     )
     .bind(me.org_id)
     .bind(&asked)
