@@ -492,6 +492,8 @@ fn table(text: &'static str) -> Table {
             let mut next = || columns.next().unwrap_or_default();
             let route = (next().to_owned(), next().to_owned());
             let need = next();
+            // The Grafana action, see `every_route_names_the_grafana_action_it_stands_for`.
+            next();
             let body = next();
             let body = if body.is_empty() {
                 json!({})
@@ -715,4 +717,115 @@ async fn every_page_asks_for_what_the_table_says(pool: PgPool) {
         }
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// Routes Zenith opens to a lower role than the one that holds the action in Grafana. Taking the
+/// action from a role cannot close them for a role that never held it, so no new one slips in.
+const WIDER_THAN_GRAFANA: &[&str] = &[
+    "POST /api/convert/api/v1/alerts",
+    "POST /api/convert/api/v1/alerts/{identifier}/promote",
+    "POST /api/dashboards/uid/{uid}/public-dashboards",
+    "DELETE /api/dashboards/uid/{uid}/public-dashboards/{link}",
+    "PATCH /api/dashboards/uid/{uid}/public-dashboards/{link}",
+    "POST /api/dashboards/variables/promote",
+    "POST /api/dashboards/variables/shared-clusters/rescan",
+    "POST /api/datasources",
+    "DELETE /api/datasources/name/{name}",
+    "DELETE /api/datasources/uid/{uid}",
+    "PUT /api/datasources/uid/{uid}",
+    "POST /api/datasources/uid/{uid}/correlations",
+    "DELETE /api/datasources/uid/{uid}/correlations/{correlation}",
+    "PATCH /api/datasources/uid/{uid}/correlations/{correlation}",
+    "GET /api/org/preferences",
+    "DELETE /api/v1/provisioning/policies",
+    "GET /api/v1/provisioning/policies",
+    "PUT /api/v1/provisioning/policies",
+    "GET /api/v1/provisioning/policies/export",
+    "GET /api/v1/provisioning/policies/export/",
+    "GET /api/v1/provisioning/policy-trees",
+    "DELETE /api/v1/provisioning/policy-trees/{name}",
+    "GET /api/v1/provisioning/policy-trees/{name}",
+    "PUT /api/v1/provisioning/policy-trees/{name}",
+    "POST /apis/dashboard.grafana.app/v2beta1/namespaces/{namespace}/variables",
+    "PATCH /apis/dashboard.grafana.app/v2beta1/namespaces/{namespace}/variables/{name}",
+    "DELETE /apis/dashboard.grafana.app/v2beta1/namespaces/{namespace}/variables/{name}",
+];
+
+/// Grafana's actions that its frontend is not told of, all of them an Admin's.
+const UNSENT: &[&str] = &[
+    "datasources.permissions:read",
+    "datasources.permissions:write",
+    "roles:delete",
+    "roles:write",
+];
+
+/// How many routes stand for no Grafana action, by the reason given.
+const WITHOUT_ACTION: [(&str, usize); 4] = [
+    // No session at all.
+    ("-:open", 7),
+    // What is the caller's own.
+    ("-:own", 36),
+    // What every page needs to open.
+    ("-:shell", 8),
+    // What Grafana has no action for.
+    ("-:zenith", 61),
+];
+
+#[test]
+fn every_route_names_the_grafana_action_it_stands_for() {
+    let mut held = std::collections::HashMap::<&str, u8>::new();
+    for (role, action) in include_str!("boot_permissions.tsv")
+        .lines()
+        .filter_map(|line| line.split_once('\t'))
+    {
+        let rank = match role {
+            "Viewer" => 1,
+            "Editor" => 2,
+            "Admin" => 3,
+            _ => 4,
+        };
+        held.entry(action)
+            .and_modify(|low| *low = (*low).min(rank))
+            .or_insert(rank);
+    }
+    held.extend(UNSENT.iter().map(|action| (*action, 3)));
+    let mut without = std::collections::BTreeMap::<&str, usize>::new();
+    let mut wider = Vec::new();
+    for line in include_str!("route_access.tsv")
+        .lines()
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+    {
+        let columns: Vec<&str> = line.split('\t').collect();
+        let [method, path, need, action, ..] = columns[..] else {
+            panic!("no action for {line}");
+        };
+        if action.starts_with('-') {
+            *without.entry(action).or_default() += 1;
+            continue;
+        }
+        // The action follows the kind of thing named by the path.
+        if action == "*resource" {
+            assert!(path.starts_with("/api/access-control/{resource}/"), "{line}");
+            continue;
+        }
+        let any = action.contains('|');
+        let ranks = action.split(['|', ',']).map(|name| {
+            *held
+                .get(name)
+                .unwrap_or_else(|| panic!("unknown action {name}: {line}"))
+        });
+        let least = if any { ranks.min() } else { ranks.max() };
+        let level = match need {
+            "open" => 0,
+            "member" => 1,
+            "editor" => 2,
+            "admin" => 3,
+            _ => 4,
+        };
+        if least.unwrap_or(4) > level {
+            wider.push(format!("{method} {path}"));
+        }
+    }
+    assert_eq!(without.into_iter().collect::<Vec<_>>(), WITHOUT_ACTION);
+    assert_eq!(wider, WIDER_THAN_GRAFANA);
 }
