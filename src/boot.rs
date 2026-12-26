@@ -507,14 +507,15 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
 pub(crate) fn feature_toggles() -> Value {
     let mut flags: Value =
         serde_json::from_str(include_str!("boot_features.json")).expect("valid bundled feature defaults");
-    // Orbit owns identity. Zenith has no alert notification history or triage, and its ruler
-    // does not apply the backend filters, so the frontend must filter its own rule list.
+    // Orbit owns identity. Notification history, alert triage and cross-dashboard variables lack
+    // their frontend APIs. The ruler does not filter, so the frontend must filter its own list.
     for name in [
         "enableSCIM",
         "alertingNotificationHistory",
         "alertingTriage",
         "alertingUIUseBackendFilters",
         "alertingUIUseFullyCompatBackendFilters",
+        "grafana.dashboardGlobalVariables",
     ] {
         flags[name] = false.into();
     }
@@ -548,12 +549,6 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
             "Library panels",
             "library-panel",
             "/library-panels",
-        ),
-        node(
-            "dashboards/variables",
-            "Cross-dashboard variables",
-            "gf-variable",
-            "/dashboards/variables",
         ),
         node(
             "dashboards/public",
@@ -801,6 +796,7 @@ mod tests {
         ("drilldown", "drilldown plugins are not installed"),
         ("plugin-page-grafana-assistant-app", "assistant plugin is not installed"),
         ("profile/password", "Orbit owns authentication"),
+        ("dashboards/variables", "cross-dashboard variables API is unavailable"),
         ("profile/sessions", "Orbit owns sessions"),
         ("ldap", "Orbit owns authentication"),
         ("saml", "Orbit owns authentication"),
@@ -924,6 +920,7 @@ mod tests {
             assert!(!text.contains("grafana-pyroscope-app"));
             assert!(!text.contains("grafana-assistant-app"));
             assert!(!text.contains("profile/password"));
+            assert!(!text.contains("dashboards/variables"));
         }
     }
 
@@ -1003,6 +1000,7 @@ mod tests {
             "alertingTriage",
             "alertingUIUseBackendFilters",
             "alertingUIUseFullyCompatBackendFilters",
+            "grafana.dashboardGlobalVariables",
         ] {
             expected_flags[name] = false.into();
         }
