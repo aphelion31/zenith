@@ -136,6 +136,8 @@ struct Advice {
     shell: Shell,
     /// Nothing before the checks were asked for: they call every data source.
     checks: Option<Vec<advisor::Check>>,
+    /// When the scheduled run shown was made, empty for one asked for now.
+    at: String,
 }
 
 async fn advice(
@@ -146,11 +148,14 @@ async fn advice(
 ) -> Response {
     let (shell, me) = opened!(base, pool, me);
     loaded!(base, me.require_org_admin());
-    let checks = match params.contains_key("run") {
-        true => Some(loaded!(base, advisor::run(&pool, &Key::from_env(), &me).await)),
-        false => None,
+    let (at, checks) = match params.contains_key("run") {
+        true => {
+            let checks = loaded!(base, advisor::run(&pool, &Key::from_env(), &me).await);
+            (String::new(), Some(checks))
+        }
+        false => advisor::last(me.org_id).map_or((String::new(), None), |(at, checks)| (at, Some(checks))),
     };
-    page(StatusCode::OK, &Advice { shell, checks })
+    page(StatusCode::OK, &Advice { shell, checks, at })
 }
 
 // ---- people

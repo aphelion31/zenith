@@ -8,7 +8,7 @@ import urllib.error
 import urllib.request
 
 BASE = sys.argv[1].rstrip('/')
-AUTH = base64.b64encode(f"admin:{os.environ['GRAFANA_ADMIN_PASSWORD']}".encode()).decode()
+AUTH = base64.b64encode(f"{os.environ['GRAFANA_ADMIN_USER']}:{os.environ['GRAFANA_ADMIN_PASSWORD']}".encode()).decode()
 
 
 failures = []
@@ -33,6 +33,11 @@ def request(method, path, body):
 
 
 def main():
+    # Sample data, so names that differ by installation do not count as differences.
+    request('PUT', '/api/org', {'name': 'Main Org.'})
+    if BASE.endswith(':3001'):
+        request('PUT', '/api/user', {'name': 'Preview', 'login': os.environ['GRAFANA_ADMIN_USER'],
+                                     'email': os.environ['GRAFANA_ADMIN_USER']})
     request('POST', '/api/folders', {'uid': 'compare-folder', 'title': 'Comparison'})
     request('POST', '/api/datasources', {
         'name': 'Comparison TestData', 'uid': 'compare-testdata', 'type': 'testdata',
