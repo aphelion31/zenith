@@ -129,6 +129,24 @@ async function timeEditor(page) {
   const { profile } = await session.send('Profiler.stop');
   const side = servers.indexOf(new URL(page.url()).origin);
   await writeFile(`${output}/editor-${side}.cpuprofile`, JSON.stringify(profile));
+  // What entering the editor copies: the panel's state, counted by where it hangs.
+  const sizes = await page.evaluate(() => {
+    const found = new Map();
+    const seen = new Set();
+    const count = (value, path) => {
+      if (!value || typeof value !== 'object' || seen.has(value)) return 0;
+      seen.add(value);
+      let total = 1;
+      for (const [key, child] of Object.entries(value.state && value !== value.state ? value.state : value)) {
+        if (key !== '_parent') total += count(child, `${path}.${Number.isNaN(Number(key)) ? key : '*'}`);
+      }
+      if (path.split('.').length < 9) found.set(path, (found.get(path) ?? 0) + total);
+      return total;
+    };
+    count(window.__grafanaSceneContext, 'scene');
+    return [...found].sort((a, b) => b[1] - a[1]).slice(0, 40).map(([path, total]) => `${total} ${path}`);
+  });
+  await writeFile(`${output}/editor-${side}-state.txt`, sizes.join('\n'));
   // The source of the three functions that took longest, the build being minified.
   const nodes = new Map(profile.nodes.map((node) => [node.id, node.callFrame]));
   const spent = new Map();
@@ -186,7 +204,8 @@ const flows = {
       await page.goto(pathname + search);
       await page.waitForURL(wanted);
     };
-    await page.getByTestId('data-testid new share link-button').click();
+    // By key: a click lands on the menu's arrow while the toolbar is still settling.
+    await page.getByTestId('data-testid new share link-button').press('Enter');
     await follow('toolbar', /\/d\/flow-link\b.*from=2024-01-01/);
     // The drawer "Share internally" of the menu next to the button.
     await page.goto('/d/flow-link?shareView=link');
@@ -414,6 +433,7 @@ const flows = {
   },
   async 'filter from the tooltip of a data point'(page) {
     await board(page, 'flow-point', { datasource: { type: 'prometheus', uid: 'compare-prometheus' },
+      fieldConfig: { defaults: { filterable: true }, overrides: [] },
       targets: [{ refId: 'A', expr: 'up', range: true }] }, { time: { from: 'now-5m', to: 'now' },
       templating: { list: [{ name: 'filters', type: 'adhoc', enableGroupBy: true,
         filters: [{ key: 'job', operator: 'groupBy', value: '' }],
