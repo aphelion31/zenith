@@ -333,7 +333,9 @@ pub(crate) async fn grafana_pages(State(state): State<AppState>, request: Reques
     match bootdata(me, State(state.pool)).await {
         Ok(Json(boot)) if !boot["assets"]["jsFiles"].as_array().is_none_or(Vec::is_empty) => (
             [
-                (header::CONTENT_SECURITY_POLICY, "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"),
+                // Map tiles, pictures in text panels and logos come from any server, as in Grafana. GeoJSON and
+                // map styles are fetched over HTTPS. Programs run only from here.
+                (header::CONTENT_SECURITY_POLICY, "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src * data: blob:; connect-src 'self' https:; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"),
                 (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
                 (header::REFERRER_POLICY, "no-referrer"),
                 (header::CACHE_CONTROL, "no-store"),
