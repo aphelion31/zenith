@@ -72,6 +72,18 @@ jobs:
           sleep 15
           python3 tests/ui-compare/seed.py http://127.0.0.1:3001 > ui-comparison/seed-reference.log 2>&1 || true
           PROMETHEUS_URL=http://127.0.0.1:9090 python3 tests/ui-compare/seed.py http://127.0.0.1:3300 > ui-comparison/seed-zenith.log 2>&1 || true
+      - name: Seed Zenith notification history in the temporary CI database
+        run: |
+          psql "$ZENITH_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          INSERT INTO notification_history (org_id, at, receiver, integration, status, alerts, error, group_labels, group_key, duration_ns, retry, integration_index, integration_kind)
+          SELECT org_id, now(), 'History match', 'compare-contact', 'firing', '[{"status":"firing","labels":{"alertname":"Comparison alert"},"url":"/alerting/rules/compare-alert"}]'::jsonb, '', '{"team":"ops"}'::jsonb, 'matching', 0, false, 0, 'email'
+          FROM alert_rule WHERE uid = 'compare-alert';
+          INSERT INTO notification_history (org_id, at, receiver, integration, status, alerts, error, group_labels, group_key, duration_ns, retry, integration_index, integration_kind)
+          SELECT org_id, now(), 'History other', 'compare-contact', 'firing', '[{"status":"firing","labels":{"alertname":"Other alert"},"url":"/alerting/rules/other-rule"}]'::jsonb, '', '{}'::jsonb, 'other', 0, false, 0, 'email'
+          FROM alert_rule WHERE uid = 'compare-alert';
+          SQL
+      - name: Test notification history in Zenith
+        run: node tests/ui-compare/notification-history.mjs
       - name: Compare routes
         run: node tests/ui-compare/compare.mjs
       # After the pictures, because the flows change the seeded data.
