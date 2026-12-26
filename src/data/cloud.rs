@@ -1687,7 +1687,7 @@ fn der(pem: &str) -> Option<Vec<u8>> {
 }
 
 /// The token of the account the machine runs as, from the metadata server.
-async fn machine_token(env: &impl Fn(&str) -> Option<String>) -> Result<String, String> {
+pub(super) async fn machine_token(env: &impl Fn(&str) -> Option<String>) -> Result<String, String> {
     let host = env("GCE_METADATA_HOST").unwrap_or_else(|| "metadata.google.internal".into());
     let url = format!("http://{host}/computeMetadata/v1/instance/service-accounts/default/token");
     let request = aws_auth::local()?.get(url).header("metadata-flavor", "Google");
