@@ -76,6 +76,28 @@ fn source_meta(id: &str, name: &str) -> Value {
         "links":[],"screenshots":[],"updated":"","version":""},"dependencies":{"grafanaVersion":"*","plugins":[]}})
 }
 
+/// The sources no one configures: annotations, mixed panels and reused results ask for them by name.
+fn built_in_sources(datasources: &mut Map<String, Value>, plugins: &[Value]) {
+    for (id, uid, flag) in [
+        ("grafana", "grafana", "annotations"),
+        ("mixed", "-- Mixed --", "mixed"),
+        ("dashboard", "-- Dashboard --", "metrics"),
+    ] {
+        let name = format!("-- {}{} --", id[..1].to_uppercase(), &id[1..]);
+        let mut meta = plugins
+            .iter()
+            .find(|p| p["id"] == id)
+            .cloned()
+            .unwrap_or_else(|| source_meta(id, &name));
+        meta["builtIn"] = json!(true);
+        meta[flag] = json!(true);
+        datasources.insert(
+            name.clone(),
+            json!({ "uid": uid, "type": "datasource", "name": name, "jsonData": {}, "meta": meta }),
+        );
+    }
+}
+
 fn panel_meta(id: &str, name: &str) -> Value {
     json!({"id":id,"name":name,"type":"panel","module":format!("core:plugin/{id}"),
         "baseUrl":format!("public/app/plugins/panel/{id}"),"enabled":true,"signature":"internal","signatureType":"core",
@@ -338,6 +360,7 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         item["meta"] = metadata;
         datasources.insert(name.to_owned(), item);
     }
+    built_in_sources(&mut datasources, &plugins);
     let configured = std::env::var("ZENITH_BASE_PATH").unwrap_or_default();
     let prefix = base_path(&configured);
     Ok(json!({
@@ -655,6 +678,7 @@ mod tests {
         );
         assert!(boot["navTree"].is_array());
         assert!(boot["settings"]["datasources"].is_object());
+        assert_eq!(boot["settings"]["datasources"]["-- Grafana --"]["uid"], "grafana");
         assert_eq!(boot["settings"]["newsFeedEnabled"], false);
         assert_eq!(boot["settings"]["pluginAdminEnabled"], false);
         let (status, settings) = call(&pool, "GET", "/api/frontend/settings", Some("user"), None).await;

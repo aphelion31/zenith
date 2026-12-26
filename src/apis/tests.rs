@@ -346,3 +346,21 @@ async fn every_page_finds_what_it_asks_for_on_the_side(pool: PgPool) {
     let folder = format!("{stars}/user-1/update/folder.grafana.app/Folder/seen");
     assert_eq!(call(&pool, "PUT", &folder, ME, None).await.0, 400);
 }
+
+#[sqlx::test]
+async fn a_playlist_is_made_read_changed_and_deleted_as_a_resource(pool: PgPool) {
+    let base = "/apis/playlist.grafana.app/v1/namespaces/default/playlists";
+    let mut spec = json!({ "title": "Wall", "interval": "5m",
+        "items": [{ "type": "dashboard_by_uid", "value": "a" }] });
+    let body = json!({ "metadata": { "generateName": "su" }, "spec": spec });
+    let made = ok(&pool, "POST", base, body).await;
+    let one = format!("{base}/{}", made["metadata"]["name"].as_str().unwrap());
+    spec["title"] = json!("Hall");
+    ok(&pool, "PUT", &one, json!({ "spec": spec })).await;
+    let all = ok(&pool, "GET", base, Value::Null).await;
+    assert_eq!(all["items"][0]["spec"], spec, "{all}");
+    let elsewhere = base.replace("/default/", "/org-9/");
+    assert_eq!(call(&pool, "GET", &elsewhere, ME, None).await.0, 403);
+    ok(&pool, "DELETE", &one, Value::Null).await;
+    assert_eq!(call(&pool, "GET", &one, ME, None).await.0, 404);
+}
