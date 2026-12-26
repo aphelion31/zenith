@@ -422,6 +422,13 @@ const SETTINGS: &[(&str, Check)] = &[
     ("quota.org_dashboard", limit),
     ("quota.org_data_source", limit),
     ("live.client_queue_max_size", positive),
+    ("live.ha_engine", |v| matches!(v, "redis" | "nats")),
+    ("live.ha_engine_address", |v| {
+        v.contains(':') && !v.contains(['/', '@', ' '])
+    }),
+    ("live.ha_prefix", |v| {
+        v.chars().all(|c| c.is_ascii_alphanumeric() || "-_.:".contains(c))
+    }),
     ("live.max_connections", count),
     ("live.message_size_limit", positive),
     ("log.console.format", |v| matches!(v, "text" | "console" | "json")),

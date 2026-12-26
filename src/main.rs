@@ -201,6 +201,7 @@ async fn main() -> anyhow::Result<()> {
         }
         _ => anyhow::bail!(platform::USAGE),
     }
+    live::relay::configure(&settings, env("ZENITH_LIVE_HA_ENGINE_PASSWORD"));
     let secret = Secret::new(&required("ZENITH_SSO_SECRET")?)?;
     let pool = connect(&settings).await?;
     if let Some(most) = platform::value(&settings, "database.max_idle_conn").and_then(|n| n.parse().ok()) {
