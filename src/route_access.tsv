@@ -149,7 +149,7 @@ GET	/api/datasources/uid/{uid}/health	member
 GET	/api/datasources/uid/{uid}/lbac/teams	admin
 PUT	/api/datasources/uid/{uid}/lbac/teams	admin
 GET	/api/datasources/uid/{uid}/resources/{*path}	member
-POST	/api/datasources/uid/{uid}/resources/{*path}	member
+POST	/api/datasources/uid/{uid}/resources/{*path}	editor
 GET	/api/datasources/uid/{uid}/usage	editor
 GET	/api/datasources/{uid}/cache	admin
 POST	/api/datasources/{uid}/cache	admin
