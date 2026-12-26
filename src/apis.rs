@@ -322,10 +322,7 @@ async fn resource(pool: &PgPool, me: &Session, version: &str, uid: &str) -> Resu
     }
     // One a repository made is edited through the repository.
     let repository: Option<(String, String)> = sqlx::query_as(
-        // The path is the one below what the repository reads, as its files are asked for.
-        "SELECT coalesce(s.name, 'repository-' || s.id),
-             CASE WHEN s.path = '' THEN m.path ELSE substr(m.path, length(s.path) + 2) END
-         FROM git_sync_dashboard m
+        "SELECT coalesce(s.name, 'repository-' || s.id), m.path FROM git_sync_dashboard m
          JOIN git_sync s ON s.id = m.sync_id WHERE s.org_id = $1 AND m.uid = $2 LIMIT 1",
     )
     .bind(me.org_id)
