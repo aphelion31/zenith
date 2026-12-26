@@ -325,6 +325,7 @@ pub(crate) async fn grafana_pages(State(state): State<AppState>, request: Reques
         return next.run(request).await;
     }
     let (mut parts, body) = request.into_parts();
+    parts.extensions.insert(crate::access::basic::Shell);
     let me = match Session::from_request_parts(&mut parts, &state).await {
         Ok(me) => me,
         Err(error) => return error.into_response(),
@@ -787,11 +788,16 @@ async fn actions(pool: &PgPool, me: &Session) -> Result<Map<String, Value>, Erro
         "Viewer" => &["Viewer"],
         _ => &[],
     };
+    let gone = match me.is_admin {
+        true => Default::default(),
+        false => crate::access::basic::removed(pool, me.org_id, &me.org_role).await?,
+    };
     let of_role = include_str!("boot_permissions.tsv")
         .lines()
         .filter_map(|line| line.split_once('\t'))
         .filter(|(role, _)| roles.contains(role))
-        .map(|(_, action)| action.to_owned());
+        .map(|(_, action)| action.to_owned())
+        .filter(|action| !gone.contains(action));
     let custom: Vec<String> = sqlx::query_scalar(
         "SELECT DISTINCT action FROM role_permission WHERE role_id IN (
              SELECT role_id FROM account_role WHERE org_id = $1 AND account_id = $2

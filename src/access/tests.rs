@@ -5,7 +5,11 @@ use super::testing::*;
 use crate::{sso, tests::call};
 
 async fn service_account(pool: &PgPool, role: &str) -> (i64, i64, String) {
-    let body = json!({ "name": "CI bot", "role": role });
+    service_account_named(pool, role, "CI bot").await
+}
+
+async fn service_account_named(pool: &PgPool, role: &str, name: &str) -> (i64, i64, String) {
+    let body = json!({ "name": name, "role": role });
     let id = root(pool, "POST", "/api/serviceaccounts", body).await["id"]
         .as_i64()
         .unwrap();
@@ -1174,9 +1178,11 @@ async fn a_custom_role_lets_a_viewer_manage_silences_and_nothing_more(pool: PgPo
     );
     assert_eq!(status(&pool, "DELETE", &one, USER, Value::Null).await, 403);
     let basic = "/api/access-control/roles/basic_viewer";
-    let (code, said) = call(&pool, "PUT", basic, ROOT, Some(json!({ "name": "basic:viewer" }))).await;
+    let more = json!({ "permissions": [{ "action": "users:write" }] });
+    let (code, said) = call(&pool, "PUT", basic, ROOT, Some(more)).await;
     assert_eq!(code, 400, "{said}");
     assert!(said["message"].as_str().unwrap().contains("basic role"), "{said}");
+    assert_eq!(status(&pool, "DELETE", basic, ROOT, Value::Null).await, 400);
     assert_eq!(status(&pool, "POST", points, USER, point).await, 403);
 }
 
@@ -1228,4 +1234,93 @@ async fn an_editor_changes_only_the_data_source_they_were_given(pool: PgPool) {
     .unwrap();
     assert_eq!(status(&pool, "POST", correlations, USER, link).await, 200);
     assert_eq!(status(&pool, "PUT", one, USER, source).await, 200);
+}
+
+/// Takes the actions from the basic role, through the API.
+async fn take(pool: &PgPool, role: &str, gone: &[&str]) {
+    let path = format!("/api/access-control/roles/basic_{role}");
+    let mut held = root(pool, "GET", &path, Value::Null).await;
+    held["permissions"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|p| !gone.contains(&p["action"].as_str().unwrap()));
+    root(pool, "PUT", &path, held).await;
+}
+
+#[sqlx::test]
+async fn an_action_taken_from_editors_stays_only_where_it_was_given(pool: PgPool) {
+    let id = viewer(&pool).await;
+    sqlx::query("UPDATE org_member SET role = 'Editor' WHERE account_id = $1")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    for uid in ["a", "b"] {
+        root(&pool, "POST", "/api/folders", json!({ "uid": uid, "title": uid })).await;
+    }
+    let items = json!({ "items": [{ "role": "Editor", "permission": 2 }] });
+    root(&pool, "POST", "/api/folders/a/permissions", items).await;
+    let board =
+        |folder: &str| json!({ "folderUid": folder, "dashboard": { "uid": format!("in-{folder}"), "title": folder } });
+    let save = "/api/dashboards/db";
+    assert_eq!(status(&pool, "POST", save, USER, board("b")).await, 200);
+
+    take(&pool, "editor", &["dashboards:write", "dashboards:create"]).await;
+    assert_eq!(status(&pool, "POST", save, USER, board("a")).await, 200);
+    let mut again = board("b");
+    again["overwrite"] = json!(true);
+    assert_eq!(status(&pool, "POST", save, USER, again.clone()).await, 403);
+    // Reading stays, and the frontend is told what is left.
+    assert_eq!(
+        status(&pool, "GET", "/api/dashboards/uid/in-b", USER, Value::Null).await,
+        200
+    );
+    let (_, told) = call(&pool, "GET", "/api/access-control/user/actions", USER, None).await;
+    assert!(
+        told["dashboards:write"].is_null() && told["dashboards:read"] == true,
+        "{told}"
+    );
+    // The superadmin loses nothing.
+    assert_eq!(status(&pool, "POST", save, ROOT, again.clone()).await, 200);
+
+    // What is read is filtered too.
+    take(&pool, "editor", &["dashboards:read"]).await;
+    let (_, found) = call(&pool, "GET", "/api/search?type=dash-db", USER, None).await;
+    assert!(!found.to_string().contains("in-b"), "{found}");
+    assert_eq!(
+        status(&pool, "GET", "/api/dashboards/uid/in-b", USER, Value::Null).await,
+        403
+    );
+
+    let reset = "/api/access-control/roles/hard-reset";
+    assert_eq!(status(&pool, "POST", reset, USER, Value::Null).await, 403);
+    root(&pool, "POST", reset, Value::Null).await;
+    assert_eq!(status(&pool, "POST", save, USER, again).await, 200);
+}
+
+#[sqlx::test]
+async fn an_action_taken_from_a_role_holds_for_its_tokens(pool: PgPool) {
+    let (_, _, key) = service_account(&pool, "Viewer").await;
+    let list = "/api/playlists";
+    assert_eq!(bearer(&pool, "GET", list, &key).await.0, 200);
+    take(&pool, "viewer", &["playlists:read"]).await;
+    assert_eq!(bearer(&pool, "GET", list, &key).await.0, 403);
+    // Every role has its own set.
+    let (_, _, editor) = service_account_named(&pool, "Editor", "second").await;
+    assert_eq!(bearer(&pool, "GET", list, &editor).await.0, 200);
+}
+
+#[sqlx::test]
+async fn only_the_superadmin_changes_the_admin_role_which_keeps_managing_roles(pool: PgPool) {
+    let id = viewer(&pool).await;
+    sqlx::query("UPDATE org_member SET role = 'Admin' WHERE account_id = $1")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let path = "/api/access-control/roles/basic_admin";
+    let held = root(&pool, "GET", path, Value::Null).await;
+    assert_eq!(status(&pool, "PUT", path, USER, held).await, 403);
+    let none = json!({ "permissions": [] });
+    assert_eq!(status(&pool, "PUT", path, ROOT, none).await, 400);
 }

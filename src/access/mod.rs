@@ -1,5 +1,6 @@
 //! Who may do what: service accounts, org members, users, teams, roles and quotas.
 
+pub(crate) mod basic;
 pub(crate) mod leaks;
 pub(crate) mod members;
 pub(crate) mod quotas;
