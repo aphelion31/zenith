@@ -652,12 +652,27 @@ async fn sent_notifications_are_listed_only_for_folders_one_may_see(pool: PgPool
     );
     let (_, _, html) = send(&pool, "superadmin", "/alerting/notifications?outcome=sent", None).await;
     assert!(html.contains("No message matches"));
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/notifications?rule=full", None).await;
+    assert!(
+        html.contains("Disk &#60;full&#62;") && html.contains("value=\"full\""),
+        "{html}"
+    );
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/notifications?rule=other", None).await;
+    assert!(
+        html.contains("No message matches") && !html.contains("Disk &#60;full&#62;"),
+        "{html}"
+    );
 
     let permissions = "/api/folders/infra/permissions";
     api(&pool, "POST", permissions, json!({ "items": [] })).await;
     let (_, _, html) = send(&pool, "user", "/alerting/notifications", None).await;
     assert!(
         html.contains("Nothing was sent") && !html.contains("10.0.0.1"),
+        "{html}"
+    );
+    let (_, _, html) = send(&pool, "user", "/alerting/notifications?rule=full", None).await;
+    assert!(
+        html.contains("No message matches") && !html.contains("Disk &#60;full&#62;"),
         "{html}"
     );
 }
@@ -705,6 +720,30 @@ async fn rules_go_back_to_a_version_and_come_back_after_deletion(pool: PgPool) {
     let (status, location, html) = send(&pool, "superadmin", "/alerting/deleted", Some(&form)).await;
     assert_eq!((status, location.as_str()), (303, "/alerting/rules/full"), "{html}");
     assert_eq!(stored(&pool, "full").await.1["title"], "Disk <full>");
+}
+
+#[sqlx::test]
+async fn any_two_visible_rule_versions_can_be_compared(pool: PgPool) {
+    setup(&pool).await;
+    add(&pool, "full", "First").await;
+    let mut rule = stored(&pool, "full").await.1;
+    rule["title"] = json!("Second");
+    api(&pool, "PUT", &format!("{RULES}/full"), rule.clone()).await;
+    rule["title"] = json!("Third");
+    api(&pool, "PUT", &format!("{RULES}/full"), rule).await;
+    let versions = call(&pool, "GET", "/api/v1/rules/full/versions", ADMIN, None).await.1;
+    let path = format!(
+        "/alerting/rules/full/versions?from={}&to={}",
+        versions[2]["id"], versions[0]["id"]
+    );
+    let (status, _, html) = send(&pool, "user", &path, None).await;
+    assert!(
+        status == 200 && html.contains("<p role=\"status\">Changed: title</p>"),
+        "{html}"
+    );
+    let path = format!("/alerting/rules/full/versions?from={}&to=999999", versions[0]["id"]);
+    let (_, _, html) = send(&pool, "user", &path, None).await;
+    assert!(html.contains("Select two available versions"), "{html}");
 }
 
 #[sqlx::test]

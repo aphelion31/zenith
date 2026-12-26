@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use askama::Template;
 use axum::{
     Extension, Form, Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
     response::{IntoResponse as _, Redirect, Response},
 };
@@ -23,6 +23,7 @@ use crate::{
 };
 
 struct Row {
+    id: String,
     uid: String,
     /// With `uid`, names the version in the restore form.
     at: String,
@@ -43,6 +44,9 @@ struct Versions {
     action: String,
     rows: Vec<Row>,
     error: String,
+    comparison: String,
+    from: String,
+    to: String,
 }
 
 /// The fields of a rule that differ, by the names the API gives them.
@@ -69,6 +73,7 @@ async fn listing(
     me: Result<Session, Error>,
     uid: Option<String>,
     error: Option<Error>,
+    selection: HashMap<String, String>,
 ) -> Response {
     let (shell, me) = match open(&base, &pool, me, "alerts").await {
         Ok(opened) => opened,
@@ -83,6 +88,14 @@ async fn listing(
         Err(error) => return problem(base, error.status()),
     };
     let found: Vec<&Value> = items(&found).collect();
+    let from = selection.get("from").cloned().unwrap_or_default();
+    let to = selection.get("to").cloned().unwrap_or_default();
+    let chosen = |id: &str| found.iter().find(|version| version["id"].to_string() == id);
+    let comparison = match (chosen(&from), chosen(&to)) {
+        (Some(from), Some(to)) => changed(&to["rule"], &from["rule"]),
+        _ if !from.is_empty() || !to.is_empty() => "Select two available versions".into(),
+        _ => String::new(),
+    };
     let mut rows = Vec::new();
     for (i, version) in found.iter().enumerate() {
         let rule = &version["rule"];
@@ -98,6 +111,7 @@ async fn listing(
             None => (format!("Was in group {}", text(&rule["ruleGroup"])), true),
         };
         rows.push(Row {
+            id: version["id"].to_string(),
             uid: text(&rule["uid"]),
             at: text(&version["at"]),
             when: moment(&version["at"]),
@@ -125,6 +139,9 @@ async fn listing(
             action,
             rows,
             error: error.map(|error| error.to_string()).unwrap_or_default(),
+            comparison,
+            from,
+            to,
         },
     )
 }
@@ -144,8 +161,9 @@ pub(super) async fn of_rule(
     State(pool): State<PgPool>,
     me: Result<Session, Error>,
     Path(uid): Path<String>,
+    Query(selection): Query<HashMap<String, String>>,
 ) -> Response {
-    listing(base, pool, me, Some(uid), None).await
+    listing(base, pool, me, Some(uid), None, selection).await
 }
 
 pub(super) async fn deleted(
@@ -153,7 +171,7 @@ pub(super) async fn deleted(
     State(pool): State<PgPool>,
     me: Result<Session, Error>,
 ) -> Response {
-    listing(base, pool, me, None, None).await
+    listing(base, pool, me, None, None, HashMap::new()).await
 }
 
 /// Writes an earlier version over the rule.
@@ -170,7 +188,7 @@ pub(super) async fn restore_version(
     };
     let found = versions::of_rule(me.clone(), State(pool.clone()), Path(uid.clone())).await;
     if let Err(error) = crate::alerting::provenance::unlocked(&pool, me.org_id, "rule", &uid).await {
-        return listing(base, pool, Ok(me), Some(uid), Some(error)).await;
+        return listing(base, pool, Ok(me), Some(uid), Some(error), HashMap::new()).await;
     }
     let done = match found.map(|Json(found)| picked(&found, &form)) {
         Ok(Some(rule)) => rules::update(me.clone(), State(pool.clone()), Path(uid.clone()), Json(rule))
@@ -181,7 +199,7 @@ pub(super) async fn restore_version(
     };
     match done {
         Ok(()) => Redirect::to(&base.url(&format!("/alerting/rules/{}", encode(&uid)))).into_response(),
-        Err(error) => listing(base, pool, Ok(me), Some(uid), Some(error)).await,
+        Err(error) => listing(base, pool, Ok(me), Some(uid), Some(error), HashMap::new()).await,
     }
 }
 
@@ -206,6 +224,6 @@ pub(super) async fn restore_deleted(
         Ok((_, Json(rule))) => {
             Redirect::to(&base.url(&format!("/alerting/rules/{}", encode(&rule.uid)))).into_response()
         }
-        Err(error) => listing(base, pool, Ok(me), None, Some(error)).await,
+        Err(error) => listing(base, pool, Ok(me), None, Some(error), HashMap::new()).await,
     }
 }

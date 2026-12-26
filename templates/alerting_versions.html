@@ -5,6 +5,22 @@
 <p><a class="link" href="{{ back }}">{% if deleted %}All alerts{% else %}Back to the rule{% endif %}</a></p>
 <h1>{% if deleted %}Deleted rules{% else %}Versions of {{ title }}{% endif %}</h1>
 {% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if !deleted && !rows.is_empty() %}
+<form method="get" action="{{ action }}">
+  <label for="version-from">From version</label>
+  <select id="version-from" name="from" required>
+    <option value="">Select a version</option>
+    {% for row in rows %}<option value="{{ row.id }}"{% if row.id == from %} selected{% endif %}>{{ row.at }}</option>{% endfor %}
+  </select>
+  <label for="version-to">To version</label>
+  <select id="version-to" name="to" required>
+    <option value="">Select a version</option>
+    {% for row in rows %}<option value="{{ row.id }}"{% if row.id == to %} selected{% endif %}>{{ row.at }}</option>{% endfor %}
+  </select>
+  <button class="btn" type="submit">Compare</button>
+</form>
+{% if !comparison.is_empty() %}<p role="status">{{ comparison }}</p>{% endif %}
+{% endif %}
 {% if rows.is_empty() %}
 <div class="nodata"><p>No deleted rule is kept. A rule shows up here for 30 days after it is deleted, unless the server keeps them for another time.</p></div>
 {% else %}

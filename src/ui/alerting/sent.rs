@@ -29,6 +29,7 @@ struct Sent {
     shell: Shell,
     receiver: String,
     outcome: String,
+    rule: String,
     receivers: Vec<String>,
     entries: Vec<Entry>,
     cut: bool,
@@ -45,10 +46,11 @@ pub(super) async fn page_of(
         Err(status) => return problem(base, status),
     };
     let param = |name: &str| params.get(name).cloned().unwrap_or_default();
-    let (receiver, outcome) = (param("receiver"), param("outcome"));
+    let (receiver, outcome, rule) = (param("receiver"), param("outcome"), param("rule"));
     let wanted = vec![
         ("receiver".to_owned(), receiver.clone()),
         ("outcome".to_owned(), outcome.clone()),
+        ("rule".to_owned(), rule.clone()),
     ];
     let found = async {
         let points = contacts::all(&pool, &me).await?;
@@ -86,6 +88,7 @@ pub(super) async fn page_of(
             shell,
             receiver,
             outcome,
+            rule,
             receivers,
             cut: i64::try_from(entries.len()).is_ok_and(|n| n == deliveries::LIMIT),
             entries,

@@ -15,10 +15,12 @@
     <option value="sent"{% if outcome == "sent" %} selected{% endif %}>Arrived</option>
     <option value="failed"{% if outcome == "failed" %} selected{% endif %}>Failed</option>
   </select>
+  <label for="rule">Rule UID</label>
+  <input id="rule" name="rule" value="{{ rule }}">
   <button class="btn" data-variant="outline" type="submit">Filter</button>
 </form>
 {% if entries.is_empty() %}
-<div class="nodata"><p>{% if receiver.is_empty() && outcome.is_empty() %}Nothing was sent in the last 30 days. A message shows up here once an alert reaches a contact point.{% else %}No message matches. <a class="link" href="{{ shell.base.url("/alerting/notifications") }}">Show all</a>{% endif %}</p></div>
+<div class="nodata"><p>{% if receiver.is_empty() && outcome.is_empty() && rule.is_empty() %}Nothing was sent in the last 30 days. A message shows up here once an alert reaches a contact point.{% else %}No message matches. <a class="link" href="{{ shell.base.url("/alerting/notifications") }}">Show all</a>{% endif %}</p></div>
 {% else %}
 <ul class="boards">
   {% for e in entries %}
