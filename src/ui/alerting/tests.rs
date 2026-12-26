@@ -679,6 +679,25 @@ async fn sent_notifications_are_listed_only_for_folders_one_may_see(pool: PgPool
             .0,
         200
     );
+    let old = sqlx::query("UPDATE notification_history SET integration_index = $1 WHERE id = $2")
+        .bind(Option::<i64>::None)
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(old.rows_affected(), 1);
+    assert_eq!(
+        crate::tests::call(&pool, "POST", listing, ADMIN, Some(json!({})))
+            .await
+            .0,
+        422
+    );
+    sqlx::query("UPDATE notification_history SET integration_index = $1 WHERE id = $2")
+        .bind(0_i64)
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
     let matched = crate::tests::call(
         &pool,
         "POST",
