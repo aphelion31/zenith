@@ -2,6 +2,7 @@
    Caller: boot::start_html, the frontend's PageLoader. Dependencies: None. Side effects: None. */
 @keyframes orbitSpin { to { transform: rotate(360deg); } }
 .orbit-loader {
+  --orbit-loader-bg: #fbfbfb;
   --orbit-loader-fg: #57606a;
   --orbit-loader-accent: #6b2d5c;
   display: flex;
@@ -11,11 +12,14 @@
   gap: 12px;
   width: 100%;
   min-height: 100dvh;
+  background: var(--orbit-loader-bg);
   color: var(--orbit-loader-fg);
   font-family: Inter, system-ui, sans-serif;
 }
-.theme-dark .orbit-loader { --orbit-loader-fg: #a5a7b0; --orbit-loader-accent: #c77bb3; }
-.orbit-loader-sm { min-height: 180px; gap: 10px; }
+/* Its own ground: the theme's stylesheet arrives later, and the page would be white until then. */
+.theme-dark .orbit-loader { --orbit-loader-bg: #111217; --orbit-loader-fg: #a5a7b0; --orbit-loader-accent: #c77bb3; }
+/* Two classes, to win over the dark ground as well. */
+.orbit-loader.orbit-loader-sm { background: transparent; min-height: 180px; gap: 10px; }
 .orbit-loader-badge { position: relative; width: 48px; height: 48px; display: grid; place-items: center; }
 .orbit-loader-sm .orbit-loader-badge { width: 30px; height: 30px; }
 .orbit-loader-ring {

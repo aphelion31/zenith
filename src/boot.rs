@@ -1019,6 +1019,7 @@ mod tests {
         assert!(html.contains("/tools/zenith/static/grafana-boot.js"));
         assert!(html.contains("<div id=\"reactRoot\"><div class=\"orbit-loader\""));
         assert!(html.contains("@keyframes orbitSpin"));
+        assert!(html.contains(".theme-dark .orbit-loader { --orbit-loader-bg: #111217;"));
         assert!(html.contains("<script type=\"module\" src=\"/tools/zenith/public/build/app.js\"></script>"));
     }
 
