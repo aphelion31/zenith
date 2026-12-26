@@ -485,6 +485,54 @@ mod frontend_tests {
     }
 
     #[sqlx::test]
+    async fn frontend_partial_update_keeps_query_title_and_editor_settings(pool: PgPool) {
+        let admin = Some("superadmin");
+        assert_eq!(
+            call(
+                &pool,
+                "POST",
+                "/api/folders",
+                admin,
+                Some(json!({"uid":"infra", "title":"Infra"}))
+            )
+            .await
+            .0,
+            200
+        );
+        let original = json!({"name":"g", "interval":"60s", "rules":[{"grafana_alert":{"uid":"r", "title":"Old", "condition":"A", "data":[{"refId":"A"}], "metadata":{"editor_settings":{"simplified_query_and_expressions_section":true}}}}]});
+        assert_eq!(
+            call(
+                &pool,
+                "POST",
+                "/api/ruler/grafana/api/v1/rules/infra",
+                admin,
+                Some(original)
+            )
+            .await
+            .0,
+            202
+        );
+        let patch = json!({"name":"g", "interval":"60s", "rules":[{"grafana_alert":{"uid":"r", "title":"", "condition":"", "data":[]}}]});
+        let (status, body) = call(
+            &pool,
+            "POST",
+            "/api/ruler/grafana/api/v1/rules/infra",
+            admin,
+            Some(patch),
+        )
+        .await;
+        assert_eq!(status, 202, "{body}");
+        let (_, rule) = call(&pool, "GET", "/api/ruler/grafana/api/v1/rule/r", admin, None).await;
+        assert_eq!(rule["grafana_alert"]["title"], "Old");
+        assert_eq!(rule["grafana_alert"]["condition"], "A");
+        assert_eq!(rule["grafana_alert"]["data"][0]["refId"], "A");
+        assert_eq!(
+            rule["grafana_alert"]["metadata"]["editor_settings"]["simplified_query_and_expressions_section"],
+            true
+        );
+    }
+
+    #[sqlx::test]
     async fn frontend_partial_update_keeps_optional_rule_settings(pool: PgPool) {
         let admin = Some("superadmin");
         assert_eq!(
