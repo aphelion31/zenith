@@ -719,24 +719,11 @@ async fn every_page_asks_for_what_the_table_says(pool: PgPool) {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
-/// Routes Zenith opens to a lower role than the one that holds the action in Grafana. Taking the
-/// action from a role cannot close them for a role that never held it, so no new one slips in.
+/// Routes open to a lower role than the one `boot_permissions.tsv` gives the action to. Each group
+/// says why, a new one has to as well.
 const WIDER_THAN_GRAFANA: &[&str] = &[
-    "POST /api/convert/api/v1/alerts",
-    "POST /api/convert/api/v1/alerts/{identifier}/promote",
-    "POST /api/dashboards/uid/{uid}/public-dashboards",
-    "DELETE /api/dashboards/uid/{uid}/public-dashboards/{link}",
-    "PATCH /api/dashboards/uid/{uid}/public-dashboards/{link}",
-    "POST /api/dashboards/variables/promote",
-    "POST /api/dashboards/variables/shared-clusters/rescan",
-    "POST /api/datasources",
-    "DELETE /api/datasources/name/{name}",
-    "DELETE /api/datasources/uid/{uid}",
-    "PUT /api/datasources/uid/{uid}",
-    "POST /api/datasources/uid/{uid}/correlations",
-    "DELETE /api/datasources/uid/{uid}/correlations/{correlation}",
-    "PATCH /api/datasources/uid/{uid}/correlations/{correlation}",
-    "GET /api/org/preferences",
+    // Grafana's Editors write and read policies through a managed role, not a fixed one:
+    // pkg/services/sqlstore/migrations/accesscontrol/alerting.go (managedRoutesPermissions).
     "DELETE /api/v1/provisioning/policies",
     "GET /api/v1/provisioning/policies",
     "PUT /api/v1/provisioning/policies",
@@ -746,6 +733,9 @@ const WIDER_THAN_GRAFANA: &[&str] = &[
     "DELETE /api/v1/provisioning/policy-trees/{name}",
     "GET /api/v1/provisioning/policy-trees/{name}",
     "PUT /api/v1/provisioning/policy-trees/{name}",
+    // A folder's editors have its variables (ossaccesscontrol/folder.go), the whole org's are an
+    // Admin's: the handler looks at where the variable is.
+    "POST /api/dashboards/variables/promote",
     "POST /apis/dashboard.grafana.app/v2beta1/namespaces/{namespace}/variables",
     "PATCH /apis/dashboard.grafana.app/v2beta1/namespaces/{namespace}/variables/{name}",
     "DELETE /apis/dashboard.grafana.app/v2beta1/namespaces/{namespace}/variables/{name}",
@@ -768,7 +758,7 @@ const WITHOUT_ACTION: [(&str, usize); 4] = [
     // What every page needs to open.
     ("-:shell", 8),
     // What Grafana has no action for.
-    ("-:zenith", 61),
+    ("-:zenith", 62),
 ];
 
 #[test]
