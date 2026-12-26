@@ -237,12 +237,9 @@ mod tests {
 
     #[sqlx::test]
     async fn a_scheduled_run_keeps_what_it_found(pool: PgPool) {
-        sqlx::query(
-            "INSERT INTO data_source (org_id, uid, name, type, url) VALUES (1, 'gone', 'Gone', 'prometheus', 'http://127.0.0.1:1')",
-        )
-        .execute(&pool)
-        .await
-        .unwrap();
+        let source =
+            serde_json::json!({ "name": "Gone", "uid": "gone", "type": "prometheus", "url": "http://127.0.0.1:1" });
+        crate::access::testing::root(&pool, "POST", "/api/datasources", source).await;
         sweep(&pool, &Key::from_env()).await.unwrap();
         let (at, checks) = last(1).unwrap();
         assert!(at.ends_with("UTC"), "{at}");
