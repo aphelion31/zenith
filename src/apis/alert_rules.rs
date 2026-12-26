@@ -77,6 +77,16 @@ mod tests {
         assert_eq!(body["metadata"]["annotations"]["grafana.app/folder"], "infra");
         assert_eq!(body["metadata"]["labels"]["grafana.com/group"], "g");
         assert_eq!(body["spec"]["expressions"]["A"]["source"], true);
+        let (status, exported) = call(
+            &pool,
+            "GET",
+            "/api/ruler/grafana/api/v1/export/rules?format=json&ruleUid=r",
+            Some("user"),
+            None,
+        )
+        .await;
+        assert_eq!(status, 200);
+        assert_eq!(exported["groups"][0]["rules"][0]["uid"], "r");
         assert_eq!(
             call(&pool, "GET", &path.replace("default", "org-2"), admin, None)
                 .await
