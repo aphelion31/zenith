@@ -338,6 +338,26 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         item["meta"] = metadata;
         datasources.insert(name.to_owned(), item);
     }
+    // The sources built into the frontend, which dashboards name without adding them.
+    for (id, uid, plugin, name) in [
+        (-1, "grafana", "grafana", "-- Grafana --"),
+        (-2, "-- Mixed --", "mixed", "-- Mixed --"),
+        (-3, "-- Dashboard --", "dashboard", "-- Dashboard --"),
+    ] {
+        let mut meta = plugins
+            .iter()
+            .find(|p| p["id"] == plugin)
+            .cloned()
+            .unwrap_or_else(|| source_meta(plugin, name));
+        meta["builtIn"] = true.into();
+        meta["annotations"] = (plugin == "grafana").into();
+        meta["mixed"] = (plugin == "mixed").into();
+        datasources.insert(
+            name.to_owned(),
+            json!({ "id": id, "uid": uid, "name": name, "type": "datasource", "meta": meta,
+                    "jsonData": {}, "access": "proxy", "readOnly": true }),
+        );
+    }
     let configured = std::env::var("ZENITH_BASE_PATH").unwrap_or_default();
     let prefix = base_path(&configured);
     Ok(json!({
@@ -654,7 +674,7 @@ mod tests {
             "{may}"
         );
         assert!(boot["navTree"].is_array());
-        assert!(boot["settings"]["datasources"].is_object());
+        assert_eq!(boot["settings"]["datasources"]["-- Grafana --"]["uid"], "grafana");
         assert_eq!(boot["settings"]["newsFeedEnabled"], false);
         assert_eq!(boot["settings"]["pluginAdminEnabled"], false);
         let (status, settings) = call(&pool, "GET", "/api/frontend/settings", Some("user"), None).await;
