@@ -10,15 +10,19 @@ const ADMIN: Option<&str> = Some("superadmin");
 const BASE: &str = "/apis/provisioning.grafana.app/v0alpha1/namespaces/default";
 
 /// A `.tar.gz` as a repository host makes it: one top folder, then the files.
-fn archive(name: &str, text: &str) -> Vec<u8> {
-    let mut header = [0u8; 512];
-    let name = format!("repo-main/{name}");
-    header[..name.len()].copy_from_slice(name.as_bytes());
-    header[124..136].copy_from_slice(format!("{:011o}\0", text.len()).as_bytes());
-    header[156] = b'0';
-    let mut tar = header.to_vec();
-    tar.extend_from_slice(text.as_bytes());
-    tar.resize(tar.len().div_ceil(512) * 512 + 1024, 0);
+fn archive(files: &[(&str, &str)]) -> Vec<u8> {
+    let mut tar = Vec::new();
+    for (name, text) in files {
+        let mut header = [0u8; 512];
+        let name = format!("repo-main/{name}");
+        header[..name.len()].copy_from_slice(name.as_bytes());
+        header[124..136].copy_from_slice(format!("{:011o}\0", text.len()).as_bytes());
+        header[156] = b'0';
+        tar.extend_from_slice(&header);
+        tar.extend_from_slice(text.as_bytes());
+        tar.resize(tar.len().div_ceil(512) * 512, 0);
+    }
+    tar.resize(tar.len() + 1024, 0);
     let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
     std::io::Write::write_all(&mut gz, &tar).unwrap();
     gz.finish().unwrap()
@@ -43,7 +47,7 @@ async fn settled(pool: &PgPool, job: &str) -> Value {
 async fn a_repository_is_added_pulled_and_removed(pool: PgPool) {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}/main.tar.gz", listener.local_addr().unwrap());
-    let body = archive("a.json", r#"{"uid":"from-git","title":"From Git"}"#);
+    let body = archive(&[("a.json", r#"{"uid":"from-git","title":"From Git"}"#)]);
     let host = axum::Router::new().fallback(move || std::future::ready(body.clone()));
     tokio::spawn(async move { axum::serve(listener, host).await });
 
@@ -151,7 +155,7 @@ async fn a_push_writes_the_dashboards_no_repository_holds(pool: PgPool) {
     );
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}/main.tar.gz", listener.local_addr().unwrap());
-    let body = archive("a.json", r#"{"uid":"a","title":"A"}"#);
+    let body = archive(&[("a.json", r#"{"uid":"a","title":"A"}"#)]);
     let host = axum::Router::new().fallback(move || std::future::ready(body.clone()));
     tokio::spawn(async move { axum::serve(listener, host).await });
     let spec = json!({ "title": "Demo", "type": "git", "git": { "url": url },
@@ -225,4 +229,140 @@ async fn directories_become_folders_and_a_saved_file_shows_at_once(pool: PgPool)
     let gone = call(&pool, "GET", "/api/dashboards/uid/b", ADMIN, None).await;
     assert_eq!(gone.0, 404);
     std::fs::remove_dir_all(root).unwrap();
+}
+
+/// A GitHub with one repository, whose `side` branch names the dashboard differently.
+async fn github() -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+    use axum::response::IntoResponse as _;
+    let calls = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen = calls.clone();
+    let tarball = |title: &str| {
+        archive(&[
+            (
+                "boards/README.md",
+                "# Boards\n\n[Team](team/README.md)\n\n```mermaid\ngraph TD; a-->b\n```\n",
+            ),
+            (
+                "boards/team/_folder.json",
+                r#"{"metadata":{"name":"hub-team"},"spec":{"title":"Team"}}"#,
+            ),
+            ("boards/team/README.md", "# Team\n"),
+            ("boards/team/a.json", &format!(r#"{{"uid":"hub-a","title":"{title}"}}"#)),
+        ])
+    };
+    let (main, side) = (tarball("Main"), tarball("Side"));
+    let api = axum::Router::new().fallback(move |request: axum::extract::Request| {
+        let (seen, main, side) = (seen.clone(), main.clone(), side.clone());
+        async move {
+            let (method, path) = (request.method().to_string(), request.uri().path().to_owned());
+            seen.lock().unwrap().push(format!("{method} {path}"));
+            let reply = |value: Value| axum::Json(value).into_response();
+            match path.rsplit_once("/repos/o/r/").map(|(_, rest)| rest) {
+                Some("tarball/main") => main.into_response(),
+                Some("tarball/side") => side.into_response(),
+                Some("git/ref/heads/main") => reply(json!({ "object": { "sha": "abc" } })),
+                Some("git/refs") => reply(json!({})),
+                Some("pulls") => reply(json!({ "html_url": "https://hub/pr/7" })),
+                Some("commits") => reply(json!([{ "commit": {
+                    "message": "First line\n\nMore", "author": { "name": "Ada", "date": "2026-01-02T03:04:05Z" } } }])),
+                Some(rest) if rest.starts_with("contents/") => reply(json!({ "sha": "f1" })),
+                _ => axum::http::StatusCode::NOT_FOUND.into_response(),
+            }
+        }
+    });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/o/r", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, api).await });
+    (url, calls)
+}
+
+#[sqlx::test]
+async fn a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request(pool: PgPool) {
+    let (url, calls) = github().await;
+    let repository = |name: &str| {
+        json!({ "metadata": { "name": name, "finalizers": ["cleanup"] }, "secure": { "token": { "create": "t" } },
+                "spec": { "title": name, "type": "github", "workflows": ["write", "branch"],
+                          "github": { "url": url, "branch": "main", "path": "boards" },
+                          "sync": { "enabled": false, "target": "folder" } } })
+    };
+    for name in ["demo", "second"] {
+        let (status, made) = ask(&pool, "POST", "/repositories", Some(repository(name))).await;
+        assert_eq!(status, 200, "{made}");
+    }
+    let (_, all) = ask(&pool, "GET", "/repositories", None).await;
+    assert_eq!(all["items"].as_array().unwrap().len(), 2, "{all}");
+
+    let pull = json!({ "action": "pull", "pull": {} });
+    let (status, job) = ask(&pool, "POST", "/repositories/demo/jobs", Some(pull)).await;
+    assert!(status < 300, "{job}");
+    let done = settled(&pool, job["metadata"]["uid"].as_str().unwrap()).await;
+    assert_eq!(done["status"]["state"], "success", "{done}");
+
+    let (_, found) = ask(&pool, "GET", "/repositories/demo/files/README.md", None).await;
+    assert!(
+        found["resource"]["file"]["content"]
+            .as_str()
+            .unwrap()
+            .contains("mermaid"),
+        "{found}"
+    );
+    let (status, _) = ask(&pool, "GET", "/repositories/demo/files/team/README.md", None).await;
+    assert_eq!(status, 200);
+
+    // Listed resources name the files of the file list, so the page sees them in step.
+    let (_, files) = ask(&pool, "GET", "/repositories/demo/files/", None).await;
+    let (_, resources) = ask(&pool, "GET", "/repositories/demo/resources", None).await;
+    let of = |list: &Value, path: &str| {
+        let items = list["items"].as_array().unwrap();
+        items
+            .iter()
+            .find(|item| item["path"] == path)
+            .cloned()
+            .unwrap_or_default()
+    };
+    assert_eq!(
+        of(&resources, "team/a.json")["hash"],
+        of(&files, "team/a.json")["hash"],
+        "{resources}"
+    );
+    assert_eq!(of(&resources, "team")["name"], "hub-team", "{resources}");
+    assert_eq!(
+        of(&resources, "team")["hash"],
+        of(&files, "team/_folder.json")["hash"],
+        "{resources}"
+    );
+
+    let one = "/apis/dashboard.grafana.app/v1/namespaces/default/dashboards/hub-a";
+    let (_, board) = call(&pool, "GET", one, ADMIN, None).await;
+    assert_eq!(
+        board["metadata"]["annotations"]["grafana.app/sourcePath"], "team/a.json",
+        "{board}"
+    );
+
+    let (_, preview) = ask(&pool, "GET", "/repositories/demo/files/team/a.json?ref=side", None).await;
+    assert_eq!(preview["ref"], "side", "{preview}");
+    assert_eq!(preview["resource"]["dryRun"]["spec"]["title"], "Side", "{preview}");
+
+    let (_, history) = ask(&pool, "GET", "/repositories/demo/history/team/a.json", None).await;
+    assert_eq!(history["items"][0]["message"], "First line", "{history}");
+    assert_eq!(history["items"][0]["authors"][0]["name"], "Ada", "{history}");
+
+    let (status, gone) = ask(&pool, "DELETE", "/repositories/demo/files/team/a.json?ref=drop", None).await;
+    assert_eq!(status, 200, "{gone}");
+    assert_eq!(gone["urls"]["newPullRequestURL"], "https://hub/pr/7", "{gone}");
+    let sent = calls.lock().unwrap().join("\n");
+    assert!(
+        sent.contains("DELETE /api/v3/repos/o/r/contents/boards/team/a.json"),
+        "{sent}"
+    );
+    assert_eq!(
+        call(&pool, "GET", "/api/dashboards/uid/hub-a", ADMIN, None).await.0,
+        200
+    );
+
+    assert_eq!(ask(&pool, "DELETE", "/repositories/demo", None).await.0, 200);
+    assert_eq!(
+        call(&pool, "GET", "/api/dashboards/uid/hub-a", ADMIN, None).await.0,
+        200
+    );
 }

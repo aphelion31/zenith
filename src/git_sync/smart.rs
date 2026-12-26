@@ -372,7 +372,7 @@ fn entries(mut tree: &[u8]) -> Result<Vec<Entry>, String> {
     Ok(found)
 }
 
-/// The `.json` files below `path` on `branch`. Links and submodules are left out.
+/// The `.json` and `.md` files below `path` on `branch`. Links and submodules are left out.
 pub(super) async fn files(
     remote: Remote<'_>,
     branch: &str,
@@ -392,7 +392,7 @@ pub(super) async fn files(
             if entry.is_folder() {
                 open.push((format!("{name}/"), entry.id));
             } else if entry.mode.starts_with("100")
-                && name.ends_with(".json")
+                && super::wanted_file(&name)
                 && (path.is_empty() || name.strip_prefix(path).is_some_and(|rest| rest.starts_with('/')))
             {
                 let data = objects.get(&entry.id, BLOB)?;

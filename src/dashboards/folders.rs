@@ -174,26 +174,41 @@ async fn owner(conn: &mut PgConnection, me: &Session, team: i64) -> Result<Optio
 
 /// The uid of the folder with this uid, or else this top-level title. Creates it when missing.
 pub async fn ensure(me: &Session, pool: &PgPool, name: &str, uid: Option<&str>) -> Result<String, Error> {
+    ensure_under(me, pool, name, uid, None).await
+}
+
+/// `ensure` for a folder inside the folder with the uid `parent`.
+pub async fn ensure_under(
+    me: &Session,
+    pool: &PgPool,
+    name: &str,
+    uid: Option<&str>,
+    parent: Option<&str>,
+) -> Result<String, Error> {
     let found: Option<String> = sqlx::query_scalar(
         "SELECT uid FROM folder WHERE org_id = $1
-         AND (uid = $2 OR ($2::text IS NULL AND title = $3 AND parent_id IS NULL)) ORDER BY id LIMIT 1",
+         AND (uid = $2 OR ($2::text IS NULL AND title = $3 AND parent_id IS NOT DISTINCT FROM
+             (SELECT p.id FROM folder p WHERE p.org_id = $1 AND p.uid = $4))) ORDER BY id LIMIT 1",
     )
     .bind(me.org_id)
     .bind(uid)
     .bind(name)
+    .bind(parent)
     .fetch_optional(pool)
     .await?;
     if let Some(found) = found {
         return Ok(found);
     }
     sqlx::query_scalar(
-        "INSERT INTO folder (org_id, uid, title, description, created_by, updated_by)
-         VALUES ($1, coalesce($2, replace(gen_random_uuid()::text, '-', '')), $3, '', $4, $4) RETURNING uid",
+        "INSERT INTO folder (org_id, uid, title, description, created_by, updated_by, parent_id)
+         VALUES ($1, coalesce($2, replace(gen_random_uuid()::text, '-', '')), $3, '', $4, $4,
+             (SELECT p.id FROM folder p WHERE p.org_id = $1 AND p.uid = $5)) RETURNING uid",
     )
     .bind(me.org_id)
     .bind(chosen_uid(uid)?)
     .bind(title(name)?)
     .bind(me.account_id)
+    .bind(parent)
     .fetch_one(pool)
     .await
     .map_err(Error::from)
