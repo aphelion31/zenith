@@ -324,6 +324,37 @@ mod tests {
         assert!(!matches_where(&node("missing=.*", true), &data, 0).unwrap());
     }
 
+    #[test]
+    fn search_text_matches_words_and_label_negations() {
+        let data = json!({"title":"Critical disk storage", "labels":["team", "team=ops"]});
+        assert!(matches_where(&json!({"text":{"value":"storage disk"}}), &data, 0).unwrap());
+        assert!(matches_where(&json!({"text":{"value":"disk a"}}), &data, 0).unwrap());
+        assert!(
+            matches_where(
+                &json!({"filter":{"field":"labels","operator":"In","values":["team!=dev"]}}),
+                &data,
+                0
+            )
+            .unwrap()
+        );
+        assert!(
+            matches_where(
+                &json!({"filter":{"field":"labels","operator":"In","values":["!missing"]}}),
+                &data,
+                0
+            )
+            .unwrap()
+        );
+        assert!(
+            matches_where(
+                &json!({"filter":{"field":"labels","operator":"In","values":["team", "other"]}}),
+                &data,
+                0
+            )
+            .is_err()
+        );
+    }
+
     #[sqlx::test]
     async fn search_filters_pages_and_respects_folder_access(pool: PgPool) {
         let admin = Some("superadmin");
@@ -363,7 +394,7 @@ mod tests {
             200
         );
         let path = "/apis/rules.alerting.grafana.app/v0alpha1/namespaces/default/searchAlertRules";
-        let query = json!({"fields":["title","folder","labels","interval"],"limit":1,"sort":[{"field":"title","direction":"asc"}],
+        let query = json!({"apiVersion":"search.grafana.app/v0alpha1", "kind":"SearchQuery", "fields":["title","folder","labels","interval"],"limit":1,"sort":[{"field":"title","direction":"asc"}],
             "where":{"filter":{"field":"labels","operator":"In","values":["team=ops"]}}});
         let (status, first) = call(&pool, "POST", path, Some("user"), Some(query.clone())).await;
         assert_eq!(status, 200, "{first}");
@@ -375,8 +406,10 @@ mod tests {
         let second = call(&pool, "POST", path, Some("user"), Some(next)).await.1;
         assert_eq!(second["items"][0]["resource"]["name"], "b");
         assert!(second["metadata"].get("continue").is_none());
-        let invalid = json!({"where":{"filter":{"field":"unknown","operator":"In","values":["x"]}}});
-        assert_eq!(call(&pool, "POST", path, Some("user"), Some(invalid)).await.0, 400);
+        let invalid = json!({"apiVersion":"search.grafana.app/v0alpha1", "kind":"SearchQuery", "where":{"filter":{"field":"unknown","operator":"In","values":["x"]}}});
+        let (status, body) = call(&pool, "POST", path, Some("user"), Some(invalid)).await;
+        assert_eq!(status, 422);
+        assert_eq!(body["details"]["causes"][0]["field"], "where.filter.field");
         assert_eq!(
             call(&pool, "POST", &path.replace("default", "org-2"), admin, Some(query))
                 .await
