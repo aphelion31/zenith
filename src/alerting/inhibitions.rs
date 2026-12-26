@@ -61,25 +61,6 @@ pub async fn provision(pool: &PgPool, org_id: i64, name: &str, entry: &serde_jso
     Ok(())
 }
 
-/// Puts `rules` in place of those an earlier import under `source` brought. No rules removes them.
-pub async fn replace(pool: &PgPool, org_id: i64, source: &str, rules: &[serde_json::Value]) -> Result<(), sqlx::Error> {
-    let mut tx = pool.begin().await?;
-    sqlx::query("DELETE FROM inhibition_rule WHERE org_id = $1 AND starts_with(name, $2)")
-        .bind(org_id)
-        .bind(format!("{source}/"))
-        .execute(&mut *tx)
-        .await?;
-    for (n, rule) in rules.iter().enumerate() {
-        sqlx::query("INSERT INTO inhibition_rule (org_id, name, spec) VALUES ($1, $2, $3)")
-            .bind(org_id)
-            .bind(format!("{source}/{n}"))
-            .bind(rule)
-            .execute(&mut *tx)
-            .await?;
-    }
-    tx.commit().await
-}
-
 /// Notes on each alert the rules that hold it back. An alert matching both sides of a rule does not
 /// hold back another one doing so, or both would be lost.
 pub async fn apply(pool: &PgPool, org_id: i64, alerts: &mut [Active]) -> Result<(), sqlx::Error> {

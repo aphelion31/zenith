@@ -72,7 +72,6 @@ async fn remove(
     for name in timings {
         mute_timings::remove(me.clone(), State(pool.clone()), Path(name.clone())).await?;
     }
-    crate::alerting::inhibitions::replace(pool, me.org_id, imported, &[]).await?;
     Ok(())
 }
 
