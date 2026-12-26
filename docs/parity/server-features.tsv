@@ -8,7 +8,7 @@ install	Perform a Kubernetes rolling upgrade	done	charts/zenith; workflow helm.y
 install	Back up the database and server configuration	done	scripts/backup.sh; test tests/backup.rs::a_restored_backup_holds_what_the_server_held. Secrets are kept apart.
 install	Restore a complete server from backup	done	scripts/restore.sh; test tests/backup.rs::a_restored_backup_holds_what_the_server_held
 install	Migrate an existing Grafana instance	todo	src/provision.rs imports selected dashboard and data source files; it does not migrate users, permissions and server settings together.
-install	Run multiple Zenith instances against one database with verified failover	done	Rules are claimed in the database, so those a dead server held wait up to 4.5 minutes; test tests/failover.rs::the_other_server_takes_over_when_one_dies
+install	Run multiple Zenith instances against one database with verified failover	done	Rules are claimed in the database, and those a dead server held are taken over at once; test tests/failover.rs::the_other_server_takes_over_when_one_dies
 install	Use NATS as a live messaging backend	done	src/live/relay.rs, `live.ha_engine=nats`; test live::relay::tests::nats_carries_messages_between_servers and tests/relay.rs::two_servers_share_pushes_through_nats (real server in CI). Plain TCP only.
 install	Serve HTTPS directly	done	src/tls.rs, `server.protocol`; test tls::tests::https_follows_a_replaced_certificate
 admin	Run advisor checks	done	src/advisor.rs::run; test ui::admin::tests::the_advisor_finds_what_is_broken_and_links_to_it

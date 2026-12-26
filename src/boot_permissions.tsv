@@ -198,7 +198,3 @@ Admin	users.roles:add
 Admin	users.roles:read
 Admin	users.roles:remove
 Admin	roles:read
-Admin	datasources.permissions:read
-Admin	datasources.permissions:write
-Admin	roles:delete
-Admin	roles:write

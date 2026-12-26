@@ -58,6 +58,15 @@ fn defaults(role: &str) -> Vec<&'static str> {
         .filter(|(of, _)| roles.contains(of))
         .map(|(_, action)| action)
         .collect();
+    // Held by Admins here, though the frontend is not told of them.
+    if role == "Admin" {
+        found.extend([
+            "datasources.permissions:read",
+            "datasources.permissions:write",
+            "roles:delete",
+            "roles:write",
+        ]);
+    }
     found.sort_unstable();
     found.dedup();
     found
@@ -229,7 +238,7 @@ pub(crate) async fn show(pool: &PgPool, org_id: i64, role: &str) -> Result<Json<
     let name = role.to_ascii_lowercase();
     Ok(Json(
         json!({ "uid": format!("basic_{name}"), "name": format!("basic:{name}"),
-        "displayName": role, "global": false, "permissions": permissions }),
+        "displayName": role, "global": false, "permissions": permissions, "comesWith": defaults(role) }),
     ))
 }
 

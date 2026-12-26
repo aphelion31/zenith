@@ -80,6 +80,10 @@ pub async fn deleted(me: Session, State(pool): State<PgPool>) -> Result<Json<Val
     Ok(Json(json!(versions(&pool, &me, None).await?)))
 }
 
+pub(crate) async fn readable_deleted(pool: &PgPool, me: &Session) -> Result<Vec<Value>, Error> {
+    versions(pool, me, None).await
+}
+
 /// Forgets what the retention settings no longer keep.
 pub async fn prune(pool: &PgPool, settings: &Settings, now: DateTime<Utc>) -> Result<(), sqlx::Error> {
     let kept = settings.zero_or_seconds("unified_alerting.deleted_rule_retention");
