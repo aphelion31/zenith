@@ -7,7 +7,7 @@
 use crate::data::egress::Outgoing as _;
 use std::{
     collections::BTreeMap,
-    path::{Component, Path, PathBuf},
+    path::{Path, PathBuf},
 };
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
@@ -200,7 +200,11 @@ pub(super) async fn put(address: &str, token: &str, change: Change<'_>) -> Resul
     let Some(branch) = branch else {
         return Ok(None);
     };
-    let request = json!({ "title": change.message, "head": branch, "base": change.base });
+    open_pull(&api, branch, change.base, change.message).await
+}
+
+async fn open_pull(api: &Api, branch: &str, base: &str, title: &str) -> Result<Option<String>, String> {
+    let request = json!({ "title": title, "head": branch, "base": base });
     let opened = api.send(Method::POST, "pulls", Some(request)).await?;
     // The branch has its pull request already.
     if opened.status().as_u16() == 422 {
@@ -213,12 +217,93 @@ pub(super) async fn put(address: &str, token: &str, change: Change<'_>) -> Resul
     Ok(opened["html_url"].as_str().map(str::to_owned))
 }
 
+/// A pull request for a branch that was pushed over git itself.
+pub(super) async fn pull_request(
+    address: &str,
+    token: &str,
+    head: &str,
+    base: &str,
+    title: &str,
+) -> Result<Option<String>, String> {
+    open_pull(&Api::open(address, token).await?, head, base, title).await
+}
+
+/// A branch offered for merging on GitLab or Bitbucket.
+pub(super) struct Request<'a> {
+    pub address: &'a str,
+    pub token: &'a str,
+    /// The Atlassian account of a Bitbucket API token, which its API signs in with.
+    pub email: &'a str,
+    pub head: &'a str,
+    pub base: &'a str,
+    pub title: &'a str,
+}
+
+/// The origin of a repository address and the path of the project below it.
+fn project(address: &str) -> Result<(Url, String), String> {
+    let url = Url::parse(address).map_err(|_| "Not an address")?;
+    let path = url.path().trim_matches('/').trim_end_matches(".git").to_owned();
+    if !path.contains('/') {
+        return Err("Give the address of the repository, like https://host/owner/name".into());
+    }
+    Ok((url, path))
+}
+
+/// The address of the new request, or none when the branch has one already.
+async fn opened(request: reqwest::RequestBuilder, link: &str) -> Result<Option<String>, String> {
+    let answered = request
+        .send_cleaned()
+        .await
+        .map_err(|_| "The repository host was not reached")?;
+    if answered.status().as_u16() == 409 {
+        return Ok(None);
+    }
+    if !answered.status().is_success() {
+        return Err(format!("The repository host answered {}", answered.status().as_u16()));
+    }
+    let answered: Value = answered.json().await.map_err(|_| "The repository host sent no JSON")?;
+    Ok(answered.pointer(link).and_then(Value::as_str).map(str::to_owned))
+}
+
+pub(super) async fn merge_request(change: Request<'_>) -> Result<Option<String>, String> {
+    let (mut url, path) = project(change.address)?;
+    url.set_path("");
+    url.path_segments_mut().map_err(|()| "Not an address")?.clear().extend([
+        "api",
+        "v4",
+        "projects",
+        &path,
+        "merge_requests",
+    ]);
+    let body = json!({ "source_branch": change.head, "target_branch": change.base, "title": change.title });
+    let client = http::guarded_client(url.as_str()).await?;
+    opened(client.post(url).bearer_auth(change.token).json(&body), "/web_url").await
+}
+
+/// Bitbucket Cloud, whose API has a host of its own.
+pub(super) async fn bitbucket_request(change: Request<'_>) -> Result<Option<String>, String> {
+    let (url, path) = project(change.address)?;
+    let api = match url.host_str() {
+        Some("bitbucket.org") => "https://api.bitbucket.org".to_owned(),
+        _ => url.origin().ascii_serialization(),
+    };
+    let url = format!("{api}/2.0/repositories/{path}/pullrequests");
+    let body = json!({ "title": change.title, "source": { "branch": { "name": change.head } },
+                       "destination": { "branch": { "name": change.base } } });
+    let client = http::guarded_client(&url).await?;
+    let request = client.post(&url).json(&body);
+    let request = match change.email {
+        "" => request.bearer_auth(change.token),
+        email => request.basic_auth(email, Some(change.token)),
+    };
+    opened(request, "/links/html/href").await
+}
+
 /// Only plain names, so that nothing outside the folder can be named.
+/// Rights are looked up by the text of a path, so it has one spelling only: no empty part, `.`
+/// or `..`, which a file system would read past.
 pub(super) fn inside(name: &str) -> bool {
-    !name.is_empty()
-        && Path::new(name)
-            .components()
-            .all(|part| matches!(part, Component::Normal(_)))
+    !name.split('/').any(|part| matches!(part, "" | "." | ".."))
 }
 
 /// A folder name below `repositories` in the provisioning folder, or a whole path inside one of
@@ -243,7 +328,7 @@ pub(super) async fn folder(pool: &PgPool, name: &str) -> Result<PathBuf, String>
     let root = platform::stored(pool, "paths.provisioning")
         .await
         .ok_or("paths.provisioning is not set")?;
-    if !inside(name) {
+    if !inside(name.strip_suffix('/').unwrap_or(name)) {
         return Err("That is not a folder name".into());
     }
     Ok(Path::new(&root).join("repositories").join(name))
@@ -267,7 +352,7 @@ pub(super) async fn read_folder(
             let path = entry.path();
             if kind.is_dir() {
                 open.push(path);
-            } else if kind.is_file() && path.extension().is_some_and(|extension| extension == "json") {
+            } else if kind.is_file() && path.to_str().is_some_and(super::wanted_file) {
                 let too_large = entry.metadata().map_err(unread)?.len() > size as u64;
                 if (most > 0 && found.len() == most) || too_large {
                     return Err("Too many files, or one that is too large".into());
@@ -296,6 +381,29 @@ pub(super) async fn write_folder(pool: &PgPool, name: &str, file: &str, content:
         None => std::fs::remove_file(&path),
     };
     written.map_err(|_| "The file cannot be written".into())
+}
+
+/// Whether GitHub refuses a direct push to the branch: a ruleset that asks for a pull request or
+/// closes it, or a protection rule that asks for reviews. Rules the token may not read do not count.
+pub(super) async fn protected(address: &str, token: &str, branch: &str) -> Result<bool, String> {
+    let api = Api::open(address, token).await?;
+    let rules = api
+        .ask(Method::GET, &format!("rules/branches/{branch}"), None)
+        .await
+        .unwrap_or_default();
+    let closed = rules.as_array().is_some_and(|rules| {
+        rules
+            .iter()
+            .any(|rule| matches!(rule["type"].as_str(), Some("pull_request" | "update")))
+    });
+    if closed {
+        return Ok(true);
+    }
+    let classic = api
+        .ask(Method::GET, &format!("branches/{branch}/protection"), None)
+        .await
+        .unwrap_or_default();
+    Ok(!classic["required_pull_request_reviews"].is_null())
 }
 
 /// The latest commits that touched one file, as (when, who, first line of the message).

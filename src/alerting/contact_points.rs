@@ -262,7 +262,7 @@ pub async fn create(
     State(pool): State<PgPool>,
     Json(mut point): Json<ContactPoint>,
 ) -> Result<(StatusCode, Json<Value>), Error> {
-    me.require_editor()?;
+    crate::access::editor_or(&me, &pool, "alert.notifications:write").await?;
     allowed(&pool, &point.kind).await?;
     if !valid_uid(&point.uid) {
         return Err(Error::new(
@@ -338,7 +338,7 @@ pub async fn update(
     Path(uid): Path<String>,
     Json(point): Json<ContactPoint>,
 ) -> Result<(StatusCode, Json<Value>), Error> {
-    me.require_editor()?;
+    crate::access::editor_or(&me, &pool, "alert.notifications:write").await?;
     let old = find(&pool, me.org_id, &uid).await?;
     allowed(&pool, &point.kind).await?;
     if old.name != point.name {
@@ -375,7 +375,7 @@ pub async fn update(
 }
 
 pub async fn remove(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<StatusCode, Error> {
-    me.require_editor()?;
+    crate::access::editor_or(&me, &pool, "alert.notifications:write").await?;
     let old = find(&pool, me.org_id, &uid).await?;
     keep_routed(&pool, me.org_id, &uid, &old.name).await?;
     sqlx::query("DELETE FROM contact_point WHERE org_id = $1 AND uid = $2")
@@ -499,7 +499,7 @@ pub async fn save_receiver(
     title: &str,
     integrations: Vec<Integration>,
 ) -> Result<(), Error> {
-    me.require_editor()?;
+    crate::access::editor_or(me, pool, "alert.notifications:write").await?;
     let all = rows(pool, me.org_id).await?;
     let before: Vec<&Row> = all.iter().filter(|row| Some(row.name.as_str()) == old).collect();
     if old.is_some() && before.is_empty() {
@@ -575,7 +575,7 @@ pub async fn save_receiver(
 }
 
 pub async fn remove_receiver(me: &Session, pool: &PgPool, title: &str) -> Result<(), Error> {
-    me.require_editor()?;
+    crate::access::editor_or(me, pool, "alert.notifications:write").await?;
     if routed(pool, me.org_id, title).await? {
         return Err(IN_USE);
     }
@@ -596,7 +596,7 @@ pub async fn try_out(
     integration: Integration,
     note: &Notification,
 ) -> Result<Result<(), String>, Error> {
-    me.require_editor()?;
+    crate::access::editor_or(me, pool, "alert.notifications:write").await?;
     let was = find(pool, me.org_id, &integration.uid).await.ok();
     let uid = was.as_ref().map(|row| row.uid.clone()).unwrap_or_default();
     let point = integration.point(uid, receiver);

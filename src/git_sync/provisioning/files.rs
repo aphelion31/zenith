@@ -19,7 +19,9 @@ use crate::{
     AppState, apis,
     dashboards::schema_v2,
     error::Error,
-    git_sync::{Repository, bad, contents, hosts, is_smart, put_file, refused, smart, switched_on, sync, token, tree},
+    git_sync::{
+        Repository, bad, contents, hosts, is_smart, login, put_file, refused, smart, switched_on, sync, token, tree,
+    },
     session::Session,
 };
 
@@ -46,6 +48,69 @@ struct Asked {
 
 type Named = Path<(String, String)>;
 type InFile = Path<(String, String, String)>;
+
+/// What the caller may do with one file, as the folders of Zenith say: 1 to view, 2 to edit. A file
+/// that is a dashboard goes by that dashboard, any other one by the folder of its directory.
+async fn level(pool: &PgPool, me: &Session, kept: &Kept, path: &str) -> Result<i32, Error> {
+    if me.require_org_admin().is_ok() {
+        return Ok(4);
+    }
+    if !hosts::inside(path) {
+        return Err(bad("That is not a file name"));
+    }
+    let directory = path.rsplit_once('/').map_or("", |(above, _)| above);
+    let level: i32 = sqlx::query_scalar(
+        "SELECT coalesce(
+             (SELECT access_level(d.id, d.folder_id, $3, $4) FROM git_sync_dashboard m
+              JOIN dashboard d ON d.org_id = $2 AND d.uid = m.uid WHERE m.sync_id = $1 AND m.path = $5 LIMIT 1),
+             (SELECT access_level(NULL, f.id, $3, $4) FROM folder f WHERE f.org_id = $2 AND f.uid = coalesce(
+                  (SELECT m.uid FROM git_sync_folder m WHERE m.sync_id = $1
+                       AND (m.path = $6 OR starts_with($6, m.path || '/')) ORDER BY length(m.path) DESC LIMIT 1),
+                  $7)),
+             access_level(NULL, NULL, $3, $4))",
+    )
+    .bind(kept.id)
+    .bind(me.org_id)
+    .bind(me.account_id)
+    .bind(&me.org_role)
+    .bind(path)
+    .bind(directory)
+    .bind(&kept.name)
+    .fetch_one(pool)
+    .await?;
+    // A Viewer writes nothing, whatever a list says.
+    Ok(if me.require_editor().is_err() {
+        level.min(1)
+    } else {
+        level
+    })
+}
+
+fn denied() -> Error {
+    Error::new(StatusCode::FORBIDDEN, "You may not do that with this file")
+}
+
+/// Finds the repository for a caller who has `need` on one of its files. Folder metadata decides
+/// which folder dashboards land in, so only an Admin changes it.
+async fn open(
+    pool: &PgPool,
+    me: &Session,
+    namespace: &str,
+    name: &str,
+    branch: &str,
+    path: &str,
+    need: i32,
+) -> Result<(Kept, Repository), Error> {
+    apis::within(me, namespace)?;
+    let (kept, found) = on(pool, me, name, branch).await?;
+    let metadata = path.rsplit('/').next() == Some(tree::METADATA);
+    if level(pool, me, &kept, path.trim_end_matches('/')).await? < need
+        || need > 1 && metadata && me.require_org_admin().is_err()
+    {
+        return Err(denied());
+    }
+    Ok((kept, found))
+}
 
 /// The repository set to the branch that is asked for.
 async fn on(pool: &PgPool, me: &Session, name: &str, branch: &str) -> Result<(Kept, Repository), Error> {
@@ -152,13 +217,15 @@ async fn list(
     Path((namespace, name)): Named,
     Query(asked): Query<Asked>,
 ) -> Answer {
-    admin(&me, &namespace)?;
-    let (_, found) = on(&pool, &me, &name, &asked.r#ref).await?;
-    let items = files_of(&pool, &found)
-        .await?
-        .iter()
-        .map(|(file, bytes)| json!({ "path": below(&found, file), "size": bytes.len(), "hash": hash(bytes) }))
-        .collect();
+    apis::within(&me, &namespace)?;
+    let (kept, found) = on(&pool, &me, &name, &asked.r#ref).await?;
+    let mut items = Vec::new();
+    for (file, bytes) in &files_of(&pool, &found).await? {
+        let path = below(&found, file);
+        if level(&pool, &me, &kept, path).await? > 0 {
+            items.push(json!({ "path": path, "size": bytes.len(), "hash": hash(bytes) }));
+        }
+    }
     Ok(Json(listed("FileList", items)))
 }
 
@@ -168,12 +235,20 @@ async fn read(
     Path((namespace, name, path)): InFile,
     Query(asked): Query<Asked>,
 ) -> Answer {
-    admin(&me, &namespace)?;
-    let (kept, found) = on(&pool, &me, &name, &asked.r#ref).await?;
+    let (kept, found) = open(&pool, &me, &namespace, &name, &asked.r#ref, &path, 1).await?;
     let mut files = files_of(&pool, &found).await?;
     let bytes = files
         .remove(&full(&found, &path)?)
         .ok_or(Error::new(StatusCode::NOT_FOUND, "The repository has no such file"))?;
+    // A document of a folder is text, not a resource.
+    if path.ends_with(".md") {
+        return Ok(Json(json!({
+            "apiVersion": VERSION, "kind": "ResourceWrapper", "path": path, "ref": found.branch,
+            "hash": hash(&bytes),
+            "repository": { "name": kept.name, "namespace": apis::namespace(me.org_id) },
+            "resource": { "file": { "content": String::from_utf8_lossy(&bytes) } },
+        })));
+    }
     Ok(Json(wrapped(&pool, &me, &kept, &found, &path, &bytes, None).await?))
 }
 
@@ -279,13 +354,25 @@ async fn write(
     Query(asked): Query<Asked>,
     Json(body): Json<Value>,
 ) -> Answer {
-    admin(&me, &namespace)?;
-    let (kept, found) = find(&pool, &me, &name).await?;
+    let (kept, found) = open(&pool, &me, &namespace, &name, "", &path, 2).await?;
     if let Some(directory) = path.strip_suffix('/') {
         return folder(&pool, &me, &kept, &found, directory, &body, &asked).await;
     }
     if !path.ends_with(".json") || classic(&body)["uid"].as_str().is_none_or(str::is_empty) {
         return Err(bad("A dashboard file ends in .json and names its uid"));
+    }
+    // Reading the file saves the dashboard of that uid, wherever it is now.
+    let may: Option<bool> = sqlx::query_scalar(
+        "SELECT access_level(id, folder_id, $3, $4) >= 2 FROM dashboard WHERE org_id = $1 AND uid = $2",
+    )
+    .bind(me.org_id)
+    .bind(classic(&body)["uid"].as_str())
+    .bind(me.account_id)
+    .bind(&me.org_role)
+    .fetch_optional(&pool)
+    .await?;
+    if may == Some(false) {
+        return Err(denied());
     }
     let content = format!("{body:#}\n");
     let spec = spec_of(&kept, &found);
@@ -305,8 +392,7 @@ async fn delete(
     Path((namespace, name, path)): InFile,
     Query(asked): Query<Asked>,
 ) -> Answer {
-    admin(&me, &namespace)?;
-    let (kept, found) = find(&pool, &me, &name).await?;
+    let (kept, found) = open(&pool, &me, &namespace, &name, "", &path, 2).await?;
     let bytes = files_of(&pool, &found)
         .await?
         .remove(&full(&found, &path)?)
@@ -321,14 +407,15 @@ async fn delete(
 
 /// The branches to read from or write to.
 async fn refs(me: Session, State(pool): State<PgPool>, Path((namespace, name)): Named) -> Answer {
-    admin(&me, &namespace)?;
+    apis::within(&me, &namespace)?;
+    me.require_editor()?;
     let (_, found) = find(&pool, &me, &name).await?;
     let names = if found.kind == "local" || found.branch.is_empty() {
         Vec::new()
     } else if is_smart(&found.kind, &found.url) {
-        let token = token(&pool, &found).await.map_err(refused)?;
+        let (url, token) = login(&pool, &found).await.map_err(refused)?;
         let remote = smart::Remote {
-            url: &found.url,
+            url: &url,
             token: &token,
         };
         remote.branches().await.map_err(refused)?
@@ -346,8 +433,7 @@ async fn history(
     Path((namespace, name, path)): InFile,
     Query(asked): Query<Asked>,
 ) -> Answer {
-    admin(&me, &namespace)?;
-    let (_, found) = on(&pool, &me, &name, &asked.r#ref).await?;
+    let (_, found) = open(&pool, &me, &namespace, &name, &asked.r#ref, &path, 1).await?;
     let commits = if found.kind == "github" {
         let token = token(&pool, &found).await.map_err(refused)?;
         hosts::history(&found.url, &token, &found.branch, &full(&found, &path)?)
@@ -368,21 +454,42 @@ async fn history(
     ))
 }
 
-/// The dashboards the repository made, as the page of the repository lists them.
+/// The folders and dashboards the repository made, as the page of the repository lists them. Their
+/// paths and hashes are those of the file list, which is how the page tells what is in step.
 async fn resources(me: Session, State(pool): State<PgPool>, Path((namespace, name)): Named) -> Answer {
     admin(&me, &namespace)?;
-    let (kept, _) = find(&pool, &me, &name).await?;
-    let items: Vec<Value> = sqlx::query_scalar(
-        "SELECT jsonb_build_object('group', $2::text, 'resource', 'dashboards', 'name', d.uid, 'title', d.title,
-             'path', m.path, 'hash', d.version::text, 'folder', coalesce(f.uid, ''))
+    let (kept, found) = find(&pool, &me, &name).await?;
+    // Still listed when the repository cannot be read, only without hashes.
+    let files = files_of(&pool, &found).await.unwrap_or_default();
+    let rows: Vec<(String, String, String, String, String, String)> = sqlx::query_as(
+        "SELECT $2::text, 'dashboards', d.uid, d.title, m.path, coalesce(f.uid, '')
          FROM git_sync_dashboard m JOIN git_sync s ON s.id = m.sync_id
          JOIN dashboard d ON d.org_id = s.org_id AND d.uid = m.uid
-         LEFT JOIN folder f ON f.id = d.folder_id
-         WHERE m.sync_id = $1 ORDER BY d.title",
+         LEFT JOIN folder f ON f.id = d.folder_id WHERE m.sync_id = $1
+         UNION ALL
+         SELECT 'folder.grafana.app', 'folders', f.uid, f.title, m.path, coalesce(p.uid, '')
+         FROM git_sync_folder m JOIN git_sync s ON s.id = m.sync_id
+         JOIN folder f ON f.org_id = s.org_id AND f.uid = m.uid
+         LEFT JOIN folder p ON p.id = f.parent_id WHERE m.sync_id = $1
+         ORDER BY 4",
     )
     .bind(kept.id)
     .bind(DASHBOARDS)
     .fetch_all(&pool)
     .await?;
+    let mut items = Vec::new();
+    for (group, resource, uid, title, path, folder) in rows {
+        // Both are kept by their path below what is read, as files are asked for.
+        let file = if resource == "folders" {
+            full(&found, &format!("{path}/{}", tree::METADATA))?
+        } else {
+            full(&found, &path)?
+        };
+        let hash = files.get(&file).map(|bytes| hash(bytes)).unwrap_or_default();
+        items.push(
+            json!({ "group": group, "resource": resource, "name": uid, "title": title,
+                           "path": path, "hash": hash, "folder": folder }),
+        );
+    }
     Ok(Json(listed("ResourceList", items)))
 }

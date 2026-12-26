@@ -403,7 +403,7 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         "GoogleAnalytics4SendManualPageViews":false,"analytics":{"enabled":false},"analyticsConsoleReporting":false,
         "annotationAppPlatformEnabled":false,"anonymousDeviceLimit":0,"anonymousEnabled":false,
         "applicationInsightsAutoRouteTracking":false,"applicationInsightsConnectionString":"","applicationInsightsEndpointUrl":"",
-        "authProxyEnabled":false,"autoAssignOrg":true,"awsAllowedAuthProviders":[],"awsAssumeRoleEnabled":true,
+        "authProxyEnabled":false,"autoAssignOrg":true,"awsAllowedAuthProviders":["keys"],"awsAssumeRoleEnabled":true,
         "awsPerDatasourceHTTPProxyEnabled":false,"azure":{"cloud":"AzureCloud"},"azureAuthEnabled":false,
         "caching":{"enabled":false,"cleanCacheEnabled":false,"defaultTTLMs":300000},
         "cloudMigrationEnabled":false,"cloudMigrationIsTarget":false,"cloudMigrationPollIntervalMs":2000
@@ -513,9 +513,13 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
             .as_deref()
             != Some("false"))
     .into();
+    if let Some(providers) = crate::platform::stored(pool, "aws.allowed_auth_providers").await {
+        result["awsAllowedAuthProviders"] = providers.split(',').map(str::trim).collect::<Vec<_>>().into();
+    }
     for (key, pointer) in [
         ("auth.azure_auth_enabled", "/azureAuthEnabled"),
         ("auth.sigv4_auth_enabled", "/sigV4AuthEnabled"),
+        ("aws.assume_role_enabled", "/awsAssumeRoleEnabled"),
         ("recording_rules.enabled", "/unifiedAlerting/recordingRulesEnabled"),
         ("date_formats.use_browser_locale", "/dateFormats/useBrowserLocale"),
         ("explore.enabled", "/exploreEnabled"),
@@ -549,7 +553,9 @@ pub(crate) fn feature_toggles() -> Value {
         serde_json::from_str(include_str!("boot_features.json")).expect("valid bundled feature defaults");
     // Orbit owns identity. Notification history and alert triage lack
     // their frontend APIs. The ruler does not filter, so the frontend must filter its own list.
+    // The upstream feedback form is not a Zenith support channel.
     for name in [
+        "feedbackButton",
         "enableSCIM",
         "alertingNotificationHistory",
         "alertingTriage",
@@ -698,6 +704,7 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
         let mut access = node("cfg/access", "Users and access", "shield", "/admin/access");
         access["children"] = json!([
             node("global-users", "Users", "user", "/admin/users"),
+            node("roles", "Roles", "lock", "/admin/roles"),
             node("teams", "Teams", "users-alt", "/org/teams"),
             node(
                 "serviceaccounts",
@@ -851,6 +858,7 @@ mod tests {
         ("banner-settings", "Zenith banner page"),
         ("secrets", "Zenith secrets page"),
         ("custom-kinds", "Zenith custom kinds page"),
+        ("roles", "Zenith custom roles page"),
     ];
 
     fn comparable_navigation(nodes: &Value) -> Value {
@@ -1049,6 +1057,7 @@ mod tests {
         assert_eq!(boot["user"]["permissions"], expected_permissions);
         let mut expected_flags = fixture["settings"]["featureToggles"].clone();
         for name in [
+            "feedbackButton",
             "enableSCIM",
             "alertingNotificationHistory",
             "alertingTriage",
@@ -1130,6 +1139,8 @@ mod tests {
             ("auth.sigv4_auth_enabled", "true"),
             ("secure_socks_datasource_proxy.enabled", "true"),
             ("secure_socks_datasource_proxy.show_ui", "false"),
+            ("aws.allowed_auth_providers", "default, keys"),
+            ("aws.assume_role_enabled", "false"),
             ("dashboards.panel_series_limit", "42"),
             ("dashboards.min_refresh_interval", "1m"),
             ("unified_alerting.min_interval", "2m"),
@@ -1158,6 +1169,8 @@ mod tests {
             assert_eq!(settings["azureAuthEnabled"], true);
             assert_eq!(settings["sigV4AuthEnabled"], true);
             assert_eq!(settings["secureSocksDSProxyEnabled"], false);
+            assert_eq!(settings["awsAllowedAuthProviders"], json!(["default", "keys"]));
+            assert_eq!(settings["awsAssumeRoleEnabled"], false);
             assert_eq!(settings["panelSeriesLimit"], 42);
             assert_eq!(settings["minRefreshInterval"], "1m");
             assert_eq!(settings["unifiedAlerting"]["minInterval"], "2m");
@@ -1197,6 +1210,16 @@ mod tests {
 
     #[sqlx::test]
     async fn boot_user_matches_recorded_types_and_role_permissions(pool: PgPool) {
+        // Custom roles are there without a license, so an Admin may hand them out.
+        let roles = [
+            "roles:read",
+            "teams.roles:add",
+            "teams.roles:read",
+            "teams.roles:remove",
+            "users.roles:add",
+            "users.roles:read",
+            "users.roles:remove",
+        ];
         for (who, role, fixture, extras, omitted) in [
             (
                 "user",
@@ -1269,7 +1292,7 @@ mod tests {
                     *value = true.into();
                 }
             }
-            for action in extras {
+            for action in extras.iter().chain(roles.iter().filter(|_| role == "Admin")) {
                 permissions[*action] = true.into();
             }
             for action in omitted {

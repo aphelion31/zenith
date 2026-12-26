@@ -224,6 +224,9 @@ async fn report(
 
 /// Every optional setting. `section.key` is read from `ZENITH_SECTION_KEY`.
 const SETTINGS: &[(&str, Check)] = &[
+    ("advisor.interval", |v| {
+        crate::data::query::duration(v).is_some_and(|every| !every.is_zero())
+    }),
     ("auditing.enabled", flag),
     ("secretscan.enabled", flag),
     ("secretscan.base_url", crate::access::leaks::private_address),
@@ -363,7 +366,7 @@ const SETTINGS: &[(&str, Check)] = &[
     ("provisioning.enabled", flag),
     ("provisioning.repository_types", |v| {
         v.split(['|', ','])
-            .all(|kind| matches!(kind.trim(), "git" | "github" | "local"))
+            .all(|kind| matches!(kind.trim(), "git" | "github" | "gitlab" | "bitbucket" | "local"))
     }),
     ("provisioning.public_root_url", web),
     ("provisioning.webhook_rate_limit_rps", count),
@@ -427,6 +430,13 @@ const SETTINGS: &[(&str, Check)] = &[
     ("quota.org_dashboard", limit),
     ("quota.org_data_source", limit),
     ("live.client_queue_max_size", positive),
+    ("live.ha_engine", |v| matches!(v, "redis" | "nats")),
+    ("live.ha_engine_address", |v| {
+        v.contains(':') && !v.contains(['/', '@', ' '])
+    }),
+    ("live.ha_prefix", |v| {
+        v.chars().all(|c| c.is_ascii_alphanumeric() || "-_.:".contains(c))
+    }),
     ("live.max_connections", count),
     ("live.message_size_limit", positive),
     ("log.console.format", |v| matches!(v, "text" | "console" | "json")),
@@ -452,6 +462,13 @@ const SETTINGS: &[(&str, Check)] = &[
     ("security.asset_sri_checks_enabled", flag),
     ("security.form_action_additional_hosts", hosts),
     ("server.cdn_url", web),
+    ("server.protocol", |v| matches!(v, "http" | "https")),
+    ("server.cert_file", |v| std::path::Path::new(v).is_absolute()),
+    ("server.cert_key", |v| std::path::Path::new(v).is_absolute()),
+    ("server.certs_watch_interval", |v| {
+        crate::data::query::duration(v).is_some()
+    }),
+    ("server.min_tls_version", |v| matches!(v, "TLS1.2" | "TLS1.3")),
     ("server.enable_gzip", flag),
     ("metrics.disable_total_stats", flag),
     ("metrics.total_stats_collector_interval_seconds", positive),
@@ -738,7 +755,6 @@ pub async fn store(pool: &PgPool, settings: &Settings) -> sqlx::Result<()> {
     tx.commit().await
 }
 
-/// Runs one administration command and returns what to print.
 /// The line `zenith version` prints.
 pub fn version() -> String {
     let commit = std::env::var("ZENITH_COMMIT").unwrap_or_default();
@@ -747,6 +763,7 @@ pub fn version() -> String {
         .to_owned()
 }
 
+/// Runs one administration command and returns what to print.
 pub async fn command(pool: &PgPool, args: &[&str]) -> anyhow::Result<String> {
     match args {
         ["create-org", name] => {

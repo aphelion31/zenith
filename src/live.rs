@@ -39,6 +39,8 @@ use tokio::{
 use crate::{AppState, error::Error, session, session::Session};
 
 mod lines;
+mod plugin;
+pub mod relay;
 
 const DEFAULT_CONNECTIONS: usize = 100;
 const DEFAULT_QUEUE_BYTES: usize = 4 * 1024 * 1024;
@@ -59,13 +61,19 @@ struct Hub {
     events: broadcast::Sender<Event>,
     listening: Arc<OnceCell<()>>,
     open: Arc<AtomicUsize>,
+    /// Where pushed messages go instead, when servers share them through Redis or NATS.
+    relay: Option<mpsc::Sender<String>>,
 }
 
 pub fn router() -> Router<AppState> {
+    let events = broadcast::channel(256).0;
+    let relayed = events.clone();
+    let relay = relay::configured().map(|config| relay::start(config, move |body| deliver(&relayed, body)));
     let hub = Hub {
-        events: broadcast::channel(256).0,
+        events,
         listening: Arc::default(),
         open: Arc::default(),
+        relay,
     };
     Router::new()
         .route("/api/live/ws", get(connect))
@@ -175,6 +183,7 @@ impl Viewer {
     async fn may_read(&self, role: &str, channel: &str, deleted: bool) -> bool {
         match channel.split_once('/') {
             Some(("stream", path)) => path.split('/').next().is_some_and(valid_stream),
+            Some(("plugin", _)) => plugin::known(channel),
             Some(("dashboard", _)) if deleted => true,
             Some(("dashboard", uid)) => sqlx::query_scalar(
                 "SELECT access_level(id, folder_id, $3, $4) > 0 FROM dashboard WHERE org_id = $1 AND uid = $2",
@@ -283,6 +292,9 @@ async fn serve(socket: WebSocket, viewer: Viewer, mut events: broadcast::Receive
     // Set once the client opens with a numbered `connect`.
     let mut framed = false;
     let mut beat = tokio::time::interval(HEARTBEAT);
+    let mut feed = plugin::Feed::default();
+    let mut pace = tokio::time::interval(Duration::from_millis(plugin::TICK));
+    pace.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         tokio::select! {
             message = socket.next() => {
@@ -339,6 +351,20 @@ async fn serve(socket: WebSocket, viewer: Viewer, mut events: broadcast::Receive
                     }
                 }
             }
+            _ = pace.tick(), if channels.values().any(|internal| plugin::known(internal)) => {
+                let now = chrono::Utc::now().timestamp_millis();
+                for (internal, data) in feed.due(channels.values(), now) {
+                    for (client, _) in channels.iter().filter(|(_, wanted)| *wanted == internal) {
+                        let message = match framed {
+                            true => json!({ "push": { "channel": client, "pub": { "data": data } } }),
+                            false => json!({ "channel": client, "data": data }),
+                        };
+                        if !outbox.send(message) {
+                            return;
+                        }
+                    }
+                }
+            }
             _ = beat.tick() => {
                 // The protocol's own ping is an empty reply.
                 let alive = outbox.put(Message::Ping(Bytes::new())) && (!framed || outbox.send(json!({})));
@@ -381,7 +407,7 @@ fn internal(channel: &str) -> Option<String> {
     if let Some(uid) = rest.strip_prefix("grafana/dashboard/uid/") {
         return Some(format!("dashboard/{uid}"));
     }
-    rest.strip_prefix("stream/").map(|_| rest.to_owned())
+    (rest.starts_with("stream/") || plugin::known(rest)).then(|| rest.to_owned())
 }
 
 /// Whether an event is for a subscription. What is published to a whole stream, unless it is raw
@@ -413,8 +439,10 @@ async fn command(viewer: &Viewer, channels: &mut HashMap<String, String>, id: u6
                 // The frame last pushed there, so a panel draws before the next push.
                 let last = recent(viewer.org_id, &internal)
                     .pop()
-                    .filter(|(_, data)| data.get("schema").is_some());
-                let joined = last.map_or_else(|| json!({}), |(_, data)| json!({ "data": data }));
+                    .map(|(_, data)| data)
+                    .filter(|data| data.get("schema").is_some())
+                    .or_else(|| plugin::empty(&internal));
+                let joined = last.map_or_else(|| json!({}), |data| json!({ "data": data }));
                 json!({ "id": id, "subscribe": joined })
             }
             _ => denied,
@@ -602,6 +630,26 @@ async fn push_socket(
         }))
 }
 
+/// Keeps a pushed message and hands it to the sockets of this server.
+fn hand_out(events: &broadcast::Sender<Event>, event: Event) {
+    remember(event.org_id, &event.channel, &event.data);
+    // Nobody listening is not an error.
+    let _ = events.send(event);
+}
+
+/// A message another server, or this one, put on the relay.
+fn deliver(events: &broadcast::Sender<Event>, body: &[u8]) {
+    let Ok(mut message) = serde_json::from_slice::<Value>(body) else {
+        return;
+    };
+    let data = message["data"].take();
+    let (Some(org_id), Some(channel)) = (message["org"].as_i64(), message["channel"].as_str()) else {
+        return;
+    };
+    let channel = channel.to_owned();
+    hand_out(events, Event { org_id, channel, data });
+}
+
 impl Hub {
     fn publish_body(&self, org_id: i64, stream: &str, wide: bool, body: &[u8]) {
         let data = serde_json::from_slice(body).unwrap_or_else(|_| Value::from(String::from_utf8_lossy(body)));
@@ -611,9 +659,15 @@ impl Hub {
         let measured = frames.into_iter().flatten();
         let measured = measured.map(|(name, frame)| (format!("stream/{stream}/{name}"), frame));
         for (channel, data) in std::iter::once(whole).chain(measured) {
-            remember(org_id, &channel, &data);
-            // Nobody listening is not an error.
-            let _ = self.events.send(Event { org_id, channel, data });
+            // Every server, this one too, gets it back from the engine.
+            if let Some(relay) = &self.relay {
+                let message = json!({ "org": org_id, "channel": channel, "data": data });
+                if relay.try_send(message.to_string()).is_err() {
+                    tracing::warn!("a live message was dropped, the relay is behind");
+                }
+                continue;
+            }
+            hand_out(&self.events, Event { org_id, channel, data });
         }
     }
 }
@@ -848,6 +902,27 @@ mod tests {
         socket.send(tungstenite::Message::text(later)).await.unwrap();
         let joined = reply(&mut socket).await;
         assert_eq!(joined["subscribe"]["data"]["schema"]["name"], "other", "{joined}");
+    }
+
+    #[sqlx::test]
+    async fn a_data_source_stream_sends_readings(pool: PgPool) {
+        viewer(&pool).await;
+        let server = Server::start(&pool).await;
+        let mut socket = server.open("user", None).await.unwrap();
+        let opening = [
+            json!({ "id": 1, "connect": {} }),
+            json!({ "id": 2, "subscribe": { "channel": "default/plugin/testdata/random-20Hz-stream" } }),
+        ]
+        .map(|command| command.to_string())
+        .join("\n");
+        socket.send(tungstenite::Message::text(opening)).await.unwrap();
+        loop {
+            let message = next(&mut socket).await.unwrap();
+            if let Some(values) = message["push"]["pub"]["data"]["data"]["values"].as_array() {
+                assert_eq!(values.len(), 4, "{message}");
+                break;
+            }
+        }
     }
 
     #[sqlx::test]

@@ -372,7 +372,7 @@ fn entries(mut tree: &[u8]) -> Result<Vec<Entry>, String> {
     Ok(found)
 }
 
-/// The `.json` files below `path` on `branch`. Links and submodules are left out.
+/// The `.json` and `.md` files below `path` on `branch`. Links and submodules are left out.
 pub(super) async fn files(
     remote: Remote<'_>,
     branch: &str,
@@ -392,7 +392,7 @@ pub(super) async fn files(
             if entry.is_folder() {
                 open.push((format!("{name}/"), entry.id));
             } else if entry.mode.starts_with("100")
-                && name.ends_with(".json")
+                && super::wanted_file(&name)
                 && (path.is_empty() || name.strip_prefix(path).is_some_and(|rest| rest.starts_with('/')))
             {
                 let data = objects.get(&entry.id, BLOB)?;
@@ -487,6 +487,8 @@ pub(super) struct Commit<'a> {
     pub message: &'a str,
     /// Name and address of who wrote it, Zenith when `None`.
     pub author: Option<(&'a str, &'a str)>,
+    /// Signs the commit, as the name and address the key belongs to.
+    pub signer: Option<(&'a super::sign::Key, &'a str, &'a str)>,
     pub base: &'a str,
     /// Another branch for the commit, made from `base` when it is not there, `None` for `base`.
     pub branch: Option<&'a str>,
@@ -513,14 +515,21 @@ pub(super) async fn push(remote: Remote<'_>, change: Commit<'_>) -> Result<(), S
         return Ok(());
     }
     let (name, email) = change.author.unwrap_or(("Zenith", "zenith@localhost"));
-    let who = format!("{name} <{email}> {} +0000", chrono::Utc::now().timestamp());
-    let commit = format!(
-        "tree {}\nparent {}\nauthor {who}\ncommitter {who}\n\n{}\n",
+    let now = chrono::Utc::now().timestamp();
+    // A signed commit is its signer's, or the host would not call it verified.
+    let (name, email) = change.signer.map_or((name, email), |(_, name, email)| (name, email));
+    let who = format!("{name} <{email}> {now} +0000");
+    let header = format!(
+        "tree {}\nparent {}\nauthor {who}\ncommitter {who}\n",
         hex::encode(tree),
         hex::encode(parent),
-        change.message
-    )
-    .into_bytes();
+    );
+    let body = format!("\n{}\n", change.message);
+    let signature = change.signer.map_or_else(String::new, |(key, _, _)| {
+        let signature = key.sign(format!("{header}{body}").as_bytes());
+        format!("gpgsig {}\n", signature.replace('\n', "\n "))
+    });
+    let commit = format!("{header}{signature}{body}").into_bytes();
     let id = id_of(COMMIT, &commit);
     made.push((COMMIT, commit));
 

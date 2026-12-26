@@ -718,11 +718,8 @@ async fn storage_create(
     within(&me, &namespace)?;
     let name = body["metadata"]["name"].as_str().ok_or(BAD)?;
     let service = service(&me, name)?;
-    if user_storage::data(&pool, &me, service).await?.is_some() {
-        return Err(Error::new(StatusCode::CONFLICT, "It exists already"));
-    }
     let data: BTreeMap<String, String> = serde_json::from_value(body["spec"]["data"].clone()).map_err(|_| BAD)?;
-    user_storage::keep(&pool, &me, service, data.clone()).await?;
+    user_storage::create(&pool, &me, service, &data).await?;
     Ok((StatusCode::CREATED, Json(storage_of(&me, name, &data))))
 }
 
@@ -735,21 +732,26 @@ async fn storage_patch(
 ) -> Result<Json<Value>, Error> {
     within(&me, &namespace)?;
     let service = service(&me, &name)?;
-    let mut data = user_storage::data(&pool, &me, service).await?.ok_or(NOT_FOUND)?;
-    if let Some(read) = body["metadata"]["resourceVersion"].as_str()
-        && read != revision(&data)
-    {
-        return Err(Error::new(StatusCode::CONFLICT, "It was changed by someone else"));
+    for _ in 0..8 {
+        let before = user_storage::data(&pool, &me, service).await?.ok_or(NOT_FOUND)?;
+        if let Some(read) = body["metadata"]["resourceVersion"].as_str()
+            && read != revision(&before)
+        {
+            return Err(Error::new(StatusCode::CONFLICT, "It was changed by someone else"));
+        }
+        let mut data = before.clone();
+        for (key, value) in body["spec"]["data"].as_object().into_iter().flatten() {
+            match value.as_str() {
+                Some(value) => data.insert(key.clone(), value.to_owned()),
+                None if value.is_null() => data.remove(key),
+                None => return Err(BAD),
+            };
+        }
+        if user_storage::compare_and_swap(&pool, &me, service, &before, &data).await? {
+            return Ok(Json(storage_of(&me, &name, &data)));
+        }
     }
-    for (key, value) in body["spec"]["data"].as_object().into_iter().flatten() {
-        match value.as_str() {
-            Some(value) => data.insert(key.clone(), value.to_owned()),
-            None if value.is_null() => data.remove(key),
-            None => return Err(BAD),
-        };
-    }
-    user_storage::keep(&pool, &me, service, data.clone()).await?;
-    Ok(Json(storage_of(&me, &name, &data)))
+    Err(Error::new(StatusCode::CONFLICT, "It was changed by someone else"))
 }
 
 // Display names.
