@@ -210,6 +210,7 @@ PATCH	/api/library-elements/{uid}	editor
 GET	/api/library-elements/{uid}/connections/	member
 GET	/api/live/list	member
 POST	/api/live/publish	editor	{"channel":"stream/a","data":1}
+GET	/api/live/push/{stream}	editor
 POST	/api/live/push/{stream}	editor
 GET	/api/live/ws	member
 GET	/api/login/ping	member
