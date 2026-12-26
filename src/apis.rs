@@ -25,6 +25,7 @@ mod shell;
 mod status;
 pub(crate) use status::refusals;
 mod trash;
+mod variables;
 
 use crate::{
     AppState,
@@ -180,6 +181,7 @@ pub fn router() -> Router<AppState> {
             get(display),
         )
         .merge(notifications::router())
+        .merge(variables::router())
         .merge(playlists::router())
         .layer(axum::middleware::map_response(status::refusals))
 }
