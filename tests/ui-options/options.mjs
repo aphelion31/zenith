@@ -4,7 +4,9 @@
 // Caller: .github/workflows/ui-options.yml. Dependencies: playwright, a signed-in base address in ZENITH_URL.
 // Side effects: saves dashboards in that Zenith, writes ui-options/. Fails when a row shows no difference.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import pixelmatch from 'pixelmatch';
 import { chromium } from 'playwright';
+import { PNG } from 'pngjs';
 
 const base = process.env.ZENITH_URL;
 const fixtures = JSON.parse(await readFile('src/ui/dashboards/option_fixtures.json', 'utf8'));
@@ -21,8 +23,8 @@ const special = {
   'logstable options.fieldSelectorWidth': { value: 500 },
   // The buttons to filter are in the tooltip that a click keeps open.
   'barchart fieldConfig.defaults.filterable': { value: true, click: true },
-  // The text for no value shows where there is nothing to draw.
-  'histogram fieldConfig.defaults.noValue': { extra: { 'targets.0.rawFrameContent': '[{"schema":{"fields":[{"name":"time","type":"time"},{"name":"web","type":"number"}]},"data":{"values":[[],[]]}}]' } },
+  // The text for no value shows where a legend has nothing to count.
+  'histogram fieldConfig.defaults.noValue': { extra: { 'options.legend': { showLegend: true, displayMode: 'table', placement: 'bottom', calcs: ['lastNotNull'] } } },
   'geomap options.basemap.config.flavor#protomaps': { value: 'dark', extra: { 'options.basemap.config.server': 'https://zz.example/pm/' } },
   'geomap options.basemap.config.delivery#protomaps': { value: 'zxy', extra: { 'options.basemap.config.server': 'https://zz.example/pm/' } },
   'geomap options.basemap.config.server#protomaps': { value: 'https://zz.example/pm/' },
@@ -112,13 +114,20 @@ const setup = await browser.newContext();
 await api(setup.request, '/api/datasources', { name: 'Options data', uid: 'zzoptions', type: 'testdata', isDefault: true });
 await setup.close();
 
+// The pixels that differ. A turning icon or a soft edge moves a few, an option moves many more.
+function moved(a, b) {
+  const [one, two] = [PNG.sync.read(a), PNG.sync.read(b)];
+  return pixelmatch(one.data, two.data, null, one.width, one.height, { threshold: 0.1 });
+}
+
 const report = [];
 for (const [i, row] of rows.entries()) {
   const own = special[`${row.kind} ${row.option}`] ?? {};
-  Object.assign(row, own);
+  const { extra: more, ...rest } = own;
+  Object.assign(row, rest);
   const panel = structuredClone(fixtures[row.kind]);
   panel.type = row.kind;
-  for (const [path, value] of Object.entries({ ...row.extra, ...own.extra })) set(panel, path, outside(value));
+  for (const [path, value] of Object.entries({ ...row.extra, ...more })) set(panel, path, outside(value));
   if (row.kind === 'news') panel.options.feedUrl = 'https://zz.example/feed.xml';
   const found = { kind: row.kind, option: row.option, changes: false };
   try {
@@ -129,10 +138,13 @@ for (const [i, row] of rows.entries()) {
       const changed = structuredClone(panel);
       set(changed, row.option, outside(value));
       const got = await look(row, changed, `${name}-with`);
-      // A picture that moves by itself proves nothing.
-      const still = plain.shot.equals(again.shot);
-      if ((still && !got.shot.equals(plain.shot)) || (plain.rest === again.rest && got.rest !== plain.rest)) {
-        Object.assign(found, { changes: true, value, by: still && !got.shot.equals(plain.shot) ? 'picture' : 'requests or storage' });
+      // Compared with how much the same panel differs from itself.
+      const noise = moved(plain.shot, again.shot);
+      const signal = moved(plain.shot, got.shot);
+      Object.assign(found, { noise, signal });
+      const picture = signal > noise * 3 + 50;
+      if (picture || (plain.rest === again.rest && got.rest !== plain.rest)) {
+        Object.assign(found, { changes: true, value, by: picture ? 'picture' : 'requests or storage' });
         break;
       }
     }

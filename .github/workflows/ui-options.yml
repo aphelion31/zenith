@@ -52,7 +52,7 @@ jobs:
           web/build.sh "$RUNNER_TEMP/web"
       # The runner carries Chrome, downloading a browser and its packages takes many minutes.
       - name: Install Playwright
-        run: npm install --no-save --no-package-lock playwright@1.57.0
+        run: npm install --no-save --no-package-lock playwright@1.57.0 pngjs@7.0.0 pixelmatch@7.1.0
       - name: Check the options
         run: |
           mkdir -p ui-options
