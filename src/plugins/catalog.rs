@@ -213,6 +213,32 @@ pub(crate) async fn save(pool: &PgPool, org_id: i64, id: &str, key: &Key, chosen
     Ok(())
 }
 
+/// One entry of `apps` in `provisioning/plugins/*.yaml`, as Grafana writes it.
+pub(crate) async fn provision(pool: &PgPool, policy: &Policy, entry: &Value) -> anyhow::Result<()> {
+    anyhow::ensure!(policy.enabled, "plugins are off, set ZENITH_PLUGINS_ENABLED");
+    let id = entry["type"].as_str().filter(|id| !id.is_empty());
+    let id = id.ok_or_else(|| anyhow::anyhow!("an app needs its id as `type`"))?;
+    let org_id: i64 = match (entry["org_id"].as_i64(), entry["org_name"].as_str()) {
+        (Some(org_id), _) if org_id > 0 => org_id,
+        (_, Some(name)) => sqlx::query_scalar("SELECT id FROM org WHERE name = $1")
+            .bind(name)
+            .fetch_optional(pool)
+            .await?
+            .ok_or_else(|| anyhow::anyhow!("there is no org {name}"))?,
+        _ => 1,
+    };
+    let enabled = entry["disabled"] != true;
+    let chosen = Chosen {
+        enabled: Some(enabled),
+        pinned: Some(enabled),
+        json_data: entry["jsonData"].as_object().cloned(),
+        secure_json_data: serde_json::from_value(entry["secureJsonData"].clone()).unwrap_or_default(),
+    };
+    save(pool, org_id, id, &Key::from_env(), chosen)
+        .await
+        .map_err(|_| anyhow::anyhow!("{id} of org {org_id} was not written, is it installed?"))
+}
+
 pub(super) async fn change(
     me: Session,
     State(pool): State<PgPool>,

@@ -299,3 +299,23 @@ async fn a_route_adds_the_secret_and_keeps_its_role() {
     assert_eq!(body, "/api/a/b?q=1&k=v s3cret false");
     assert_eq!(ask("echo/away").await.status(), 502);
 }
+
+#[sqlx::test]
+async fn a_provisioning_file_turns_an_installed_app_on(pool: PgPool) {
+    let key = key();
+    let yes = policy(&key, &["acme-desk-app"]);
+    let org: i64 = sqlx::query_scalar("INSERT INTO org (name) VALUES ('provisioned') RETURNING id")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let entry = json!({ "type": "acme-desk-app", "org_name": "provisioned",
+        "jsonData": { "a": 1 }, "secureJsonData": { "token": "t" } });
+    // Not installed yet.
+    assert!(catalog::provision(&pool, &yes, &entry).await.is_err());
+    let archive = zipped(&[("plugin.json", APP), ("module.js", "define([])")]);
+    install(&pool, &yes, None, &archive).await.unwrap();
+    catalog::provision(&pool, &yes, &entry).await.unwrap();
+    let sealed = crate::data::Key::from_env();
+    let (enabled, data, secrets) = catalog::stored(&pool, org, "acme-desk-app", &sealed).await.unwrap();
+    assert_eq!((enabled, &data["a"], secrets["token"].as_str()), (true, &json!(1), "t"));
+}
