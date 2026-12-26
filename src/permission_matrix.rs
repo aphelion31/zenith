@@ -485,7 +485,7 @@ fn table(text: &'static str) -> Table {
         .filter(|line| {
             !line.is_empty()
                 && !line.starts_with('#')
-                && line.split('\t').nth(1).is_some_and(|path| path.starts_with("/api/"))
+                && !line.split('\t').nth(1).is_some_and(|path| path.starts_with("/apis/"))
         })
         .map(|line| {
             let mut columns = line.split('\t');
