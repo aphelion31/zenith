@@ -414,11 +414,60 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         .as_object_mut()
         .unwrap()
         .extend(defaults.as_object().unwrap().clone());
+    for (key, pointer) in [
+        ("dashboards.min_refresh_interval", "/minRefreshInterval"),
+        ("unified_alerting.min_interval", "/unifiedAlerting/minInterval"),
+        ("date_formats.full_date", "/dateFormats/fullDate"),
+        ("date_formats.default_timezone", "/dateFormats/defaultTimezone"),
+        ("date_formats.interval_day", "/dateFormats/interval/day"),
+        ("date_formats.interval_hour", "/dateFormats/interval/hour"),
+        ("date_formats.interval_minute", "/dateFormats/interval/minute"),
+        ("date_formats.interval_second", "/dateFormats/interval/second"),
+        ("date_formats.interval_month", "/dateFormats/interval/month"),
+        ("date_formats.interval_year", "/dateFormats/interval/year"),
+        ("explore.defaultTimeOffset", "/exploreDefaultTimeOffset"),
+        ("azure.cloud", "/azure/cloud"),
+    ] {
+        if let Some(value) = crate::platform::stored(pool, key).await {
+            *result.pointer_mut(pointer).unwrap() = value.into();
+        }
+    }
+    for (key, pointer) in [
+        ("recording_rules.enabled", "/unifiedAlerting/recordingRulesEnabled"),
+        ("date_formats.use_browser_locale", "/dateFormats/useBrowserLocale"),
+        ("explore.enabled", "/exploreEnabled"),
+        ("explore.hide_logs_download", "/exploreHideLogsDownload"),
+        ("profile.enabled", "/profileEnabled"),
+        ("query_history.enabled", "/queryHistoryEnabled"),
+        ("public_dashboards.enabled", "/publicDashboardsEnabled"),
+        ("snapshots.enabled", "/snapshotEnabled"),
+        ("expressions.enabled", "/expressionsEnabled"),
+        ("provisioning.enabled", "/provisioningEnabled"),
+    ] {
+        if let Some(value) = crate::platform::stored(pool, key)
+            .await
+            .and_then(|v| v.parse::<bool>().ok())
+        {
+            *result.pointer_mut(pointer).unwrap() = value.into();
+        }
+    }
+    if let Some(value) = crate::platform::stored(pool, "dashboards.panel_series_limit")
+        .await
+        .and_then(|v| v.parse::<u64>().ok())
+    {
+        result["panelSeriesLimit"] = value.into();
+    }
     Ok(result)
 }
 
 pub(crate) fn feature_toggles() -> Value {
-    serde_json::from_str(include_str!("boot_features.json")).expect("valid bundled feature defaults")
+    let mut flags: Value =
+        serde_json::from_str(include_str!("boot_features.json")).expect("valid bundled feature defaults");
+    // Orbit owns identity, and Zenith does not yet implement notification history or alert triage.
+    for name in ["enableSCIM", "alertingNotificationHistory", "alertingTriage"] {
+        flags[name] = false.into();
+    }
+    flags
 }
 
 async fn frontend_settings(
@@ -516,29 +565,7 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
     tree[2]["emptyMessageId"] = "starred-empty".into();
     if editor {
         tree.push(node("explore", "Explore", "compass", "/explore"));
-        let mut drilldown = node("drilldown", "Drilldown", "drilldown", "/drilldown");
-        drilldown["children"] = json!([
-            node(
-                "plugin-page-grafana-exploretraces-app",
-                "Traces",
-                "",
-                "/a/grafana-exploretraces-app/"
-            ),
-            node(
-                "plugin-page-grafana-pyroscope-app",
-                "Profiles",
-                "",
-                "/a/grafana-pyroscope-app/explore"
-            )
-        ]);
-        tree.push(drilldown);
     }
-    tree.push(node(
-        "plugin-page-grafana-assistant-app",
-        "Assistant",
-        "ai-sparkle",
-        "/a/grafana-assistant-app",
-    ));
     tree.push(alert);
     if admin {
         let mut connections = node("connections", "Connections", "adjust-circle", "/connections");
@@ -631,7 +658,6 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
             "bell",
             "/profile/notifications"
         ),
-        node("profile/password", "Change password", "lock", "/profile/password")
     ]);
     tree.push(profile);
     tree.push(node("help", "Help", "question-circle", "#"));
@@ -721,6 +747,9 @@ mod tests {
     // These are product decisions, not an escape hatch for unimplemented upstream entries.
     const NAV_DIFFERENCES: &[(&str, &str)] = &[
         ("support-bundles", "unsupported support bundles"),
+        ("drilldown", "drilldown plugins are not installed"),
+        ("plugin-page-grafana-assistant-app", "assistant plugin is not installed"),
+        ("profile/password", "Orbit owns authentication"),
         ("profile/sessions", "Orbit owns sessions"),
         ("ldap", "Orbit owns authentication"),
         ("saml", "Orbit owns authentication"),
@@ -838,6 +867,13 @@ mod tests {
         assert!(!admin.to_string().contains("global-orgs"));
         assert!(root.to_string().contains("global-orgs"));
         assert!(viewer.to_string().contains("/tools/zenith/dashboards"));
+        for tree in [&viewer, &editor, &admin, &root] {
+            let text = tree.to_string();
+            assert!(!text.contains("grafana-exploretraces-app"));
+            assert!(!text.contains("grafana-pyroscope-app"));
+            assert!(!text.contains("grafana-assistant-app"));
+            assert!(!text.contains("profile/password"));
+        }
     }
 
     #[test]
@@ -909,7 +945,11 @@ mod tests {
         let mut expected_permissions = fixture["user"]["permissions"].clone();
         expected_permissions["dashboards:read"] = true.into();
         assert_eq!(boot["user"]["permissions"], expected_permissions);
-        assert_eq!(settings["featureToggles"], fixture["settings"]["featureToggles"]);
+        let mut expected_flags = fixture["settings"]["featureToggles"].clone();
+        for name in ["enableSCIM", "alertingNotificationHistory", "alertingTriage"] {
+            expected_flags[name] = false.into();
+        }
+        assert_eq!(settings["featureToggles"], expected_flags);
         for (key, expected) in fixture["settings"].as_object().unwrap() {
             let actual = settings
                 .get(key)
@@ -960,6 +1000,42 @@ mod tests {
         let boot = call(&pool, "GET", "/bootdata", Some("user"), None).await.1;
         assert_eq!(boot["user"]["language"], "id-ID");
         assert_eq!(boot["user"]["permissions"]["datasources:write"], true);
+    }
+
+    #[sqlx::test]
+    async fn frontend_settings_follow_stored_server_settings(pool: PgPool) {
+        for (key, value) in [
+            ("dashboards.panel_series_limit", "42"),
+            ("dashboards.min_refresh_interval", "1m"),
+            ("unified_alerting.min_interval", "2m"),
+            ("recording_rules.enabled", "true"),
+            ("date_formats.full_date", "DD/MM/YYYY"),
+            ("date_formats.interval_day", "DD/MM"),
+            ("date_formats.default_timezone", "UTC"),
+            ("date_formats.use_browser_locale", "true"),
+            ("explore.enabled", "false"),
+        ] {
+            sqlx::query(
+                "INSERT INTO server_setting (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = $2",
+            )
+            .bind(key)
+            .bind(value)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        for who in ["user", "superadmin"] {
+            let settings = call(&pool, "GET", "/bootdata", Some(who), None).await.1["settings"].clone();
+            assert_eq!(settings["panelSeriesLimit"], 42);
+            assert_eq!(settings["minRefreshInterval"], "1m");
+            assert_eq!(settings["unifiedAlerting"]["minInterval"], "2m");
+            assert_eq!(settings["unifiedAlerting"]["recordingRulesEnabled"], true);
+            assert_eq!(settings["dateFormats"]["fullDate"], "DD/MM/YYYY");
+            assert_eq!(settings["dateFormats"]["interval"]["day"], "DD/MM");
+            assert_eq!(settings["dateFormats"]["defaultTimezone"], "UTC");
+            assert_eq!(settings["dateFormats"]["useBrowserLocale"], true);
+            assert_eq!(settings["exploreEnabled"], false);
+        }
     }
 
     #[sqlx::test]
