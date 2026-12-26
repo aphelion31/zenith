@@ -14,7 +14,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use sqlx::PgPool;
 
-use super::{bad, find_uid};
+use super::{bad, find_uid, need};
 use crate::{AppState, error::Error, session::Session};
 
 pub fn router() -> Router<AppState> {
@@ -175,8 +175,9 @@ pub(crate) async fn create(
     Path(source): Path<String>,
     Json(new): Json<Create>,
 ) -> Result<Json<Value>, Error> {
-    find_uid(&pool, me.org_id, &source).await?;
-    me.require_editor()?;
+    // Correlations are part of their source, and changed by who may change it.
+    let from = find_uid(&pool, me.org_id, &source).await?;
+    need(&pool, &me, &from, 2).await?;
     let kind = match new.kind.as_str() {
         "" => new.config.get("type").and_then(Value::as_str).unwrap_or("query"),
         kind => kind,
@@ -223,7 +224,7 @@ pub(crate) async fn update(
     Json(change): Json<Update>,
 ) -> Result<Json<Value>, Error> {
     let old = find(&pool, me.org_id, &source, &uid).await?;
-    me.require_editor()?;
+    need(&pool, &me, &find_uid(&pool, me.org_id, &source).await?, 2).await?;
     editable(&old)?;
     let kind = change.kind.unwrap_or(old.kind);
     check_kind(&kind, old.target_uid.as_deref())?;
@@ -250,7 +251,7 @@ pub(crate) async fn remove(
     Path((source, uid)): Path<(String, String)>,
 ) -> Result<Json<Value>, Error> {
     let row = find(&pool, me.org_id, &source, &uid).await?;
-    me.require_editor()?;
+    need(&pool, &me, &find_uid(&pool, me.org_id, &source).await?, 2).await?;
     editable(&row)?;
     sqlx::query("DELETE FROM correlation WHERE org_id = $1 AND uid = $2")
         .bind(me.org_id)

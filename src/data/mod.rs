@@ -685,7 +685,7 @@ pub(crate) async fn create(
     Extension(key): Extension<Key>,
     Json(mut new): Json<Settings>,
 ) -> Result<Json<Value>, Error> {
-    me.require_editor()?;
+    me.require_org_admin()?;
     check(&mut new)?;
     guard_rules(&new, None)?;
     if new.uid.is_empty() {
