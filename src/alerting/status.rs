@@ -240,6 +240,12 @@ impl Row {
             && among("state", self.state())
             && among("rule_type", kind)
             && among("health", self.health())
+            && one(params, "receiver_name").is_none_or(|wanted| {
+                self.spec
+                    .notification_settings
+                    .as_ref()
+                    .is_some_and(|settings| settings.receiver == wanted)
+            })
             && (sources.is_empty()
                 || self
                     .spec
@@ -634,6 +640,23 @@ mod tests {
         assert_eq!(rules.len(), 1);
         assert_eq!(rules[0]["name"], "Disk full");
         let found = get(&pool, &format!("{RULES}?datasource_uid=absent"), USER).await;
+        assert!(found["data"]["groups"].as_array().unwrap().is_empty());
+    }
+
+    #[sqlx::test]
+    async fn frontend_rule_list_filters_receiver(pool: PgPool) {
+        setup(&pool).await;
+        sqlx::query("UPDATE alert_rule SET spec = jsonb_set(spec, '{notification_settings}', $1) WHERE uid = $2")
+            .bind(json!({"receiver": "webhook-a"}))
+            .bind("full")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let found = get(&pool, &format!("{RULES}?receiver_name=webhook-a"), USER).await;
+        let rules = found["data"]["groups"][0]["rules"].as_array().unwrap();
+        assert_eq!(rules.len(), 1);
+        assert_eq!(rules[0]["name"], "Disk full");
+        let found = get(&pool, &format!("{RULES}?receiver_name=unknown"), USER).await;
         assert!(found["data"]["groups"].as_array().unwrap().is_empty());
     }
 
