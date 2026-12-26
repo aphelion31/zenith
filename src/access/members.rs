@@ -18,6 +18,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/org/users", get(list).post(add))
         .route("/api/org/users/lookup", get(lookup))
+        .route("/api/org/users/search", get(search_org))
         .route("/api/org/invites", get(invites).post(invite))
         .route("/api/org/invites/{code}/revoke", patch(revoke_invite))
         .route("/api/org/users/{user_id}", patch(change).delete(remove))
@@ -33,6 +34,9 @@ pub fn router() -> Router<AppState> {
         .route("/api/admin/users/{id}", delete(delete_user))
         .route("/api/admin/users/{id}/disable", post(disable))
         .route("/api/admin/users/{id}/enable", post(enable))
+        .route("/api/admin/users/{id}/auth-tokens", get(user_sessions))
+        .route("/api/admin/users/{id}/logout", post(sessions_elsewhere))
+        .route("/api/admin/users/{id}/revoke-auth-token", post(sessions_elsewhere))
 }
 
 /// How long ago a person was last seen, such as `5d`, empty if never.
@@ -132,6 +136,35 @@ pub(crate) async fn list_in(
     members_of(&pool, org_id, None, find).await
 }
 
+/// One page of the people of the current org, as its users page asks for them.
+async fn search_org(me: Session, State(pool): State<PgPool>, Query(page): Query<Search>) -> Result<Json<Value>, Error> {
+    let find = Find {
+        query: Some(page.text().to_owned()),
+        limit: None,
+        user_id: None,
+        user_uid: None,
+    };
+    let Json(found) = list(me, State(pool), Query(find)).await?;
+    let all = found.as_array().map(Vec::as_slice).unwrap_or_default();
+    let size = usize::try_from(page.size()).unwrap_or(1000);
+    let skip = usize::try_from(page.page() - 1).unwrap_or(0).saturating_mul(size);
+    let shown: Vec<&Value> = all.iter().skip(skip).take(size).collect();
+    Ok(Json(
+        json!({ "totalCount": all.len(), "orgUsers": shown, "page": page.page(), "perPage": size }),
+    ))
+}
+
+/// Orbit holds the sessions, this server has none to list or end.
+async fn user_sessions(me: Session) -> Result<Json<Value>, Error> {
+    me.require_admin()?;
+    Ok(Json(json!([])))
+}
+
+async fn sessions_elsewhere(me: Session) -> Result<Json<Value>, Error> {
+    me.require_admin()?;
+    Err(bad("Orbit holds the sessions, end them there"))
+}
+
 async fn search_in(
     me: Session,
     State(pool): State<PgPool>,
@@ -213,7 +246,10 @@ pub(crate) async fn invites(me: Session, State(pool): State<PgPool>) -> Result<J
     let Db(found) = sqlx::query_scalar(
         "SELECT coalesce(json_agg(json_build_object('id', i.id, 'code', i.id::text, 'orgId', i.org_id,
              'email', i.email, 'name', '', 'role', i.role, 'createdOn', i.created_at,
-             'emailSent', false, 'emailSentOn', i.created_at, 'invitedByEmail', coalesce(a.email, ''),
+             'emailSent', false, 'emailSentOn', i.created_at,
+             -- Whoever signs in with the invited address joins, so the link is the address of the server.
+             'url', coalesce((SELECT value FROM server_setting WHERE key = 'server.root_url'), '/'),
+             'invitedByEmail', coalesce(a.email, ''),
              'invitedByLogin', coalesce(a.email, ''), 'invitedByName', coalesce(a.name, '')) ORDER BY i.email), '[]')
          FROM org_invite i LEFT JOIN account a ON a.id = i.invited_by WHERE i.org_id = $1",
     )

@@ -11,13 +11,13 @@ users	Enable a disabled server account	done	src/access/members.rs::enable; test 
 users	Search server accounts	done	src/access/members.rs::search_users; test access::tests::the_superadmin_manages_users
 users	Delete a server account	done	src/access/members.rs::delete_user; test access::tests::the_superadmin_manages_users
 users	Prevent removal of the last organization administrator	done	src/access/members.rs::keep_an_admin; test access::tests::an_org_never_loses_its_last_admin
-users	Invite a new person to join an organization	todo	server done over /api, the page is waiting for the new interface; test access::tests::an_invitation_is_taken_at_the_first_sign_in_and_can_be_revoked
-users	List and revoke pending organization invitations	todo	server done over /api, the page is waiting for the new interface; test access::tests::an_invitation_is_taken_at_the_first_sign_in_and_can_be_revoked
-users	Edit a server user name and email on the administration page	todo	src/ui/admin/server.rs::edit_account handles enable, disable, delete and quota; it has no name or email edit action.
-users	Assign server administrator privileges	todo	src/ui/admin/server.rs::edit_account has no server-admin privilege action; human identity role comes from Orbit tickets in src/sso.rs.
+users	Invite a new person to join an organization	done	test access::tests::the_users_pages_find_what_they_ask_for, access::tests::an_invitation_is_taken_at_the_first_sign_in_and_can_be_revoked
+users	List and revoke pending organization invitations	done	test access::tests::the_users_pages_find_what_they_ask_for, access::tests::an_invitation_is_taken_at_the_first_sign_in_and_can_be_revoked
+users	Edit a server user name and email on the administration page	n/a	Orbit's signed ticket sets name and email at every sign-in, the page shows them locked (isExternal)
+users	Assign server administrator privileges	n/a	Orbit's signed ticket says who is a superadmin at every sign-in, the page shows it locked (isGrafanaAdminExternallySynced)
 profile	Change personal theme and time zone	done	src/ui/library.rs::edit_profile; test ui::library::tests::profile_saves_preferences_and_switches_org_without_script
 profile	Switch current organization	done	src/ui/library.rs::edit_profile; test ui::library::tests::profile_saves_preferences_and_switches_org_without_script
-profile	Edit personal display name	todo	src/ui/library.rs::edit_profile updates preferences and switches organizations; it has no name edit action.
+profile	Edit personal display name	n/a	Orbit's signed ticket sets the name at every sign-in, the profile page shows it locked (disableLoginForm)
 sign-in	Change a login password	n/a	Orbit signs people in and Zenith takes its ticket
 sign-in	Sign in with a local username and password	n/a	Orbit signs people in and Zenith takes its ticket
 sign-in	Sign in with LDAP	n/a	Orbit signs people in and Zenith takes its ticket
@@ -68,7 +68,7 @@ teams	Create a team-owned folder from dashboard browsing	todo	src/ui/folders.rs 
 teams	Find folders owned by the current user's teams	todo	server done over /api, the page is waiting for the new interface; test access::tests::a_team_owns_folders
 teams	Prefer a team-owned folder when saving a dashboard	todo	src/ui/dashboards.rs::edit saves a dashboard selection; no owned-team folder is preselected.
 teams	See owned folders on a team page	todo	src/ui/admin.rs::team_page loads team members and settings, but no folder ownership list.
-users	Copy a pending organization invitation link	todo	src/access/members.rs::add_member adds existing accounts directly; there is no pending organization invitation or link.
+users	Copy a pending organization invitation link	done	test access::tests::the_users_pages_find_what_they_ask_for, access::tests::an_invitation_is_taken_at_the_first_sign_in_and_can_be_revoked
 accounts	Migrate a single legacy API key without breaking it	todo	src/access/tokens.rs creates new bearer tokens; it has no existing API key conversion.
 accounts	Migrate all legacy API keys at once	todo	src/access/tokens.rs creates service account tokens, but has no batch API key migration action.
 roles	Assign a custom role to a team from the role page	todo	code: src/ui/admin/server.rs::edit_role accepts team_ selections; only a test is missing for the team assignment form.

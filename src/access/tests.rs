@@ -1058,3 +1058,47 @@ async fn a_team_owns_folders(pool: PgPool) {
         json!([])
     );
 }
+
+#[sqlx::test]
+async fn the_users_pages_find_what_they_ask_for(pool: PgPool) {
+    viewer(&pool).await;
+    let found = root(
+        &pool,
+        "GET",
+        "/api/org/users/search?perpage=1&page=2&accesscontrol=true",
+        Value::Null,
+    )
+    .await;
+    assert_eq!(
+        (&found["totalCount"], &found["perPage"]),
+        (&json!(2), &json!(1)),
+        "{found}"
+    );
+    assert_eq!(found["orgUsers"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        found["orgUsers"][0]["accessControl"]["org.users:write"], true,
+        "{found}"
+    );
+    assert_eq!(
+        status(&pool, "GET", "/api/org/users/search", USER, Value::Null).await,
+        403
+    );
+
+    let ask = json!({ "loginOrEmail": "new@example.com", "role": "Viewer" });
+    root(&pool, "POST", "/api/org/invites", ask).await;
+    assert_eq!(root(&pool, "GET", "/api/org/invites", Value::Null).await[0]["url"], "/");
+
+    let sessions = "/api/admin/users/1/auth-tokens";
+    assert_eq!(root(&pool, "GET", sessions, Value::Null).await, json!([]));
+    for (method, path) in [
+        ("GET", sessions),
+        ("POST", "/api/admin/users/1/logout"),
+        ("POST", "/api/admin/users/1/revoke-auth-token"),
+    ] {
+        assert_eq!(status(&pool, method, path, USER, json!({})).await, 403, "{path}");
+    }
+    assert_eq!(
+        status(&pool, "POST", "/api/admin/users/1/logout", ROOT, json!({})).await,
+        400
+    );
+}
