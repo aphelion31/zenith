@@ -1048,7 +1048,7 @@ mod tests {
     }
 
     #[sqlx::test]
-    async fn prometheus_instant_vectors_are_numbers_only_inside_expressions(pool: PgPool) {
+    async fn instant_vectors_are_numbers_for_alert_conditions(pool: PgPool) {
         let app = axum::Router::new().fallback(|uri: axum::http::Uri| async move {
             let kind = if uri.path().ends_with("query_range") {
                 "matrix"
@@ -1095,7 +1095,9 @@ mod tests {
             let (seen, _) = observe(&pool, 1, &rule(query(true), Some(expression)), Utc::now(), TIMEOUT).await;
             assert_eq!(seen.unwrap().values().copied().collect::<Vec<_>>(), [Some(1.0)]);
         }
-        for (a, b) in [(query(true), None), (query(false), Some(threshold))] {
+        let (seen, _) = observe(&pool, 1, &rule(query(true), None), Utc::now(), TIMEOUT).await;
+        assert_eq!(seen.unwrap().values().copied().collect::<Vec<_>>(), [Some(5.0)]);
+        for (a, b) in [(query(false), None), (query(false), Some(threshold.clone()))] {
             let (seen, _) = observe(&pool, 1, &rule(a, b), Utc::now(), TIMEOUT).await;
             assert!(seen.unwrap_err().contains("looks like time series data"));
         }
@@ -1113,18 +1115,17 @@ mod tests {
         );
         let loki = json!({"refId":"A", "datasourceUid":"loki", "relativeTimeRange":{"from":600,"to":0},
             "model":{"expr":"rate({job=\"test\"}[1m])", "queryType":"instant"}});
-        let (seen, _) = observe(
-            &pool,
-            1,
-            &rule(
-                loki,
-                Some(json!({"refId":"B", "datasourceUid":"__expr__", "model":{"type":"math", "expression":"$A > 1"}})),
-            ),
-            Utc::now(),
-            TIMEOUT,
-        )
-        .await;
-        assert!(seen.unwrap_err().contains("looks like time series data"));
+        for expression in [
+            threshold,
+            json!({"refId":"B", "datasourceUid":"__expr__", "model":{"type":"math", "expression":"$A > 1"}}),
+        ] {
+            let (seen, _) = observe(&pool, 1, &rule(loki.clone(), Some(expression)), Utc::now(), TIMEOUT).await;
+            assert_eq!(seen.unwrap().values().copied().collect::<Vec<_>>(), [Some(1.0)]);
+        }
+        let backup: Rule = serde_json::from_value(json!({"title":"Backup failed", "condition":"C", "data":[loki,
+            {"refId":"C", "datasourceUid":"__expr__", "model":{"type":"threshold", "expression":"A", "conditions":[{"evaluator":{"type":"gt", "params":[0]}}]}}]})).unwrap();
+        let (seen, _) = observe(&pool, 1, &backup, Utc::now(), TIMEOUT).await;
+        assert_eq!(seen.unwrap().values().copied().collect::<Vec<_>>(), [Some(1.0)]);
     }
 
     #[test]
