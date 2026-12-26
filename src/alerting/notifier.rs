@@ -507,9 +507,11 @@ where
         &note,
         now,
         error,
-        &stored.key,
-        duration_ns,
-        stored.attempts > 0,
+        deliveries::Attempt {
+            group_key: &stored.key,
+            duration_ns,
+            retry: stored.attempts > 0,
+        },
     )
     .await
     {
