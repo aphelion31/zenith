@@ -358,7 +358,7 @@ const SETTINGS: &[(&str, Check)] = &[
     ("provisioning.enabled", flag),
     ("provisioning.repository_types", |v| {
         v.split(['|', ','])
-            .all(|kind| matches!(kind.trim(), "git" | "github" | "local"))
+            .all(|kind| matches!(kind.trim(), "git" | "github" | "gitlab" | "bitbucket" | "local"))
     }),
     ("provisioning.public_root_url", web),
     ("provisioning.webhook_rate_limit_rps", count),
