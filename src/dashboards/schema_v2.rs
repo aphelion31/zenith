@@ -295,7 +295,7 @@ fn annotation(one: &Value) -> Value {
     out
 }
 
-fn variable(one: &Value) -> Value {
+pub(crate) fn variable(one: &Value) -> Value {
     let kind = one["kind"].as_str().unwrap_or_default();
     let kind = kind.strip_suffix("Variable").unwrap_or(kind);
     let spec = &one["spec"];
@@ -569,7 +569,7 @@ fn annotation_out(one: &Value) -> Value {
     json!({ "kind": "AnnotationQuery", "spec": spec })
 }
 
-fn variable_out(one: &Value) -> Value {
+pub(crate) fn variable_out(one: &Value) -> Value {
     let kind = one["type"].as_str().unwrap_or("query");
     let name = match kind {
         "textbox" => "Text",

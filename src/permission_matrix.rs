@@ -482,7 +482,11 @@ type Table = std::collections::BTreeMap<(String, String), (&'static str, Value)>
 
 fn table(text: &'static str) -> Table {
     text.lines()
-        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .filter(|line| {
+            !line.is_empty()
+                && !line.starts_with('#')
+                && line.split('\t').nth(1).is_some_and(|path| path.starts_with("/api/"))
+        })
         .map(|line| {
             let mut columns = line.split('\t');
             let mut next = || columns.next().unwrap_or_default();

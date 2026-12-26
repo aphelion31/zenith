@@ -36,12 +36,81 @@ async fn shared_variables_are_resources_and_global_writes_require_admin(pool: Pg
             .0,
         403
     );
+    sqlx::query("UPDATE org_member SET role = $1 WHERE account_id = (SELECT id FROM account WHERE NOT is_admin)")
+        .bind("Editor")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let patch = json!({"spec":{"kind":"CustomVariable","spec":{"name":"env","query":"prod"}}});
+    assert_eq!(
+        call(
+            &pool,
+            "PATCH",
+            &format!("{VARIABLES}/env"),
+            Some("user"),
+            Some(patch.clone())
+        )
+        .await
+        .0,
+        403
+    );
+    sqlx::query("UPDATE org_member SET role = $1 WHERE account_id = (SELECT id FROM account WHERE NOT is_admin)")
+        .bind("Admin")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let changed = call(&pool, "PATCH", &format!("{VARIABLES}/env"), Some("user"), Some(patch)).await;
+    assert_eq!(changed.0, 200);
+    assert_eq!(changed.1["spec"]["spec"]["query"], "prod");
+    let duplicate = json!({"metadata":{},"spec":{"kind":"ConstantVariable","spec":{"name":"env"}}});
+    assert_eq!(
+        call(&pool, "POST", VARIABLES, Some("user"), Some(duplicate)).await.0,
+        409
+    );
+    let invalid = json!({"metadata":{},"spec":{"kind":"ConstantVariable","spec":{"name":"bad-name"}}});
+    assert_eq!(call(&pool, "POST", VARIABLES, Some("user"), Some(invalid)).await.0, 400);
+    assert_eq!(
+        call(&pool, "DELETE", &format!("{VARIABLES}/env"), Some("user"), None)
+            .await
+            .0,
+        200
+    );
     assert_eq!(
         call(&pool, "GET", &VARIABLES.replace("/default/", "/org-9/"), ME, None)
             .await
             .0,
         403
     );
+}
+
+#[sqlx::test]
+async fn shared_folder_variables_follow_folder_access(pool: PgPool) {
+    ok(
+        &pool,
+        "POST",
+        "/api/folders",
+        json!({"uid":"vars", "title":"Variables"}),
+    )
+    .await;
+    let input = json!({"metadata":{"annotations":{"grafana.app/folder":"vars"}},
+        "spec":{"kind":"ConstantVariable","spec":{"name":"region","query":"west"}}});
+    let created = ok(&pool, "POST", VARIABLES, input.clone()).await;
+    assert_eq!(created["metadata"]["name"], "region--vars");
+    ok(&pool, "POST", "/api/folders/vars/permissions", json!({"items":[]})).await;
+    assert_eq!(
+        call(&pool, "GET", &format!("{VARIABLES}/region--vars"), Some("user"), None)
+            .await
+            .0,
+        404
+    );
+    let listed = call(&pool, "GET", VARIABLES, Some("user"), None).await.1;
+    assert_eq!(listed["items"], json!([]));
+    sqlx::query("UPDATE org_member SET role = $1 WHERE account_id = (SELECT id FROM account WHERE NOT is_admin)")
+        .bind("Editor")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(call(&pool, "POST", VARIABLES, Some("user"), Some(input)).await.0, 404);
 }
 
 async fn ok(pool: &PgPool, method: &str, path: &str, body: Value) -> Value {
