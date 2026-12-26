@@ -78,7 +78,7 @@ pub(super) async fn list(
         Err(status) => return problem(base, status),
     };
     let can_edit = me.require_editor().is_ok();
-    let found = match silences::list(me, State(pool)).await {
+    let found = match silences::list(me, State(pool), Default::default()).await {
         Ok(Json(found)) => found,
         Err(error) => return problem(base, error.status()),
     };
@@ -154,7 +154,7 @@ async fn editor(
 ) -> Response {
     let mut state = String::new();
     if !id.is_empty() {
-        match silences::read(me.clone(), State(pool.clone()), Path(id.clone())).await {
+        match silences::read(me.clone(), State(pool.clone()), Path(id.clone()), Default::default()).await {
             Ok(Json(found)) => state = text(&found["status"]["state"]),
             Err(error) => return problem(base, error.status()),
         }
@@ -244,7 +244,7 @@ pub(super) async fn edit_form(
         Ok(opened) => opened,
         Err(status) => return problem(base, status),
     };
-    let found = match silences::read(me.clone(), State(pool.clone()), Path(id.clone())).await {
+    let found = match silences::read(me.clone(), State(pool.clone()), Path(id.clone()), Default::default()).await {
         Ok(Json(found)) => found,
         Err(error) => return problem(base, error.status()),
     };
