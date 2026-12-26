@@ -240,6 +240,12 @@ impl Row {
             && among("state", self.state())
             && among("rule_type", kind)
             && among("health", self.health())
+            && one(params, "receiver_name").is_none_or(|wanted| {
+                self.spec
+                    .notification_settings
+                    .as_ref()
+                    .is_some_and(|settings| settings.receiver == wanted)
+            })
             && (sources.is_empty()
                 || self
                     .spec
@@ -256,6 +262,14 @@ impl Row {
 
 /// Rules with their state, by group.
 pub async fn rules(me: Session, Shared(pool): Shared<PgPool>, Params(params): Pairs) -> Result<Json<Value>, Error> {
+    if one(&params, "metadata_only") == Some("true")
+        && (!all(&params, "state").is_empty() || !all(&params, "health").is_empty())
+    {
+        return Err(Error::new(
+            StatusCode::BAD_REQUEST,
+            "Metadata cannot be combined with state or health filters",
+        ));
+    }
     let mut rows = load(&pool, &me).await?;
     let matchers: Option<Vec<Matcher>> = all(&params, "rule_matcher").into_iter().map(rule_matcher).collect();
     let matchers = matchers.ok_or_else(|| Error::new(StatusCode::BAD_REQUEST, "A rule matcher is invalid"))?;
@@ -265,6 +279,9 @@ pub async fn rules(me: Session, Shared(pool): Shared<PgPool>, Params(params): Pa
         .or_else(|| limit("max_groups"))
         .unwrap_or(usize::MAX);
     let rule_limit = limit("rule_limit").unwrap_or(usize::MAX);
+    if group_limit == 0 || rule_limit == 0 {
+        return Ok(Json(json!({ "status": "success", "data": { "groups": [] } })));
+    }
     let alert_limit = if one(&params, "exclude_alerts") == Some("true") {
         0
     } else {
@@ -624,6 +641,37 @@ mod tests {
         assert_eq!(rules[0]["name"], "Disk full");
         let found = get(&pool, &format!("{RULES}?datasource_uid=absent"), USER).await;
         assert!(found["data"]["groups"].as_array().unwrap().is_empty());
+    }
+
+    #[sqlx::test]
+    async fn frontend_rule_list_filters_receiver(pool: PgPool) {
+        setup(&pool).await;
+        sqlx::query("UPDATE alert_rule SET spec = jsonb_set(spec, '{notification_settings}', $1) WHERE uid = $2")
+            .bind(json!({"receiver": "webhook-a"}))
+            .bind("full")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let found = get(&pool, &format!("{RULES}?receiver_name=webhook-a"), USER).await;
+        let rules = found["data"]["groups"][0]["rules"].as_array().unwrap();
+        assert_eq!(rules.len(), 1);
+        assert_eq!(rules[0]["name"], "Disk full");
+        let found = get(&pool, &format!("{RULES}?receiver_name=unknown"), USER).await;
+        assert!(found["data"]["groups"].as_array().unwrap().is_empty());
+    }
+
+    #[sqlx::test]
+    async fn frontend_rule_list_metadata_and_zero_limits(pool: PgPool) {
+        setup(&pool).await;
+        for query in ["metadata_only=true&state=firing", "metadata_only=true&health=ok"] {
+            let (status, _) = call(&pool, "GET", &format!("{RULES}?{query}"), USER, None).await;
+            assert_eq!(status, 400, "{query}");
+        }
+        for query in ["group_limit=0", "rule_limit=0"] {
+            let found = get(&pool, &format!("{RULES}?{query}"), USER).await;
+            assert!(found["data"]["groups"].as_array().unwrap().is_empty());
+            assert!(found["data"].get("groupNextToken").is_none());
+        }
     }
 
     #[sqlx::test]
