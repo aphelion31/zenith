@@ -66,16 +66,19 @@ await page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
   }, true);
 }));
 const shots = [];
+// Since when the page loads. Of a long wait only the start is kept.
+let waiting = 0;
+const until = async (shown) => { waiting = Date.now(); try { await shown.first().waitFor({ timeout: 30000 }); } finally { waiting = 0; } };
 const cdp = await context.newCDPSession(page);
 cdp.on('Page.screencastFrame', async ({ data, metadata, sessionId }) => {
-  shots.push([metadata.timestamp, data]);
+  if (!waiting || Date.now() - waiting < 600) shots.push([metadata.timestamp, data]);
   await cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
 });
 const wait = (time) => page.waitForTimeout(time);
 // Moves inside the running app, as a click on a link does, so that no blank page is recorded.
 const go = async (path, shown) => {
   await page.evaluate((to) => { history.pushState({}, '', to); dispatchEvent(new PopStateEvent('popstate', { state: {} })); }, path);
-  await shown.first().waitFor({ timeout: 20000 });
+  await until(shown);
   await wait(1500);
 };
 const move = async (target) => {
@@ -111,7 +114,7 @@ await chapter('panel editor', async () => {
   await page.keyboard.press('e');
   const picker = page.getByTestId('data-testid toggle-viz-picker');
   const pressed = Date.now();
-  await picker.waitFor({ timeout: 30000 });
+  await until(picker);
   console.log(`panel editor open after ${Date.now() - pressed} ms`);
   await wait(1500);
   await click(picker);
@@ -120,11 +123,11 @@ await chapter('panel editor', async () => {
 });
 // A full load leaves the editor without the question about unsaved changes.
 page.on('dialog', (dialog) => dialog.accept());
-await chapter('hosts', async () => { await page.goto(`${base}/d/demo-hosts`); await settled(page); await scroll(700); });
+await chapter('hosts', async () => { await page.goto(`${base}/d/demo-hosts`); await until(page.locator('.uplot')); await wait(1500); await scroll(700); });
 await chapter('explore', async () => { await go(logs, page.getByText('Logs volume')); await scroll(400); await wait(800); });
 await chapter('alerting', async () => { await go('/alerting/list', page.getByText('Zenith-managed')); await wait(800); await go('/alerting/notifications', page.getByText('Shop on call')); await wait(500); });
 await chapter('map', async () => { await go('/d/demo-map', page.locator('.ol-viewport canvas')); await wait(2500); });
-await chapter('light', async () => { await theme('light'); await page.goto(`${base}/d/demo-shop`); await settled(page); await wait(2000); });
+await chapter('light', async () => { await theme('light'); await page.goto(`${base}/d/demo-shop`); await until(page.locator('.uplot')); await wait(3000); });
 await cdp.send('Page.stopScreencast');
 await browser.close();
 
