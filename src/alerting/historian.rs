@@ -87,10 +87,13 @@ struct GroupBy {
 /// The most groups and points of time one answer holds. Attempts themselves are not limited.
 const MOST_POINTS: usize = 11_000;
 
+/// The labels of a group, its count, and the count in each step of time.
+type Group = (Map<String, Value>, i64, BTreeMap<i64, i64>);
+
 /// Counted attempts of each group, with those of each step of time for `range_counts`.
 #[derive(Default)]
 struct Tally {
-    groups: BTreeMap<String, (Map<String, Value>, i64, BTreeMap<i64, i64>)>,
+    groups: BTreeMap<String, Group>,
     points: usize,
 }
 
