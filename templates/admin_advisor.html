@@ -6,6 +6,7 @@
   <form method="get"><button class="btn" type="submit" name="run" value="1">{% if checks.is_some() %}Run again{% else %}Run checks{% endif %}</button></form>
 </div>
 {% if let Some(checks) = checks %}
+{% if !at.is_empty() %}<p class="muted">Found by the scheduled run of {{ at }}.</p>{% endif %}
 {% for c in checks %}
 <section>
   <h2>{{ c.title }}</h2>
