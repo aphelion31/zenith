@@ -127,7 +127,9 @@ await chapter('hosts', async () => { await page.goto(`${base}/d/demo-hosts`); aw
 await chapter('explore', async () => { await go(logs, page.getByText('Logs volume')); await scroll(400); await wait(800); });
 await chapter('alerting', async () => { await go('/alerting/list', page.getByText('Zenith-managed')); await wait(800); await go('/alerting/notifications', page.getByText('Shop on call')); await wait(500); });
 await chapter('map', async () => { await go('/d/demo-map', page.locator('.ol-viewport canvas')); await wait(2500); });
-await chapter('light', async () => { await theme('light'); await page.goto(`${base}/d/demo-shop`); await until(page.locator('.uplot')); await wait(3000); });
+await chapter('light', async () => { await theme('light'); await page.goto(`${base}/d/demo-shop`); await until(page.locator('.uplot')); await wait(1000);
+  // A page that stands still sends no frame.
+  await move(page.locator('.uplot')); await scroll(500); await scroll(-500); await wait(800); });
 await cdp.send('Page.stopScreencast');
 await browser.close();
 
