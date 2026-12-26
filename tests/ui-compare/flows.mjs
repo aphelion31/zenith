@@ -70,9 +70,9 @@ const flows = {
   },
   async 'take back and redo a change'(page) {
     await duplicate(page, 'flow-undo');
-    await page.getByRole('button', { name: /^Undo/ }).click();
+    await page.getByTestId('data-testid dashboard undo button').click();
     await counts(page, 1);
-    await page.getByRole('button', { name: /^Redo/ }).click();
+    await page.getByTestId('data-testid dashboard redo button').click();
     await counts(page, 2);
   },
   async 'jump to a panel from the content outline'(page) {

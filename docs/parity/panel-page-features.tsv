@@ -20,7 +20,7 @@ inspect	Inspect query performance and per-query timing	done	src/ui/explore/inspe
 inspect	Inspect panel errors and notices	done	src/ui/explore/inspect.rs::of_panel; test ui::dashboards::tests::a_panel_is_inspected_with_its_data
 inspect	Download a panel diagnostics summary	done	src/ui/diagnostics.rs; test ui::dashboards::tests::one_panel_is_shown_another_way_and_its_queries_downloaded
 interact	Run a saved panel action with confirmation	done	src/ui/dashboards.rs; test ui::dashboards::tests::a_panel_action_runs_only_as_saved_and_confirmed
-interact	Pan and zoom the time range directly from a panel	todo	Shift drag in static/board.js is written; not yet run in a browser
+interact	Pan and zoom the time range directly from a panel	done	tests: tests/ui-compare/flows.mjs 'pan the time range on a panel', 'zoom the time range on a panel'
 interact	Isolate a series from the legend	done	tests/ui-compare/flows.mjs 'isolate a series from the legend' passes in the UI comparison workflow
 interact	Change a series color from the legend	todo	src/ui/shared.rs::Legend::arrange controls order and limit; no legend color-picker handler exists.
 interact	Sort legend series using the configured order	done	src/ui/shared.rs::Legend::arrange; test ui::shared::tests::a_legend_is_ordered_and_limited_and_a_tooltip_fits_its_box
@@ -52,7 +52,7 @@ editor	Preview the raw query as a table before transformations	done	src/ui/dashb
 editor	Set a separate time range in the editor preview	done	src/ui/dashboards.rs::edit; test ui::dashboards::tests::the_editor_previews_tables_and_styles_and_the_board_has_its_keys
 editor	Add a saved query to a panel	done	src/ui/saved_queries.rs; test ui::dashboards::tests::a_panel_query_is_saved_and_put_into_another_panel
 editor	Replace a panel query with a saved query	todo	src/ui/saved_queries.rs stores queries, but src/ui/dashboards/queries.rs has no saved-query replacement action.
-editor	Use dashboard variables in transformations	todo	code: src/ui/variables.rs::apply interpolates the whole panel before drawing; only a test is missing for transformation options.
+editor	Use dashboard variables in transformations	done	tests: tests/ui-compare/flows.mjs 'use a variable in a transformation'
 editor	Disable multiple transformations at once	done	src/ui/dashboards/transforms.rs; test ui::dashboards::transforms::tests::steps_are_reordered_switched_off_and_deleted
 interact	Use a keyboard shortcut to open the panel editor	done	src/ui/dashboards.rs::edit; test ui::dashboards::tests::the_editor_previews_tables_and_styles_and_the_board_has_its_keys
 interact	Use a keyboard shortcut to share or embed a panel	done	src/ui/dashboards.rs::edit; test ui::dashboards::tests::the_editor_previews_tables_and_styles_and_the_board_has_its_keys
