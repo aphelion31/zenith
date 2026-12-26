@@ -10,7 +10,7 @@ install	Restore a complete server from backup	todo	src/dashboards/trash.rs::rest
 install	Migrate an existing Grafana instance	todo	src/provision.rs imports selected dashboard and data source files; it does not migrate users, permissions and server settings together.
 install	Run multiple Zenith instances against one database with verified failover	todo	src/live.rs::Hub::listen relays events through PostgreSQL, but no multi-instance failover test or deployment manifest exists.
 install	Use NATS as a live messaging backend	todo	src/live.rs::Hub::listen subscribes to PostgreSQL notifications; it has no NATS backend.
-install	Serve HTTPS directly	todo	src/main.rs serves an axum listener and README.md places Zenith behind Orbit; it has no direct TLS certificate listener.
+install	Serve HTTPS directly	done	src/tls.rs, `server.protocol`; test tls::tests::https_is_served_with_the_given_certificate
 admin	Run advisor checks	done	src/advisor.rs::run; test ui::admin::tests::the_advisor_finds_what_is_broken_and_links_to_it
 admin	Show advisor findings with links to fixes	done	src/ui/admin.rs::advice; test ui::admin::tests::the_advisor_finds_what_is_broken_and_links_to_it
 admin	Schedule advisor checks	todo	src/advisor.rs::run executes when requested; it has no scheduler.
