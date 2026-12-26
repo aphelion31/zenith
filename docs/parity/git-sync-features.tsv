@@ -14,7 +14,7 @@ setup	Connect a generic Git repository over smart HTTP	done	src/git_sync/smart.r
 setup	Connect using a GitHub App installation	done	src/git_sync/provisioning/tests.rs::a_github_app_connection_lists_its_repositories.
 setup	Connect GitLab with provider-specific merge request integration	done	test git_sync::tests::gitlab_and_bitbucket_open_their_own_requests; upstream wizard over /apis
 setup	Connect Bitbucket with provider-specific pull request integration	done	test git_sync::tests::gitlab_and_bitbucket_open_their_own_requests; upstream wizard over /apis; Bitbucket Cloud only
-setup	Sign Git commits	todo	src/git_sync/smart.rs::push writes an unsigned commit without a signature; src/git_sync/hosts.rs::put delegates commits to GitHub.
+setup	Sign Git commits	done	test git_sync::tests::a_commit_signed_with_an_ssh_key_is_verified_by_git; upstream commit signing fields; SSH ed25519 keys only, no GPG or S/MIME
 setup	Choose the Git commit author	done	spec.commit author name and email; the plain git test in src/git_sync.rs.
 setup	Select a repository-level read-only, direct or pull request write mode	done	spec.workflows, enforced by src/git_sync/provisioning/files.rs; a_repository_is_added_pulled_and_removed.
 sync	Pull dashboard files on demand	done	src/git_sync.rs::sync_now; test ui::git_sync::tests::a_repository_is_read_and_read_again_without_new_versions
@@ -28,11 +28,11 @@ sync	Schedule a pull after a signed push webhook	done	src/git_sync.rs::hook; tes
 sync	Run a pull job	done	src/git_sync/jobs.rs::create; test git_sync::tests::a_local_folder_is_read_and_written_and_a_signed_push_makes_it_due
 sync	Run a dashboard push job	done	src/git_sync/jobs.rs::create; test git_sync::tests::a_local_folder_is_read_and_written_and_a_signed_push_makes_it_due
 sync	Synchronize folder metadata from Git	done	src/git_sync/tree.rs; directories_become_folders_and_a_saved_file_shows_at_once.
-sync	Synchronize non-dashboard resource types	todo	src/git_sync.rs::managed selects dashboards and src/git_sync.rs::apply imports dashboard JSON only.
+sync	Synchronize non-dashboard resource types	done	Grafana v13.4.1 provisions folders and dashboards only (pkg/registry/apis/provisioning/resources/client.go::SupportedProvisioningResources); folders: test git_sync::provisioning::tests::directories_become_folders_and_a_saved_file_shows_at_once
 sync	Configure provider webhooks automatically	done	GitHub only, when the server has an https root URL; src/git_sync/hosts.rs::hook_tests.
 preview	Preview a repository dashboard without saving	done	src/ui/git_sync/pages.rs::preview; test ui::pages_tests::a_repository_has_pages_for_itself_and_its_files
 preview	Preview a dashboard from a named Git branch	done	test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request; upstream preview page over files?ref=
-preview	Post rendered dashboard images to a pull request	todo	src/ui/git_sync/pages.rs::preview renders a local HTML page; src/git_sync/hosts.rs::put opens a PR but does not post images or comments.
+preview	Post rendered dashboard images to a pull request	done	src/git_sync/preview.rs, test git_sync::preview::tests::a_pull_request_gets_pictures_of_its_dashboards; GitHub only, needs external image storage, spec.github.generateDashboardPreviews, forks are never drawn
 manage	List repository files and synchronization jobs	done	src/ui/git_sync/pages.rs::repository; test ui::pages_tests::a_repository_has_pages_for_itself_and_its_files
 manage	Read dashboard source from the repository page	done	src/ui/git_sync/pages.rs::read; test ui::pages_tests::a_repository_has_pages_for_itself_and_its_files
 manage	Edit a repository dashboard file	done	src/ui/git_sync/pages.rs::save_file; test ui::pages_tests::a_repository_has_pages_for_itself_and_its_files
@@ -42,9 +42,9 @@ manage	View commit history of a GitHub file	done	test git_sync::provisioning::te
 manage	Document a folder with README Markdown	done	test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request; upstream FolderReadmePanel over files API
 manage	Navigate between linked Git-managed Markdown documents	done	test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request; upstream FolderReadmePanel rewrites the links
 manage	Render Mermaid diagrams from repository documentation	done	test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request; upstream useMermaidDiagrams renders the served Markdown
-manage	Check branch protection and required reviewers	todo	src/git_sync/hosts.rs::Api calls tarball, refs, contents and pulls; it does not query branch protection.
+manage	Check branch protection and required reviewers	done	test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request; upstream repository test; GitHub only
 migrate	Copy an existing dashboard into a Git-managed folder	done	test git_sync::tests::a_github_repository_is_read_and_written_with_a_pull_request, git_sync::provisioning::tests::directories_become_folders_and_a_saved_file_shows_at_once; upstream save drawer over files API
-migrate	Migrate existing folders while preserving their UIDs and links	todo	src/git_sync.rs::apply imports dashboard files into one named destination; it does not migrate folder identity and links.
+migrate	Migrate existing folders while preserving their UIDs and links	done	test git_sync::provisioning::tests::a_migration_keeps_the_folders_and_their_uids; upstream migrate job over /apis
 security	Reject repository redirects to another address	done	src/git_sync.rs::download; test ui::git_sync::tests::a_redirect_is_not_followed
 security	Grant a team access to one Git repository	done	test git_sync::provisioning::tests::folder_permissions_say_who_reads_and_writes_repository_files; folder permissions of the repository folder
 security	Grant editors permission to edit a provisioned repository	done	test git_sync::provisioning::tests::folder_permissions_say_who_reads_and_writes_repository_files; folder permissions of the repository folder

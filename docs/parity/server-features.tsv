@@ -5,8 +5,8 @@ install	Install Zenith from a Debian package repository	todo	Dockerfile builds a
 install	Install Zenith from an RPM package repository	todo	Dockerfile builds an Alpine image; the repo has no RPM package or repository definition.
 install	Install Zenith with a Helm chart	done	charts/zenith; workflow helm.yml installs it in a kind cluster
 install	Perform a Kubernetes rolling upgrade	done	charts/zenith; workflow helm.yml upgrades two servers and fails on any unanswered request
-install	Back up the database and server configuration	todo	README.md identifies PostgreSQL and the encryption key; scripts contain no full server backup command.
-install	Restore a complete server from backup	todo	src/dashboards/trash.rs::restore restores individual dashboards; there is no full database and configuration restore workflow.
+install	Back up the database and server configuration	done	scripts/backup.sh; test tests/backup.rs::a_restored_backup_holds_what_the_server_held. Secrets are kept apart.
+install	Restore a complete server from backup	done	scripts/restore.sh; test tests/backup.rs::a_restored_backup_holds_what_the_server_held
 install	Migrate an existing Grafana instance	todo	src/provision.rs imports selected dashboard and data source files; it does not migrate users, permissions and server settings together.
 install	Run multiple Zenith instances against one database with verified failover	todo	src/live.rs::Hub::listen relays events through PostgreSQL, but no multi-instance failover test or deployment manifest exists.
 install	Use NATS as a live messaging backend	done	src/live/relay.rs, `live.ha_engine=nats`; test live::relay::tests::nats_carries_messages_between_servers and tests/relay.rs::two_servers_share_pushes_through_nats (real server in CI). Plain TCP only.
