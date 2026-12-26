@@ -1230,7 +1230,7 @@ mod interpolate_tests {
         let source = DataSource::default();
         let range = Range { from: 0, to: 60_000 };
         let text = "count_over_time({a=\"b\"} [$__auto]) $__range_s $__interval_ms";
-        let written = interpolate(&source, text, 30, range);
+        let written = interpolate(&source.json_data, text, 30, range);
         assert_eq!(written, "count_over_time({a=\"b\"} [30s]) 60 30000");
     }
 }
