@@ -12,7 +12,9 @@ use reqwest::{
 use serde_json::Value;
 
 use super::{
-    DataSource, Key, Secrets, cache, caller, lbac, limits,
+    DataSource, Key, Secrets, cache, caller,
+    egress::{self, Outgoing as _},
+    lbac, limits,
     query::{Outcome, Range, duration},
     shards, sigv4, socks,
 };
@@ -64,7 +66,11 @@ fn host(url: &Url) -> Result<&str, &'static str> {
 /// Early refusal when saving. Names are checked again when they are resolved.
 pub fn check_url(url: &str) -> Result<(), &'static str> {
     let url = parse_url(url)?;
-    match host(&url)?.parse() {
+    let host = host(&url)?;
+    if egress::denied(host) {
+        return Err("This host is blocked");
+    }
+    match host.parse() {
         Ok(ip) if blocked(ip) => Err("This address is blocked"),
         _ => Ok(()),
     }
@@ -73,6 +79,9 @@ pub fn check_url(url: &str) -> Result<(), &'static str> {
 /// Resolves a host and refuses it if any of its addresses is blocked. Callers connect to the
 /// returned addresses, so a second DNS answer cannot slip in.
 pub async fn resolve(host: &str, port: u16) -> Result<Vec<SocketAddr>, String> {
+    if egress::denied(host) {
+        return Err(format!("{host} is blocked"));
+    }
     let addrs: Vec<SocketAddr> = tokio::time::timeout(limits().dial_timeout, tokio::net::lookup_host((host, port)))
         .await
         .map_err(|_| format!("Looking up {host} timed out"))?
@@ -340,6 +349,7 @@ pub(super) async fn dispatch(
     let mut request = request.map_err(failed)?;
     add_parameters(source, &mut request);
     lbac::apply(source, &mut request)?;
+    egress::clean(&mut request);
     sigv4::sign(source, secrets, &mut request).await?;
     let azure = source.json_data["azureAuth"] == true || source.json_data["azureCredentials"].is_object();
     if limits().azure_auth && azure {
@@ -348,6 +358,8 @@ pub(super) async fn dispatch(
             .parse()
             .map_err(|_| "The token is not valid")?;
         request.headers_mut().insert(reqwest::header::AUTHORIZATION, bearer);
+        // The list also takes off what was just added.
+        egress::clean(&mut request);
     }
     // Last, so that everything signed above still names the real host.
     rename_host(source, &mut request)?;
@@ -455,13 +467,16 @@ pub(super) async fn presigned_json(
     secrets: &Secrets,
     request: RequestBuilder,
 ) -> Result<Value, String> {
-    let response = authorize(source, secrets, request).send().await.map_err(failed)?;
+    let response = authorize(source, secrets, request)
+        .send_cleaned()
+        .await
+        .map_err(failed)?;
     parsed(&body_of(source, response).await?)
 }
 
 /// A presigned request whose answer is not JSON.
 pub(super) async fn presigned_text(source: &DataSource, request: RequestBuilder) -> Result<String, String> {
-    let response = request.send().await.map_err(failed)?;
+    let response = request.send_cleaned().await.map_err(failed)?;
     Ok(String::from_utf8_lossy(&body_of(source, response).await?).into_owned())
 }
 

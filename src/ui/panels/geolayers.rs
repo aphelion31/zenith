@@ -3,6 +3,7 @@
 //! Dependencies: columns, data::http. Main: `night`, `shapes`, `links`, `photos`, `fetch`.
 //! Side effects: `fetch` asks the addresses the panel names, public hosts only.
 
+use crate::data::egress::Outgoing as _;
 use std::{collections::HashMap, fmt::Write as _, time::Duration};
 
 use serde_json::{Map, Value};
@@ -320,7 +321,7 @@ async fn document(url: &str) -> Option<Value> {
     let mut response = client
         .get(url)
         .timeout(TIMEOUT)
-        .send()
+        .send_cleaned()
         .await
         .ok()?
         .error_for_status()

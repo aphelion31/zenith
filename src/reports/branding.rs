@@ -4,6 +4,7 @@
 //! Main functions: settings, set_settings, image, logo, mail_page. Side effects: Database writes
 //! and requests for logos that are named by address.
 
+use crate::data::egress::Outgoing as _;
 use std::time::Duration;
 
 use axum::{
@@ -276,7 +277,7 @@ async fn stored_image(pool: &PgPool, org_id: i64, name: &str) -> Result<Option<V
 async fn fetch(address: &str) -> Result<Vec<u8>, String> {
     let client = crate::data::http::guarded_client(address).await?;
     let request = client.get(address).timeout(Duration::from_secs(10));
-    let mut answer = request.send().await.map_err(|_| "no answer")?;
+    let mut answer = request.send_cleaned().await.map_err(|_| "no answer")?;
     if !answer.status().is_success() {
         return Err(format!("answered {}", answer.status()));
     }

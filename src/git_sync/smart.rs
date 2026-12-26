@@ -4,6 +4,7 @@
 //! Dependencies: data (guarded HTTP client), flate2, sha1.
 //! Main functions: files, push. Side effects: push writes a commit to the repository.
 
+use crate::data::egress::Outgoing as _;
 use std::{
     collections::{BTreeMap, HashMap},
     io::{Read as _, Write as _},
@@ -49,7 +50,7 @@ impl Remote<'_> {
         }
         // The address may hold a secret, so errors never repeat it.
         let mut response = request
-            .send()
+            .send_cleaned()
             .await
             .map_err(|_| "The repository host was not reached")?;
         if !response.status().is_success() {

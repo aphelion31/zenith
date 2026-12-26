@@ -5,6 +5,7 @@
 //! would follow it.
 // ponytail: credentials are fetched for every query, cache them if STS ever throttles.
 
+use super::egress::Outgoing as _;
 use std::time::Duration;
 
 use reqwest::{Client, redirect::Policy};
@@ -166,7 +167,10 @@ async fn instance(env: &impl Fn(&str) -> Option<String>) -> Result<Keys, String>
     let base = base.trim_end_matches('/');
     let client = local()?;
     let text = async |request: reqwest::RequestBuilder| {
-        let response = request.send().await.and_then(reqwest::Response::error_for_status);
+        let response = request
+            .send_cleaned()
+            .await
+            .and_then(reqwest::Response::error_for_status);
         let response = response.map_err(|_| "This machine has no AWS credentials".to_owned())?;
         response
             .text()
@@ -198,7 +202,7 @@ pub(super) fn local() -> Result<Client, String> {
 
 pub(super) async fn answer(request: reqwest::RequestBuilder) -> Result<Value, String> {
     let failed = |_| "AWS gave no credentials".to_owned();
-    let response = request.send().await.map_err(failed)?;
+    let response = request.send_cleaned().await.map_err(failed)?;
     let response = response.error_for_status().map_err(failed)?;
     response.json().await.map_err(failed)
 }

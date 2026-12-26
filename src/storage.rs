@@ -4,6 +4,7 @@
 //! Main: `Storage::read`, `Storage::upload`, `router`. Side effects: files or HTTP uploads.
 //! The keys stay in the environment and are never copied into the database.
 
+use crate::data::egress::Outgoing as _;
 use std::{path::PathBuf, sync::Arc};
 
 use anyhow::{Context as _, bail, ensure};
@@ -464,7 +465,7 @@ impl Storage {
             request = request.header(name, value);
         }
         // The address can hold a signature, so it stays out of the error.
-        let response = request.send().await.map_err(reqwest::Error::without_url)?;
+        let response = request.send_cleaned().await.map_err(reqwest::Error::without_url)?;
         ensure!(
             response.status().is_success(),
             "the image storage answered {}",

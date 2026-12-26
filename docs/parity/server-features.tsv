@@ -68,6 +68,6 @@ provision	Preserve manually created resources during provisioning	done	src/provi
 live	Stream Telegraf line protocol as parsed metric frames	todo	src/live.rs::push publishes non-JSON request bodies as text; it does not parse Influx line protocol into data frames.
 live	Subscribe to data source plugin live channels	todo	src/live.rs::Viewer::may_read accepts dashboard and stream channels; it has no data source plugin channel scope.
 live	Relay live updates across nodes using Redis	todo	src/live.rs::Hub::listen relays through PostgreSQL notifications; it has no Redis live engine.
-security	Block configured hostnames for all outgoing requests	todo	src/data/http.rs::blocked denies fixed sensitive IP ranges and ::allowed applies a proxy whitelist; neither provides a global hostname deny list.
-security	Drop a configured list of headers from outgoing requests	todo	src/data/http.rs::forward forwards only content type and accept from the caller, but has no configurable header drop list for data source and alert requests.
-security	Drop a configured list of cookies from outgoing requests	todo	src/data/http.rs::forward does not forward caller cookies; it has no configurable cookie drop list for configured outgoing requests.
+security	Block configured hostnames for all outgoing requests	done	src/data/egress.rs, tests data::egress::tests and data::tests::denied_hosts_and_listed_headers_apply_to_data_sources
+security	Drop a configured list of headers from outgoing requests	done	src/data/egress.rs, tests data::egress::tests and data::tests::denied_hosts_and_listed_headers_apply_to_data_sources
+security	Drop a configured list of cookies from outgoing requests	done	src/data/egress.rs, tests data::egress::tests and data::tests::denied_hosts_and_listed_headers_apply_to_data_sources

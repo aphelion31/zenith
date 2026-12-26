@@ -5,6 +5,7 @@
 //! a panel's own layer is signed by the server, and must be a public host.
 //! Dependencies: platform settings, data::http. Main: `router`, `base`. Side effects: outbound requests.
 
+use crate::data::egress::Outgoing as _;
 use std::{collections::HashMap, sync::LazyLock, time::Duration};
 
 use axum::{
@@ -238,7 +239,7 @@ async fn fetch(url: &str, public: bool) -> Option<(&'static str, Vec<u8>)> {
     };
     let client = client.ok()?;
     let request = client.get(url).header(header::USER_AGENT, "Zenith").timeout(TIMEOUT);
-    let mut response = request.send().await.ok()?.error_for_status().ok()?;
+    let mut response = request.send_cleaned().await.ok()?.error_for_status().ok()?;
     let sent = response.headers().get(header::CONTENT_TYPE)?.to_str().ok()?;
     let kind = KINDS.into_iter().find(|k| sent.starts_with(k))?;
     let mut body = Vec::new();

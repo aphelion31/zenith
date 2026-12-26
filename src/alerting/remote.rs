@@ -2,6 +2,7 @@
 //! every org instead of the own policies.
 //! Dependencies: settings. Side effects: posts alerts.
 
+use crate::data::egress::Outgoing as _;
 use std::time::Duration;
 
 use serde_json::Value;
@@ -44,7 +45,10 @@ pub async fn post(pool: &PgPool, alerts: &[Value]) -> Result<(), String> {
     if let Ok(password) = std::env::var(PASSWORD) {
         request = request.basic_auth(tenant, Some(password));
     }
-    let answer = request.send().await.map_err(|error| error.without_url().to_string())?;
+    let answer = request
+        .send_cleaned()
+        .await
+        .map_err(|error| error.without_url().to_string())?;
     match answer.status() {
         status if status.is_success() => Ok(()),
         status => Err(format!("The remote Alertmanager answered {status}")),

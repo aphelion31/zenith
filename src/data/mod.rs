@@ -6,6 +6,7 @@ mod aws_auth;
 pub(crate) mod cache;
 mod cloud;
 mod dataplane;
+pub(crate) mod egress;
 pub(crate) use cloud::sigv4 as aws_signature;
 mod builtin;
 pub(crate) mod correlations;
@@ -159,6 +160,10 @@ pub(crate) struct Limits {
     pub sigv4_log: bool,
     /// `host:port` pairs, the only ones the data source proxy passes requests to. Empty for all.
     pub proxy_whitelist: String,
+    /// Hosts no request goes to, and what is taken off each request. Empty for none.
+    pub deny_hosts: String,
+    pub drop_headers: String,
+    pub drop_cookies: String,
     pub series: usize,
     pub send_user_header: bool,
     pub forward_user_agent: bool,
@@ -198,6 +203,9 @@ impl Default for Limits {
             sigv4: false,
             sigv4_log: false,
             proxy_whitelist: String::new(),
+            deny_hosts: String::new(),
+            drop_headers: String::new(),
+            drop_cookies: String::new(),
             series: usize::MAX,
             send_user_header: false,
             forward_user_agent: false,
@@ -250,6 +258,9 @@ impl Limits {
             math_memory: number("expressions.math_expression_memory_limit").unwrap_or(base.math_memory),
             sigv4: text("auth.sigv4_auth_enabled") == Some("true"),
             sigv4_log: text("auth.sigv4_verbose_logging") == Some("true"),
+            deny_hosts: text("security.egress.host_deny_list").unwrap_or_default().to_owned(),
+            drop_headers: text("security.egress.header_drop_list").unwrap_or_default().to_owned(),
+            drop_cookies: text("security.egress.cookie_drop_list").unwrap_or_default().to_owned(),
             proxy_whitelist: text("security.data_source_proxy_whitelist")
                 .unwrap_or_default()
                 .to_owned(),

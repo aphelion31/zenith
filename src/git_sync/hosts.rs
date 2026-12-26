@@ -4,6 +4,7 @@
 //! Main functions: slug, tarball, put, read_folder, write_folder. Side effects: HTTP requests,
 //! reads and writes files below `paths.provisioning/repositories`.
 
+use crate::data::egress::Outgoing as _;
 use std::{
     collections::BTreeMap,
     path::{Component, Path, PathBuf},
@@ -71,7 +72,7 @@ impl Api {
                 .body(body.to_string());
         }
         request
-            .send()
+            .send_cleaned()
             .await
             .map_err(|_| "The repository host was not reached".into())
     }
@@ -109,7 +110,7 @@ pub(super) async fn tarball(address: &str, token: &str, branch: &str) -> Result<
         request = request.bearer_auth(token);
     }
     request
-        .send()
+        .send_cleaned()
         .await
         .map_err(|_| "The repository host was not reached".into())
 }
