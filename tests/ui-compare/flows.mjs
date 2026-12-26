@@ -106,7 +106,37 @@ async function sectioned(page, uid) {
   await page.goto(`/d/${name}`);
 }
 
+// How long the panel editor takes to show, cold and then twice more in the same tab. A CPU
+// profile of the whole measurement is kept to say where the time goes.
+const timings = [];
+async function timeEditor(page) {
+  const side = servers.findIndex((server) => page.context().pages().includes(page) && server === new URL(page.url()).origin);
+  const session = await page.context().newCDPSession(page);
+  await session.send('Profiler.enable');
+  await session.send('Profiler.start');
+  const runs = [];
+  for (let run = 0; run < 3; run++) {
+    await page.goto('/d/flow-editor');
+    await header(page, 'Two series').hover();
+    let requests = 0;
+    const count = () => requests++;
+    page.on('request', count);
+    const started = Date.now();
+    await page.keyboard.press('e');
+    await page.getByTestId('data-testid toggle-viz-picker').waitFor({ timeout: 60000 });
+    runs.push(`${Date.now() - started} ms, ${requests} requests`);
+    page.off('request', count);
+  }
+  const { profile } = await session.send('Profiler.stop');
+  await writeFile(`${output}/editor-${side}.cpuprofile`, JSON.stringify(profile));
+  timings.push(`${side === 0 ? 'Reference' : 'Zenith'}: ${runs.join('; ')}`);
+}
+
 const flows = {
+  async 'open the panel editor'(page) {
+    await board(page, 'flow-editor', {});
+    await timeEditor(page);
+  },
   async 'copy a panel and save'(page) {
     await duplicate(page, 'flow-copy');
     await save(page);
@@ -418,7 +448,7 @@ const cell = (text) => text.replaceAll('|', '/');
 const report = ['| Flow | Reference | Zenith |', '| --- | --- | --- |',
   ...results.map((r) => `| ${r.name} | ${cell(r.outcome[0])} | ${cell(r.outcome[1])} |`)].join('\n') + '\n';
 await writeFile(`${output}/flows.json`, JSON.stringify(results, null, 2));
-await writeFile(`${output}/flows.md`, report);
+await writeFile(`${output}/flows.md`, `${report}\nPanel editor, from the key to the visualization picker:\n\n${timings.join('\n\n')}\n`);
 if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, report);
 // A failure on the reference is a broken script, which proves nothing about Zenith.
 if (results.some((r) => r.outcome.some((outcome) => outcome !== 'pass'))) process.exitCode = 1;
