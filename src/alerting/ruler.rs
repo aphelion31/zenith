@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use axum::{
     Json, Router,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
     routing::get,
 };
@@ -155,7 +155,13 @@ async fn grafana_group(
     me: Session,
     State(pool): State<PgPool>,
     Path((namespace, group)): Path<(String, String)>,
+    Query(params): Query<BTreeMap<String, String>>,
 ) -> Result<Json<Value>, Error> {
+    let group = if group == "QUERY_GROUP" {
+        params.get("group").cloned().unwrap_or(group)
+    } else {
+        group
+    };
     let Json(found) = super::groups::read(me, State(pool), Path((namespace, group))).await?;
     let rules = found
         .rules
@@ -259,7 +265,13 @@ async fn grafana_delete(
     me: Session,
     State(pool): State<PgPool>,
     Path((namespace, group)): Path<(String, String)>,
+    Query(params): Query<BTreeMap<String, String>>,
 ) -> Result<StatusCode, Error> {
+    let group = if group == "QUERY_GROUP" {
+        params.get("group").cloned().unwrap_or(group)
+    } else {
+        group
+    };
     super::rules::require_folder(&pool, &me, &namespace, crate::dashboards::permissions::EDIT).await?;
     super::provenance::unlocked_group(&pool, me.org_id, &namespace, &group).await?;
     super::groups::remove(me, State(pool), Path((namespace, group))).await?;
@@ -521,7 +533,7 @@ mod frontend_tests {
         let (status, group) = call(
             &pool,
             "GET",
-            "/api/ruler/grafana/api/v1/rules/infra/team%2Fdisk",
+            "/api/ruler/grafana/api/v1/rules/infra/QUERY_GROUP?group=team%2Fdisk",
             admin,
             None,
         )
