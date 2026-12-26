@@ -191,3 +191,10 @@ Server	users:enable
 Server	users:logout
 Server	users:read
 Server	users:write
+Admin	teams.roles:add
+Admin	teams.roles:read
+Admin	teams.roles:remove
+Admin	users.roles:add
+Admin	users.roles:read
+Admin	users.roles:remove
+Admin	roles:read

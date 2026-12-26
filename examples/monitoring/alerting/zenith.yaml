@@ -1,0 +1,52 @@
+apiVersion: 1
+groups:
+  - folder: Zenith
+    folderUid: zenith-health
+    name: zenith-server
+    interval: 1m
+    rules:
+      - uid: zenith-down
+        title: Zenith is down
+        condition: B
+        for: 5m
+        noDataState: Alerting
+        annotations:
+          summary: A Zenith server does not answer Prometheus
+        data:
+          - refId: A
+            datasourceUid: zenith-metrics
+            relativeTimeRange: { from: 600, to: 0 }
+            model: { refId: A, instant: true, expr: 'up{job="zenith"}' }
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: math, expression: "$$A < 1" }
+      - uid: zenith-errors
+        title: Zenith answers with errors
+        condition: B
+        for: 5m
+        noDataState: OK
+        annotations:
+          summary: More than 1 request in 20 fails
+        data:
+          - refId: A
+            datasourceUid: zenith-metrics
+            relativeTimeRange: { from: 600, to: 0 }
+            model: { refId: A, instant: true, expr: 'sum(rate(zenith_http_request_duration_seconds_count{job="zenith",status=~"5.."}[5m])) / sum(rate(zenith_http_request_duration_seconds_count{job="zenith"}[5m]))' }
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: math, expression: "$$A > 0.05" }
+      - uid: zenith-slow
+        title: Zenith is slow
+        condition: B
+        for: 5m
+        noDataState: OK
+        annotations:
+          summary: Requests take more than 2 seconds on average
+        data:
+          - refId: A
+            datasourceUid: zenith-metrics
+            relativeTimeRange: { from: 600, to: 0 }
+            model: { refId: A, instant: true, expr: 'sum(rate(zenith_http_request_duration_seconds_sum{job="zenith"}[5m])) / sum(rate(zenith_http_request_duration_seconds_count{job="zenith"}[5m]))' }
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: math, expression: "$$A > 2" }
