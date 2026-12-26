@@ -174,6 +174,15 @@ async fn read(
     let bytes = files
         .remove(&full(&found, &path)?)
         .ok_or(Error::new(StatusCode::NOT_FOUND, "The repository has no such file"))?;
+    // A document of a folder is text, not a resource.
+    if path.ends_with(".md") {
+        return Ok(Json(json!({
+            "apiVersion": VERSION, "kind": "ResourceWrapper", "path": path, "ref": found.branch,
+            "hash": hash(&bytes),
+            "repository": { "name": kept.name, "namespace": apis::namespace(me.org_id) },
+            "resource": { "file": { "content": String::from_utf8_lossy(&bytes) } },
+        })));
+    }
     Ok(Json(wrapped(&pool, &me, &kept, &found, &path, &bytes, None).await?))
 }
 
@@ -368,21 +377,43 @@ async fn history(
     ))
 }
 
-/// The dashboards the repository made, as the page of the repository lists them.
+/// The folders and dashboards the repository made, as the page of the repository lists them. Their
+/// paths and hashes are those of the file list, which is how the page tells what is in step.
 async fn resources(me: Session, State(pool): State<PgPool>, Path((namespace, name)): Named) -> Answer {
     admin(&me, &namespace)?;
-    let (kept, _) = find(&pool, &me, &name).await?;
-    let items: Vec<Value> = sqlx::query_scalar(
-        "SELECT jsonb_build_object('group', $2::text, 'resource', 'dashboards', 'name', d.uid, 'title', d.title,
-             'path', m.path, 'hash', d.version::text, 'folder', coalesce(f.uid, ''))
+    let (kept, found) = find(&pool, &me, &name).await?;
+    // Still listed when the repository cannot be read, only without hashes.
+    let files = files_of(&pool, &found).await.unwrap_or_default();
+    let rows: Vec<(String, String, String, String, String, String)> = sqlx::query_as(
+        "SELECT $2::text, 'dashboards', d.uid, d.title, m.path, coalesce(f.uid, '')
          FROM git_sync_dashboard m JOIN git_sync s ON s.id = m.sync_id
          JOIN dashboard d ON d.org_id = s.org_id AND d.uid = m.uid
-         LEFT JOIN folder f ON f.id = d.folder_id
-         WHERE m.sync_id = $1 ORDER BY d.title",
+         LEFT JOIN folder f ON f.id = d.folder_id WHERE m.sync_id = $1
+         UNION ALL
+         SELECT 'folder.grafana.app', 'folders', f.uid, f.title, m.path, coalesce(p.uid, '')
+         FROM git_sync_folder m JOIN git_sync s ON s.id = m.sync_id
+         JOIN folder f ON f.org_id = s.org_id AND f.uid = m.uid
+         LEFT JOIN folder p ON p.id = f.parent_id WHERE m.sync_id = $1
+         ORDER BY 4",
     )
     .bind(kept.id)
     .bind(DASHBOARDS)
     .fetch_all(&pool)
     .await?;
+    let mut items = Vec::new();
+    for (group, resource, uid, title, path, folder) in rows {
+        // A folder is kept by its path below what is read, a dashboard by its path in the repository.
+        let (file, path) = if resource == "folders" {
+            (full(&found, &format!("{path}/{}", tree::METADATA))?, path)
+        } else {
+            let shown = below(&found, &path).to_owned();
+            (path, shown)
+        };
+        let hash = files.get(&file).map(|bytes| hash(bytes)).unwrap_or_default();
+        items.push(
+            json!({ "group": group, "resource": resource, "name": uid, "title": title,
+                           "path": path, "hash": hash, "folder": folder }),
+        );
+    }
     Ok(Json(listed("ResourceList", items)))
 }

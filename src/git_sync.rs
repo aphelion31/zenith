@@ -550,7 +550,12 @@ fn unpack(archive: &[u8], most: u64) -> Result<Vec<u8>, String> {
     Ok(tar)
 }
 
-/// The `.json` files below `path` in a `.tar.gz`. Repository hosts put everything in one top
+/// What is read out of a repository: dashboards, and the documents the folder pages show.
+fn wanted_file(name: &str) -> bool {
+    name.ends_with(".json") || name.ends_with(".md")
+}
+
+/// The `.json` and `.md` files below `path` in a `.tar.gz`. Repository hosts put everything in one top
 /// folder, which is not part of the path. Only what `git archive` writes is read.
 fn files(archive: &[u8], path: &str, limits: &Limits) -> Result<BTreeMap<String, Vec<u8>>, String> {
     let tar = unpack(archive, MAX_UNPACKED)?;
@@ -586,7 +591,7 @@ fn files(archive: &[u8], path: &str, limits: &Limits) -> Result<BTreeMap<String,
                 });
                 let inside = name.split_once('/').map_or(name.as_str(), |(_, rest)| rest);
                 let wanted = path.is_empty() || inside.strip_prefix(path).is_some_and(|rest| rest.starts_with('/'));
-                if wanted && inside.ends_with(".json") {
+                if wanted && wanted_file(inside) {
                     if (limits.files > 0 && found.len() == limits.files) || size > limits.file_size {
                         return Err("Too many files, or one that is too large".into());
                     }
@@ -636,7 +641,7 @@ async fn apply(pool: &PgPool, sync: &Repository, limits: &Limits) -> Result<Stri
     // The uids of the files. Unknown while any file cannot be told apart, and then nothing is removed.
     let (mut uids, mut complete) = (Vec::new(), true);
     for (name, bytes) in &found {
-        if name.rsplit('/').next() == Some(tree::METADATA) {
+        if !name.ends_with(".json") || name.rsplit('/').next() == Some(tree::METADATA) {
             continue;
         }
         let Ok(mut board) = serde_json::from_slice::<Value>(bytes).map(|file| provisioning::files::classic(&file))

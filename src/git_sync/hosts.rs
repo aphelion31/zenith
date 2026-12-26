@@ -267,7 +267,7 @@ pub(super) async fn read_folder(
             let path = entry.path();
             if kind.is_dir() {
                 open.push(path);
-            } else if kind.is_file() && path.extension().is_some_and(|extension| extension == "json") {
+            } else if kind.is_file() && path.to_str().is_some_and(super::wanted_file) {
                 let too_large = entry.metadata().map_err(unread)?.len() > size as u64;
                 if (most > 0 && found.len() == most) || too_large {
                     return Err("Too many files, or one that is too large".into());
