@@ -687,6 +687,7 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
         let mut access = node("cfg/access", "Users and access", "shield", "/admin/access");
         access["children"] = json!([
             node("global-users", "Users", "user", "/admin/users"),
+            node("roles", "Roles", "lock", "/admin/roles"),
             node("teams", "Teams", "users-alt", "/org/teams"),
             node(
                 "serviceaccounts",
@@ -840,6 +841,7 @@ mod tests {
         ("banner-settings", "Zenith banner page"),
         ("secrets", "Zenith secrets page"),
         ("custom-kinds", "Zenith custom kinds page"),
+        ("roles", "Zenith custom roles page"),
     ];
 
     fn comparable_navigation(nodes: &Value) -> Value {
@@ -1172,6 +1174,16 @@ mod tests {
 
     #[sqlx::test]
     async fn boot_user_matches_recorded_types_and_role_permissions(pool: PgPool) {
+        // Custom roles are there without a license, so an Admin may hand them out.
+        let roles = [
+            "roles:read",
+            "teams.roles:add",
+            "teams.roles:read",
+            "teams.roles:remove",
+            "users.roles:add",
+            "users.roles:read",
+            "users.roles:remove",
+        ];
         for (who, role, fixture, extras, omitted) in [
             (
                 "user",
@@ -1244,7 +1256,7 @@ mod tests {
                     *value = true.into();
                 }
             }
-            for action in extras {
+            for action in extras.iter().chain(roles.iter().filter(|_| role == "Admin")) {
                 permissions[*action] = true.into();
             }
             for action in omitted {

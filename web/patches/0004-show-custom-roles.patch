@@ -1,0 +1,57 @@
+diff --git a/public/app/core/services/context_srv.ts b/public/app/core/services/context_srv.ts
+--- a/public/app/core/services/context_srv.ts
++++ b/public/app/core/services/context_srv.ts
+@@ -9,7 +9,7 @@
+   userHasPermissionInMetadata,
+   userHasAnyPermission,
+ } from '@grafana/data';
+-import { featureEnabled, getBackendSrv } from '@grafana/runtime';
++import { getBackendSrv } from '@grafana/runtime';
+ import { FlagKeys, getFeatureFlagClient } from '@grafana/runtime/internal';
+ import { canRotateSessionToken, getSessionExpiry } from 'app/core/utils/auth';
+ import { type UserPermission, AccessControlAction } from 'app/types/accessControl';
+@@ -150,7 +150,8 @@
+   }
+ 
+   licensedAccessControlEnabled(): boolean {
+-    return featureEnabled('accesscontrol');
++    // Changed by Zenith: custom roles are always there, without a license.
++    return true;
+   }
+ 
+   // Checks whether user has required permission
+diff --git a/public/app/core/components/RolePicker/BuiltinRoleSelector.tsx b/public/app/core/components/RolePicker/BuiltinRoleSelector.tsx
+--- a/public/app/core/components/RolePicker/BuiltinRoleSelector.tsx
++++ b/public/app/core/components/RolePicker/BuiltinRoleSelector.tsx
+@@ -1,7 +1,6 @@
+ import { OrgRole, type SelectableValue } from '@grafana/data';
+ import { Trans } from '@grafana/i18n';
+ import { Icon, RadioButtonList, Tooltip, useStyles2, useTheme2, type PopoverContent } from '@grafana/ui';
+-import { contextSrv } from 'app/core/services/context_srv';
+ 
+ import { getStyles } from './styles';
+ 
+@@ -20,8 +19,8 @@
+   // Create options dynamically to filter out OrgRole.None when access control is not licensed
+   const basicRoleOptions: Array<SelectableValue<OrgRole>> = Object.values(OrgRole)
+     .filter((r) => {
+-      // Filter out OrgRole.None if access control is not licensed
+-      if (r === OrgRole.None && !contextSrv.licensedAccessControlEnabled()) {
++      // Changed by Zenith: nobody is without a basic role here.
++      if (r === OrgRole.None) {
+         return false;
+       }
+       return true;
+diff --git a/public/app/features/serviceaccounts/ServiceAccountCreatePage.tsx b/public/app/features/serviceaccounts/ServiceAccountCreatePage.tsx
+--- a/public/app/features/serviceaccounts/ServiceAccountCreatePage.tsx
++++ b/public/app/features/serviceaccounts/ServiceAccountCreatePage.tsx
+@@ -31,7 +31,8 @@
+   id: 0,
+   uid: '',
+   orgId: contextSrv.user.orgId,
+-  role: contextSrv.licensedAccessControlEnabled() ? OrgRole.None : OrgRole.Viewer,
++  // Changed by Zenith: nobody is without a basic role here.
++  role: OrgRole.Viewer,
+   tokens: 0,
+   name: '',
+   login: '',
