@@ -126,6 +126,10 @@ async fn the_content_of_a_grafana_arrives() {
         .unwrap()
         .to_owned();
 
+    for what in ["policies", "contact-points", "contact-points/export?format=json"] {
+        let found = answer(old(Method::GET, &format!("/api/v1/provisioning/{what}"))).await;
+        eprintln!("grafana {what}: {found}");
+    }
     let copy = || {
         Command::new("python3")
             .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/from-grafana.py"))
