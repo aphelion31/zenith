@@ -150,6 +150,14 @@ async fn require(me: &Session, pool: &PgPool, action: &str) -> Result<(), Error>
     me.require_org_admin()
 }
 
+/// An Editor, or whoever a custom role gives `action` to.
+pub(crate) async fn editor_or(me: &Session, pool: &PgPool, action: &str) -> Result<(), Error> {
+    if me.require_editor().is_ok() || granted(me, pool, action, "").await? {
+        return Ok(());
+    }
+    me.require_editor()
+}
+
 /// Whether a custom role of the session, or of one of its teams, allows `action` on everything or on `scope`.
 pub async fn granted(me: &Session, pool: &PgPool, action: &str, scope: &str) -> Result<bool, Error> {
     let granted = sqlx::query_scalar("SELECT role_allows($1, $2, $3, $4)")

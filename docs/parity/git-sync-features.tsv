@@ -14,7 +14,7 @@ setup	Connect a generic Git repository over smart HTTP	done	src/git_sync/smart.r
 setup	Connect using a GitHub App installation	done	src/git_sync/provisioning/tests.rs::a_github_app_connection_lists_its_repositories.
 setup	Connect GitLab with provider-specific merge request integration	done	test git_sync::tests::gitlab_and_bitbucket_open_their_own_requests; upstream wizard over /apis
 setup	Connect Bitbucket with provider-specific pull request integration	done	test git_sync::tests::gitlab_and_bitbucket_open_their_own_requests; upstream wizard over /apis; Bitbucket Cloud only
-setup	Sign Git commits	todo	src/git_sync/smart.rs::push writes an unsigned commit without a signature; src/git_sync/hosts.rs::put delegates commits to GitHub.
+setup	Sign Git commits	done	test git_sync::tests::a_commit_signed_with_an_ssh_key_is_verified_by_git; upstream commit signing fields; SSH ed25519 keys only, no GPG or S/MIME
 setup	Choose the Git commit author	done	spec.commit author name and email; the plain git test in src/git_sync.rs.
 setup	Select a repository-level read-only, direct or pull request write mode	done	spec.workflows, enforced by src/git_sync/provisioning/files.rs; a_repository_is_added_pulled_and_removed.
 sync	Pull dashboard files on demand	done	src/git_sync.rs::sync_now; test ui::git_sync::tests::a_repository_is_read_and_read_again_without_new_versions
@@ -42,12 +42,12 @@ manage	View commit history of a GitHub file	done	test git_sync::provisioning::te
 manage	Document a folder with README Markdown	done	test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request; upstream FolderReadmePanel over files API
 manage	Navigate between linked Git-managed Markdown documents	done	test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request; upstream FolderReadmePanel rewrites the links
 manage	Render Mermaid diagrams from repository documentation	done	test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request; upstream useMermaidDiagrams renders the served Markdown
-manage	Check branch protection and required reviewers	todo	src/git_sync/hosts.rs::Api calls tarball, refs, contents and pulls; it does not query branch protection.
-migrate	Copy an existing dashboard into a Git-managed folder	todo	src/git_sync.rs::write writes a dashboard already associated with a repository; there is no copy-to-repository page action.
-migrate	Migrate existing folders while preserving their UIDs and links	todo	src/git_sync.rs::apply imports dashboard files into one named destination; it does not migrate folder identity and links.
+manage	Check branch protection and required reviewers	done	test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request; upstream repository test; GitHub only
+migrate	Copy an existing dashboard into a Git-managed folder	done	test git_sync::tests::a_github_repository_is_read_and_written_with_a_pull_request, git_sync::provisioning::tests::directories_become_folders_and_a_saved_file_shows_at_once; upstream save drawer over files API
+migrate	Migrate existing folders while preserving their UIDs and links	done	test git_sync::provisioning::tests::a_migration_keeps_the_folders_and_their_uids; upstream migrate job over /apis
 security	Reject repository redirects to another address	done	src/git_sync.rs::download; test ui::git_sync::tests::a_redirect_is_not_followed
-security	Grant a team access to one Git repository	todo	src/git_sync.rs::one requires organization admin; there is no repository-specific team grant.
-security	Grant editors permission to edit a provisioned repository	todo	src/git_sync.rs::one requires organization admin; there is no editor-specific repository access grant.
+security	Grant a team access to one Git repository	done	test git_sync::provisioning::tests::folder_permissions_say_who_reads_and_writes_repository_files; folder permissions of the repository folder
+security	Grant editors permission to edit a provisioned repository	done	test git_sync::provisioning::tests::folder_permissions_say_who_reads_and_writes_repository_files; folder permissions of the repository folder
 sync	Create a managed dashboard from the dashboard page	done	test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request; upstream save drawer over files API; also test git_sync::provisioning::tests::directories_become_folders_and_a_saved_file_shows_at_once
 sync	Choose a file name when saving a managed dashboard	done	test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request; upstream save drawer sends the path; also test git_sync::provisioning::tests::directories_become_folders_and_a_saved_file_shows_at_once
 sync	Delete a managed dashboard through a pull request	done	test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request; upstream delete form over files DELETE?ref=
@@ -56,9 +56,9 @@ manage	Keep managed dashboards when deleting the repository connection	done	test
 manage	Delete managed dashboards with the repository connection	done	finalizer remove-orphan-resources; a_repository_is_added_pulled_and_removed.
 manage	Warn when a folder has no stable metadata file	done	test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request; upstream tree compares files and resources
 manage	Edit a repository README using a Git host link	done	test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request; upstream link from the repository url and branch
-security	Allow a dashboard viewer to read its Git source	todo	src/git_sync.rs::file_list calls ::one, which requires organization administrator rather than dashboard view permission.
-security	Allow a dashboard editor to update its Git source	todo	src/git_sync.rs::write_file calls ::one, which requires organization administrator rather than dashboard edit permission.
-security	Limit Git source edits using folder permissions	todo	src/git_sync.rs::one grants repository access to organization admins without mapping each Git file to its folder permissions.
-sync	Import a dashboard JSON file into a Git-managed folder	todo	src/ui/dashboards.rs::edit saves the dashboard locally; it has no import-to-repository branch and path workflow.
-sync	Promote a sandbox branch from the Zenith page	todo	src/git_sync/hosts.rs::put can create a GitHub pull request for one dashboard, but the pages have no sandbox branch promotion action.
+security	Allow a dashboard viewer to read its Git source	done	test git_sync::provisioning::tests::folder_permissions_say_who_reads_and_writes_repository_files; folder permissions of the repository folder
+security	Allow a dashboard editor to update its Git source	done	test git_sync::provisioning::tests::folder_permissions_say_who_reads_and_writes_repository_files; folder permissions of the repository folder
+security	Limit Git source edits using folder permissions	done	test git_sync::provisioning::tests::folder_permissions_say_who_reads_and_writes_repository_files; folder permissions of the repository folder
+sync	Import a dashboard JSON file into a Git-managed folder	done	test git_sync::tests::a_github_repository_is_read_and_written_with_a_pull_request, git_sync::provisioning::tests::directories_become_folders_and_a_saved_file_shows_at_once; upstream import page over files API
+sync	Promote a sandbox branch from the Zenith page	done	test git_sync::tests::a_github_repository_is_read_and_written_with_a_pull_request, git_sync::provisioning::tests::directories_become_folders_and_a_saved_file_shows_at_once; upstream save drawer with a branch gets newPullRequestURL
 setup	Connect several repositories in one organization	done	test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request

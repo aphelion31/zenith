@@ -1,0 +1,70 @@
+# Purpose: Install the Helm chart in a throwaway cluster and upgrade it while requests keep coming.
+# Caller: GitHub Actions, when the chart changes.
+# Dependencies: kind, kubectl and helm of the runner, Docker.
+# Main functions: Lint, install two servers, roll them while asking /api/health.
+# Side effects: None outside the runner.
+name: helm
+
+on:
+  pull_request:
+    branches: [master, develop]
+    paths: ["charts/**", ".github/workflows/helm.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    # The binary is built here and runs in the image of the same release.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Lint
+        run: helm lint charts/zenith --set existingSecret=zenith
+      # The binary alone: the released image also carries the frontend, which takes long to build
+      # and changes nothing about the chart.
+      - name: Image
+        run: |
+          cargo build --release --locked
+          mkdir image && cp target/release/zenith image/
+          printf 'FROM ubuntu:24.04\nCOPY zenith /usr/local/bin/zenith\nENTRYPOINT ["/usr/local/bin/zenith"]\n' > image/Dockerfile
+          docker build -t zenith:chart image
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: chart
+      - name: Database and secret
+        run: |
+          kind load docker-image zenith:chart --name chart
+          kubectl create deployment postgres --image=postgres:17-alpine
+          kubectl set env deployment/postgres POSTGRES_PASSWORD=zenith
+          kubectl expose deployment postgres --port=5432
+          kubectl rollout status deployment/postgres --timeout=180s
+          kubectl create secret generic zenith \
+            --from-literal=ZENITH_SSO_SECRET=chart-test-secret-chart-test-secret \
+            --from-literal=ZENITH_DATABASE_URL=postgres://postgres:zenith@postgres:5432/postgres \
+            --from-literal=ZENITH_SECRET_KEY=chart-test-key-chart-test-key-1234
+      - name: Install
+        run: |
+          helm install z charts/zenith --set existingSecret=zenith --set image.repository=zenith \
+            --set image.tag=chart --set replicaCount=2 --wait --timeout 5m
+      - name: Rolling upgrade without a failed request
+        run: |
+          kubectl run asker --image=curlimages/curl:8.11.1 --restart=Never --command -- sh -c \
+            'while true; do curl -fsS -m 3 -o /dev/null http://z-zenith:3000/api/health && echo ok || echo FAILED; sleep 0.2; done'
+          kubectl wait --for=condition=Ready pod/asker --timeout=120s
+          sleep 5
+          helm upgrade z charts/zenith --reuse-values --set env.ZENITH_LOG_LEVEL=debug --wait --timeout 5m
+          sleep 5
+          kubectl logs asker > asked
+          echo "$(grep -c ok asked) answered, $(grep -c FAILED asked) failed"
+          test "$(grep -c ok asked)" -gt 20
+          ! grep -q FAILED asked
+      - name: What went wrong
+        if: failure()
+        run: |
+          kubectl get pods -o wide
+          kubectl describe deployment z-zenith
+          kubectl logs deployment/z-zenith --tail=100

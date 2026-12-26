@@ -269,7 +269,7 @@ pub async fn create(
     State(pool): State<PgPool>,
     Json(timing): Json<MuteTiming>,
 ) -> Result<(StatusCode, Json<MuteTiming>), Error> {
-    me.require_editor()?;
+    crate::access::editor_or(&me, &pool, "alert.notifications:write").await?;
     timing.check()?;
     let done =
         sqlx::query("INSERT INTO mute_timing (org_id, name, intervals) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING")
@@ -294,7 +294,7 @@ pub async fn update(
     Path(name): Path<String>,
     Json(timing): Json<MuteTiming>,
 ) -> Result<(StatusCode, Json<MuteTiming>), Error> {
-    me.require_editor()?;
+    crate::access::editor_or(&me, &pool, "alert.notifications:write").await?;
     let timing = MuteTiming { name, ..timing };
     timing.check()?;
     let done = sqlx::query("UPDATE mute_timing SET intervals = $3, updated_at = now() WHERE org_id = $1 AND name = $2")
@@ -370,7 +370,7 @@ pub async fn covering(pool: &PgPool, org_id: i64, at: DateTime<Utc>) -> Result<H
 }
 
 pub async fn remove(me: Session, State(pool): State<PgPool>, Path(name): Path<String>) -> Result<StatusCode, Error> {
-    me.require_editor()?;
+    crate::access::editor_or(&me, &pool, "alert.notifications:write").await?;
     let in_a_rule: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM alert_rule WHERE org_id = $1
              AND (spec -> 'notification_settings' -> 'mute_time_intervals' ? $2
