@@ -806,7 +806,7 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
 
 /// What the frontend may offer this person: the actions of their role, and those of their custom
 /// roles. It only decides what is shown, the server checks every request on its own.
-async fn actions(pool: &PgPool, me: &Session) -> Result<Map<String, Value>, Error> {
+pub(crate) async fn actions(pool: &PgPool, me: &Session) -> Result<Map<String, Value>, Error> {
     let roles: &[&str] = match me.org_role.as_str() {
         _ if me.is_admin => &["Viewer", "Editor", "Admin", "Server"],
         "Admin" => &["Viewer", "Editor", "Admin"],

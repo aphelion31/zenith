@@ -241,3 +241,61 @@ fn plugin_files_are_routed_beside_the_frontend_files() {
         .route("/public/{*file}", axum::routing::get(async || {}))
         .route("/public/plugins/{id}/{*file}", axum::routing::get(async || {}));
 }
+
+#[tokio::test]
+async fn a_route_adds_the_secret_and_keeps_its_role() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let echo = axum::Router::new().fallback(async |uri: axum::http::Uri, asked: HeaderMap| {
+        if uri.path() == "/api/away" {
+            return (
+                axum::http::StatusCode::FOUND,
+                [(header::LOCATION, "/elsewhere")],
+                String::new(),
+            );
+        }
+        let token = asked.get("x-token").and_then(|v| v.to_str().ok()).unwrap_or_default();
+        let cookie = asked.contains_key(header::COOKIE);
+        (
+            axum::http::StatusCode::OK,
+            [(header::LOCATION, "")],
+            format!("{uri} {token} {cookie}"),
+        )
+    });
+    tokio::spawn(async move { axum::serve(listener, echo).await.unwrap() });
+    let routes = json!([{ "path": "admin", "reqRole": "Admin", "url": "{{.JsonData.url}}" },
+        { "path": "echo", "url": "{{ .JsonData.url }}/api",
+          "headers": [{ "name": "x-token", "content": "{{.SecureJsonData.token}}" }],
+          "urlParams": [{ "name": "k", "content": "v" }] }]);
+    let values = proxy::values(
+        String::new(),
+        json!({ "url": url }),
+        [("token".to_owned(), "s3cret".to_owned())].into(),
+    );
+    let get = axum::http::Method::GET;
+    assert!(proxy::matching(&routes, &get, "echoes").is_none());
+    let (route, _) = proxy::matching(&routes, &get, "admin/x").unwrap();
+    assert!(proxy::permit(route, "Editor", &|_| true).is_err());
+    assert!(proxy::permit(route, "Admin", &|_| true).is_ok());
+    let ask = async |path: &str| {
+        let (route, rest) = proxy::matching(&routes, &get, path).unwrap();
+        let mut asked = HeaderMap::new();
+        asked.insert(header::COOKIE, "session=1".parse().unwrap());
+        proxy::through(
+            route,
+            rest,
+            Some("q=1"),
+            &values,
+            get.clone(),
+            &asked,
+            Default::default(),
+        )
+        .await
+        .unwrap()
+    };
+    let found = ask("echo/a/b").await;
+    assert_eq!(found.headers()[header::CONTENT_SECURITY_POLICY], "sandbox");
+    let body = axum::body::to_bytes(found.into_body(), 1000).await.unwrap();
+    assert_eq!(body, "/api/a/b?q=1&k=v s3cret false");
+    assert_eq!(ask("echo/away").await.status(), 502);
+}

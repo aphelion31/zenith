@@ -9,6 +9,11 @@ GET	/api/alertmanager/grafana/config/api/v1/alerts	member	alert.notifications:re
 GET	/api/alertmanager/grafana/config/api/v1/receivers	member	alert.notifications:read|alert.notifications.receivers:read
 POST	/api/alertmanager/grafana/config/api/v1/templates/test	editor	alert.notifications.templates.test:write	{"name":"a","template":"x"}
 GET	/api/frontend/settings	member	-:shell
+DELETE	/api/plugin-proxy/{id}/{*path}	member	plugins.app:access
+GET	/api/plugin-proxy/{id}/{*path}	member	plugins.app:access
+PATCH	/api/plugin-proxy/{id}/{*path}	member	plugins.app:access
+POST	/api/plugin-proxy/{id}/{*path}	member	plugins.app:access
+PUT	/api/plugin-proxy/{id}/{*path}	member	plugins.app:access
 GET	/api/plugins	member	-:shell
 GET	/api/plugins/{id}/settings	member	-:shell
 POST	/api/plugins/upload	server	plugins:install
