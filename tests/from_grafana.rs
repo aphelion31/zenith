@@ -68,6 +68,15 @@ async fn the_content_of_a_grafana_arrives() {
     };
     let make = async |path: &str, body: Value| answer(old(Method::POST, path).json(&body)).await;
     make("/api/folders", json!({ "uid": "ops", "title": "Operations" })).await;
+    // One person Zenith knows and one it does not, both in a team that edits the folder.
+    let team = make("/api/teams", json!({ "name": "Night shift" })).await["teamId"].clone();
+    for email in ["ops@example.com", "gone@example.com"] {
+        let user = json!({ "name": email, "email": email, "login": email, "password": "password-1" });
+        let id = make("/api/admin/users", user).await["id"].clone();
+        make(&format!("/api/teams/{team}/members"), json!({ "userId": id })).await;
+    }
+    let grants = json!({ "items": [{ "teamId": team, "permission": 2 }] });
+    make("/api/folders/ops/permissions", grants).await;
     make(
         "/api/datasources",
         json!({ "uid": "made", "name": "Made up", "type": "grafana-testdata-datasource", "access": "proxy" }),
@@ -149,6 +158,36 @@ async fn the_content_of_a_grafana_arrives() {
         points.as_array().unwrap().iter().any(|point| point["name"] == "hook"),
         "{points}"
     );
-    // Run again, it keeps what is there.
+    let teams = answer(new(Method::GET, "/api/teams/search?name=Night%20shift")).await;
+    assert_eq!(teams["teams"][0]["memberCount"], 1, "{teams}");
+    let grants = answer(new(Method::GET, "/api/folders/ops/permissions")).await;
+    assert_eq!(grants.as_array().unwrap().len(), 1, "{grants}");
+    assert_eq!(
+        (&grants[0]["team"], &grants[0]["permission"]),
+        (&json!("Night shift"), &json!(2))
+    );
+    // What is changed in Zenith afterwards survives another run.
+    let mut group = answer(new(Method::GET, path)).await;
+    group["rules"][0]["title"] = "Changed here".into();
+    let put = new(Method::PUT, path)
+        .header("x-disable-provenance", "true")
+        .json(&group);
+    answer(put).await;
+    let policies = "/api/v1/provisioning/policies";
+    let mut tree = answer(new(Method::GET, policies)).await;
+    assert_eq!(tree["receiver"], "email receiver", "{tree}");
+    tree["group_by"] = json!(["alertname"]);
+    let put = new(Method::PUT, policies)
+        .header("x-disable-provenance", "true")
+        .json(&tree);
+    answer(put).await;
     assert!(copy());
+    assert_eq!(
+        answer(new(Method::GET, path)).await["rules"][0]["title"],
+        "Changed here"
+    );
+    assert_eq!(
+        answer(new(Method::GET, policies)).await["group_by"],
+        json!(["alertname"])
+    );
 }
