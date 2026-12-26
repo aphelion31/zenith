@@ -117,10 +117,14 @@ async fn search(
     let Json(found) = rules::list(me.clone(), State(pool.clone())).await?;
     let Json(states) = status::rules(me, State(pool), Query(vec![])).await?;
     let mut by_uid = HashMap::new();
+    let mut intervals = HashMap::new();
     for group in states["data"]["groups"].as_array().into_iter().flatten() {
         for row in group["rules"].as_array().into_iter().flatten() {
             if let Some(uid) = row["uid"].as_str() {
                 by_uid.insert(uid.to_owned(), row.clone());
+                if let Some(interval) = group["interval"].as_i64() {
+                    intervals.insert(uid.to_owned(), interval);
+                }
             }
         }
     }
@@ -136,6 +140,9 @@ async fn search(
             "annotations":serde_json::to_string(&rule.annotations).map_err(|_| BAD)?,
             "datasourceUIDs":rule.data.iter().map(|q| &q.datasource_uid).filter(|uid| !uid.is_empty() && !["__expr__", "-100", "__ml__"].contains(&uid.as_str())).collect::<Vec<_>>(),
             "dashboardUID":rule.annotations.get("__dashboardUid__"), "panelID":rule.annotations.get("__panelId__")});
+        if let Some(interval) = intervals.get(&rule.uid) {
+            data["interval"] = json!(format!("{interval}s"));
+        }
         if let Some(record) = &rule.record {
             data["metric"] = json!(record.metric);
             data["targetDatasourceUID"] = json!(record.target_datasource_uid);
@@ -356,12 +363,13 @@ mod tests {
             200
         );
         let path = "/apis/rules.alerting.grafana.app/v0alpha1/namespaces/default/searchAlertRules";
-        let query = json!({"fields":["title","folder","labels"],"limit":1,"sort":[{"field":"title","direction":"asc"}],
+        let query = json!({"fields":["title","folder","labels","interval"],"limit":1,"sort":[{"field":"title","direction":"asc"}],
             "where":{"filter":{"field":"labels","operator":"In","values":["team=ops"]}}});
         let (status, first) = call(&pool, "POST", path, Some("user"), Some(query.clone())).await;
         assert_eq!(status, 200, "{first}");
         assert_eq!(first["metadata"]["totalHits"], 2);
         assert_eq!(first["items"][0]["resource"]["name"], "a");
+        assert_eq!(first["items"][0]["fields"]["interval"], "60s");
         let mut next = query.clone();
         next["continue"] = first["metadata"]["continue"].clone();
         let second = call(&pool, "POST", path, Some("user"), Some(next)).await.1;
