@@ -8,7 +8,7 @@ install	Perform a Kubernetes rolling upgrade	todo	Dockerfile provides an image; 
 install	Back up the database and server configuration	todo	README.md identifies PostgreSQL and the encryption key; scripts contain no full server backup command.
 install	Restore a complete server from backup	todo	src/dashboards/trash.rs::restore restores individual dashboards; there is no full database and configuration restore workflow.
 install	Migrate an existing Grafana instance	todo	src/provision.rs imports selected dashboard and data source files; it does not migrate users, permissions and server settings together.
-install	Run multiple Zenith instances against one database with verified failover	todo	src/live.rs::Hub::listen relays events through PostgreSQL, but no multi-instance failover test or deployment manifest exists.
+install	Run multiple Zenith instances against one database with verified failover	done	Rules are claimed in the database; test tests/failover.rs::the_other_server_takes_over_when_one_dies
 install	Use NATS as a live messaging backend	todo	src/live.rs::Hub::listen subscribes to PostgreSQL notifications; it has no NATS backend.
 install	Serve HTTPS directly	todo	src/main.rs serves an axum listener and README.md places Zenith behind Orbit; it has no direct TLS certificate listener.
 admin	Run advisor checks	done	src/advisor.rs::run; test ui::admin::tests::the_advisor_finds_what_is_broken_and_links_to_it
