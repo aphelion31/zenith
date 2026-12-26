@@ -161,7 +161,15 @@ async function timeEditor(page) {
       }
     };
     walk(window.__grafanaSceneContext, 'scene');
-    return found.sort((a, b) => b[0] - a[0]).slice(0, 25).map((row) => row.join(' '));
+    // The panel's result, key by key, being where the size is.
+    const data = window.__grafanaSceneContext.state.body.state.grid.state.children[0].state.body.state.$data.state.data;
+    for (const [key, value] of Object.entries(data ?? {})) {
+      found.push([size(value), `data.${key}`]);
+      for (const [name, child] of Object.entries(value && typeof value === 'object' ? value : {})) {
+        found.push([size(child), `data.${key}.${name} ${child && typeof child === 'object' ? Object.keys(child).slice(0, 8) : JSON.stringify(child)?.slice(0, 80)}`]);
+      }
+    }
+    return found.sort((a, b) => b[0] - a[0]).slice(0, 70).map((row) => row.join(' '));
   });
   await writeFile(`${output}/editor-${side}-state.txt`, sizes.join('\n'));
   // The source of the three functions that took longest, the build being minified.
@@ -221,13 +229,8 @@ const flows = {
       await page.goto(pathname + search);
       await page.waitForURL(wanted);
     };
-    // By key: a click lands on the menu's arrow while the toolbar is still settling.
-    await page.getByTestId('data-testid new share link-button').press('Enter');
-    await page.waitForTimeout(2000);
-    seen.push(await page.evaluate(() => {
-      const button = document.querySelector('[data-testid="data-testid new share link-button"]');
-      return `button ${button?.outerHTML.slice(0, 160)} stored ${localStorage.getItem('grafana.dashboard.link.shareConfiguration')}`;
-    }));
+    // The release build puts this id on both buttons together, whose middle is the menu's arrow.
+    await page.getByTestId('data-testid new share link-button').getByRole('button', { name: 'Copy link' }).click();
     await follow('toolbar', /\/d\/flow-link\b.*from=2024-01-01/);
     // The drawer "Share internally" of the menu next to the button.
     await page.goto('/d/flow-link?shareView=link');
