@@ -97,7 +97,7 @@ setup	Edit an external Mimir Alertmanager configuration	done	src/ui/alerting/ext
 setup	Coordinate alert evaluations through Redis	todo	src/alerting/evaluator.rs::start claims evaluations through PostgreSQL; no Redis high-availability coordinator exists.
 setup	Coordinate alert evaluations through Memberlist	todo	src/alerting/evaluator.rs::start claims evaluations through PostgreSQL; no Memberlist coordinator exists.
 setup	Enable single-node alert evaluation mode	todo	src/alerting/evaluator.rs::start claims individual rules using PostgreSQL; it has no single-node election mode.
-setup	Assign folder-scoped silence permissions	todo	src/alerting/silences.rs::save requires an organization role; it does not accept folder-scoped silence grants.
+setup	Assign folder-scoped silence permissions	done	src/alerting/silences.rs::permit; folder edit permission or a custom role on folders:uid for silences of one rule; test access::tests::a_folder_scoped_role_silences_the_rules_of_that_folder_only
 setup	Assign per-contact-point notification permissions	todo	src/alerting/contact_points.rs::create checks organization role; it does not apply per-contact-point grants.
 evaluation	Evaluate each alert series independently	done	src/alerting/evaluator.rs::advance; test alerting::evaluator::tests::every_series_has_its_own_state
 evaluation	Apply a recovery threshold before resolving	done	src/alerting/evaluator.rs::advance; test alerting::evaluator::tests::a_firing_series_recovers_only_past_the_recovery_threshold

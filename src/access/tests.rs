@@ -1487,3 +1487,50 @@ async fn deleting_a_group_and_replacing_one_ask_for_their_own_actions(pool: PgPo
     let group = "/api/ruler/grafana/api/v1/rules/b/g";
     assert_eq!(status(&pool, "DELETE", group, USER, Value::Null).await, 202);
 }
+
+#[sqlx::test]
+async fn a_folder_scoped_role_silences_the_rules_of_that_folder_only(pool: PgPool) {
+    let id = viewer(&pool).await;
+    let source = json!({ "uid": "one", "name": "one", "type": "prometheus", "url": "http://127.0.0.1:1",
+        "access": "proxy" });
+    root(&pool, "POST", "/api/datasources", source).await;
+    for uid in ["a", "b"] {
+        root(&pool, "POST", "/api/folders", json!({ "uid": uid, "title": uid })).await;
+        let rules = "/api/v1/provisioning/alert-rules";
+        assert_eq!(status(&pool, "POST", rules, ROOT, rule_in(uid)).await, 201);
+    }
+    let silence = |rule: &str| {
+        json!({ "matchers": [{ "name": "__alert_rule_uid__", "value": rule, "isRegex": false }],
+            "startsAt": "2030-01-01T00:00:00Z", "endsAt": "2031-01-01T00:00:00Z", "comment": "work" })
+    };
+    let silences = "/api/alertmanager/grafana/api/v2/silences";
+    assert_eq!(status(&pool, "POST", silences, USER, silence("in-a")).await, 403);
+
+    let role = json!({ "name": "quiet", "uid": "quiet", "permissions": [
+        { "action": "alert.silences:create", "scope": "folders:uid:a" },
+        { "action": "alert.silences:write", "scope": "folders:uid:a" }] });
+    root(&pool, "POST", "/api/access-control/roles", role).await;
+    let give = json!({ "roleUid": "quiet" });
+    root(&pool, "POST", &format!("/api/access-control/users/{id}/roles"), give).await;
+
+    let (code, made) = call(&pool, "POST", silences, USER, Some(silence("in-a"))).await;
+    assert_eq!(code, 200, "{made}");
+    assert_eq!(status(&pool, "POST", silences, USER, silence("in-b")).await, 403);
+    // A silence that is not about one rule stays with the org role.
+    let mut general = silence("in-a");
+    general["matchers"] = json!([{ "name": "team", "value": "db", "isRegex": false }]);
+    assert_eq!(status(&pool, "POST", silences, USER, general.clone()).await, 403);
+    // Nor is the silence of another folder taken over or ended.
+    let (_, theirs) = call(&pool, "POST", silences, ROOT, Some(silence("in-b"))).await;
+    let mut taken = silence("in-a");
+    taken["id"] = theirs["silenceID"].clone();
+    assert_eq!(status(&pool, "POST", silences, USER, taken).await, 403);
+    let end = |made: &Value| {
+        format!(
+            "/api/alertmanager/grafana/api/v2/silence/{}",
+            made["silenceID"].as_str().unwrap()
+        )
+    };
+    assert_eq!(status(&pool, "DELETE", &end(&theirs), USER, Value::Null).await, 403);
+    assert_eq!(status(&pool, "DELETE", &end(&made), USER, Value::Null).await, 200);
+}
