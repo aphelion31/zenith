@@ -65,6 +65,13 @@ async fn grafana_preview(
     State(pool): State<PgPool>,
     Json(payload): Json<Value>,
 ) -> Result<Json<Vec<Value>>, Error> {
+    // Refused before the body is read, unless a custom role gives a rule action somewhere.
+    if me.require_editor().is_err()
+        && !crate::access::basic::named(&pool, &me, "alert.rules:create").await?
+        && !crate::access::basic::named(&pool, &me, "alert.rules:write").await?
+    {
+        return me.require_editor().map(|()| Json(Vec::new()));
+    }
     let bad = || Error::new(StatusCode::BAD_REQUEST, "The preview rule could not be read");
     let folder = payload["folderUid"]
         .as_str()

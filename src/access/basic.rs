@@ -192,7 +192,7 @@ pub(crate) async fn gate(pool: &PgPool, me: &Session, parts: &Parts, removed: &[
 }
 
 /// Whether a custom role of this person, or of one of their teams, names the action on anything.
-async fn named(pool: &PgPool, me: &Session, action: &str) -> Result<bool, Error> {
+pub(crate) async fn named(pool: &PgPool, me: &Session, action: &str) -> Result<bool, Error> {
     Ok(sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM role_permission p WHERE p.action = $3 AND role_allows($1, $2, $3, p.scope))",
     )
