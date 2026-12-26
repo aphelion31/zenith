@@ -59,10 +59,10 @@ pub async fn list(
     // The upstream legacy list may ignore limit and return all items without a continuation token.
     let mut items = Vec::new();
     if mode != "active" {
-        let Json(found) = if let Some(uid) = history_uid {
-            versions::of_rule(me, State(pool), Path(uid.to_owned())).await?
+        let found = if let Some(uid) = history_uid {
+            versions::of_rule(me, State(pool), Path(uid.to_owned())).await?.0
         } else {
-            versions::deleted(me, State(pool)).await?
+            json!(versions::readable_deleted(&pool, &me).await?)
         };
         for version in found.as_array().into_iter().flatten() {
             let rule: rules::Rule = serde_json::from_value(version["rule"].clone()).map_err(|_| BAD)?;
@@ -280,10 +280,28 @@ mod tests {
             204
         );
         let trash = format!("{list}?labelSelector=grafana.app%2Fget-trash%3Dtrue&limit=40");
-        assert_eq!(call(&pool, "GET", &trash, Some("user"), None).await.0, 403);
+        let (status, hidden) = call(&pool, "GET", &trash, Some("user"), None).await;
+        assert_eq!(status, 200);
+        assert!(hidden["items"].as_array().unwrap().is_empty());
         let (status, deleted) = call(&pool, "GET", &trash, admin, None).await;
         assert_eq!(status, 200);
         assert_eq!(deleted["items"][0]["metadata"]["name"], "r");
         assert!(deleted["items"][0]["metadata"]["deletionTimestamp"].is_string());
+        let permissions = json!({"items": [{"role":"Viewer", "permission":1}]});
+        assert_eq!(
+            call(
+                &pool,
+                "POST",
+                "/api/folders/infra/permissions",
+                admin,
+                Some(permissions)
+            )
+            .await
+            .0,
+            200
+        );
+        let (status, visible) = call(&pool, "GET", &trash, Some("user"), None).await;
+        assert_eq!(status, 200);
+        assert_eq!(visible["items"][0]["metadata"]["name"], "r");
     }
 }
