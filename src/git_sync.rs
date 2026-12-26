@@ -103,7 +103,9 @@ async fn limits(pool: &PgPool) -> Result<Limits, sqlx::Error> {
         connection_types: get("connection_types")
             .unwrap_or("github|githubOAuth|gitOAuth")
             .to_owned(),
-        types: get("repository_types").unwrap_or("git|github|local").to_owned(),
+        types: get("repository_types")
+            .unwrap_or("git|github|gitlab|bitbucket|local")
+            .to_owned(),
         timeout: Duration::from_secs(span("sync_resource_timeout").map_or(60, |s| s as u64)),
     })
 }
@@ -119,7 +121,48 @@ fn managed(list: &str) -> bool {
 
 /// A `git` address ending in `.git` speaks the git protocol, any other one is an archive.
 fn is_smart(kind: &str, url: &str) -> bool {
-    kind == "git" && reqwest::Url::parse(url).is_ok_and(|url| url.path().trim_end_matches('/').ends_with(".git"))
+    hosted(kind)
+        || kind == "git" && reqwest::Url::parse(url).is_ok_and(|url| url.path().trim_end_matches('/').ends_with(".git"))
+}
+
+/// Hosts that are read and written over smart HTTP, and asked for a merge request over their API.
+fn hosted(kind: &str) -> bool {
+    matches!(kind, "gitlab" | "bitbucket")
+}
+
+/// What one setting of the repository's own kind says, such as `tokenUser`.
+async fn setting(pool: &PgPool, sync: &Repository, name: &str) -> Result<String, String> {
+    let found: Option<String> = sqlx::query_scalar("SELECT spec->$2->>$3 FROM git_sync WHERE id = $1")
+        .bind(sync.id)
+        .bind(&sync.kind)
+        .bind(name)
+        .fetch_one(pool)
+        .await
+        .map_err(|_| "The database did not answer")?;
+    Ok(found.unwrap_or_default())
+}
+
+/// The address and `user:password` that git itself is asked with.
+async fn login(pool: &PgPool, sync: &Repository) -> Result<(String, String), String> {
+    let token = token(pool, sync).await?;
+    let mut user = setting(pool, sync, "tokenUser").await?;
+    if user.is_empty() {
+        user = match sync.kind.as_str() {
+            "gitlab" => "oauth2".into(),
+            "bitbucket" => "x-token-auth".into(),
+            _ => String::new(),
+        };
+    }
+    let token = if token.is_empty() || user.is_empty() || token.contains(':') {
+        token
+    } else {
+        format!("{user}:{token}")
+    };
+    let mut url = sync.url.trim_end_matches('/').to_owned();
+    if hosted(&sync.kind) && !url.ends_with(".git") {
+        url.push_str(".git");
+    }
+    Ok((url, token))
 }
 
 fn secure(limits: &Limits, url: &str) -> bool {
@@ -206,16 +249,16 @@ pub async fn list(pool: &PgPool, me: &Session) -> Result<Vec<Repository>, Error>
 async fn check(pool: &PgPool, me: &Session, limits: &Limits, new: &New) -> Result<String, Error> {
     let kind = match new.kind.as_str() {
         "" => "git",
-        kind @ ("git" | "github" | "local") => kind,
-        _ => return Err(bad("A repository is git, github or local")),
+        kind @ ("git" | "github" | "gitlab" | "bitbucket" | "local") => kind,
+        _ => return Err(bad("A repository is git, github, gitlab, bitbucket or local")),
     };
     if !limits.types.split(['|', ',']).any(|allowed| allowed.trim() == kind) {
         return Err(bad("This server does not allow that kind of repository"));
     }
     let branch = match (kind, new.branch.as_str()) {
-        ("github", "") => "main",
-        ("github", branch) if hosts::branch_name(branch) => branch,
-        ("github", _) => return Err(bad("That is not a branch name")),
+        ("github" | "gitlab" | "bitbucket", "") => "main",
+        ("github" | "gitlab" | "bitbucket", branch) if hosts::branch_name(branch) => branch,
+        ("github" | "gitlab" | "bitbucket", _) => return Err(bad("That is not a branch name")),
         ("git", "") if is_smart(kind, &new.url) => "main",
         ("git", branch) if is_smart(kind, &new.url) && hosts::branch_name(branch) => branch,
         ("git", _) if is_smart(kind, &new.url) => return Err(bad("That is not a branch name")),
@@ -449,12 +492,12 @@ async fn put_file(
             .map_err(refused)?;
         return Ok(None);
     }
-    let token = token(pool, sync).await.map_err(refused)?;
     let author = author(pool, sync.id).await?;
     let author = author.as_ref().map(|(name, email)| (name.as_str(), email.as_str()));
     if is_smart(&sync.kind, &sync.url) {
+        let (url, token) = login(pool, sync).await.map_err(refused)?;
         let remote = smart::Remote {
-            url: &sync.url,
+            url: &url,
             token: &token,
         };
         let commit = smart::Commit {
@@ -467,8 +510,12 @@ async fn put_file(
         };
         // Plain git has no pull requests, a named branch is only pushed.
         smart::push(remote, commit).await.map_err(refused)?;
-        return Ok(None);
+        return match branch.filter(|branch| hosted(&sync.kind) && *branch != sync.branch) {
+            Some(head) => open_request(pool, sync, head, message).await.map_err(refused),
+            None => Ok(None),
+        };
     }
+    let token = token(pool, sync).await.map_err(refused)?;
     let change = hosts::Change {
         path,
         content,
@@ -478,6 +525,22 @@ async fn put_file(
         branch,
     };
     hosts::put(&sync.url, &token, change).await.map_err(refused)
+}
+
+/// Offers a branch of a GitLab or Bitbucket repository for merging.
+async fn open_request(pool: &PgPool, sync: &Repository, head: &str, title: &str) -> Result<Option<String>, String> {
+    let request = hosts::Request {
+        address: &sync.url,
+        token: &token(pool, sync).await?,
+        email: &setting(pool, sync, "email").await?,
+        head,
+        base: &sync.branch,
+        title,
+    };
+    match sync.kind.as_str() {
+        "gitlab" => hosts::merge_request(request).await,
+        _ => hosts::bitbucket_request(request).await,
+    }
 }
 
 /// Dashboards already read stay; they are ordinary dashboards.
@@ -550,7 +613,12 @@ fn unpack(archive: &[u8], most: u64) -> Result<Vec<u8>, String> {
     Ok(tar)
 }
 
-/// The `.json` files below `path` in a `.tar.gz`. Repository hosts put everything in one top
+/// What is read out of a repository: dashboards, and the documents the folder pages show.
+fn wanted_file(name: &str) -> bool {
+    name.ends_with(".json") || name.ends_with(".md")
+}
+
+/// The `.json` and `.md` files below `path` in a `.tar.gz`. Repository hosts put everything in one top
 /// folder, which is not part of the path. Only what `git archive` writes is read.
 fn files(archive: &[u8], path: &str, limits: &Limits) -> Result<BTreeMap<String, Vec<u8>>, String> {
     let tar = unpack(archive, MAX_UNPACKED)?;
@@ -586,7 +654,7 @@ fn files(archive: &[u8], path: &str, limits: &Limits) -> Result<BTreeMap<String,
                 });
                 let inside = name.split_once('/').map_or(name.as_str(), |(_, rest)| rest);
                 let wanted = path.is_empty() || inside.strip_prefix(path).is_some_and(|rest| rest.starts_with('/'));
-                if wanted && inside.ends_with(".json") {
+                if wanted && wanted_file(inside) {
                     if (limits.files > 0 && found.len() == limits.files) || size > limits.file_size {
                         return Err("Too many files, or one that is too large".into());
                     }
@@ -616,9 +684,9 @@ async fn contents(pool: &PgPool, sync: &Repository, limits: &Limits) -> Result<B
         return Err("This server does not allow that address".into());
     }
     if is_smart(&sync.kind, &sync.url) {
-        let token = token(pool, sync).await?;
+        let (url, token) = login(pool, sync).await?;
         let remote = smart::Remote {
-            url: &sync.url,
+            url: &url,
             token: &token,
         };
         return smart::files(remote, &sync.branch, &sync.path, limits).await;
@@ -636,7 +704,7 @@ async fn apply(pool: &PgPool, sync: &Repository, limits: &Limits) -> Result<Stri
     // The uids of the files. Unknown while any file cannot be told apart, and then nothing is removed.
     let (mut uids, mut complete) = (Vec::new(), true);
     for (name, bytes) in &found {
-        if name.rsplit('/').next() == Some(tree::METADATA) {
+        if !name.ends_with(".json") || name.rsplit('/').next() == Some(tree::METADATA) {
             continue;
         }
         let Ok(mut board) = serde_json::from_slice::<Value>(bytes).map(|file| provisioning::files::classic(&file))
@@ -1235,6 +1303,15 @@ mod tests {
     async fn git_host(repository: std::path::PathBuf) -> String {
         use axum::{body::Bytes, http::Method, http::Uri};
         let answer = move |method: Method, uri: Uri, body: Bytes| {
+            // The request APIs of the hosts that have one of their own.
+            let opened = match uri.path() {
+                path if path.ends_with("/merge_requests") => Some(r#"{"web_url":"https://lab/mr/1"}"#),
+                path if path.ends_with("/pullrequests") => Some(r#"{"links":{"html":{"href":"https://bit/pr/1"}}}"#),
+                _ => None,
+            };
+            if let Some(opened) = opened {
+                return std::future::ready(([("content-type", "application/json")], opened.into()));
+            }
             let advertise = method == Method::GET;
             let service = match advertise {
                 true => uri
@@ -1263,13 +1340,64 @@ mod tests {
                 reply = format!("{:04x}{line}0000", line.len() + 4).into_bytes();
             }
             reply.extend(output);
-            std::future::ready(reply)
+            std::future::ready(([("content-type", "application/octet-stream")], reply))
         };
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}/team.git", listener.local_addr().unwrap());
         let app = Router::new().fallback(answer);
         tokio::spawn(async move { axum::serve(listener, app).await });
         url
+    }
+
+    #[sqlx::test]
+    async fn gitlab_and_bitbucket_open_their_own_requests(pool: PgPool) {
+        let root = std::env::temp_dir().join(format!("zenith-hosted-{}", std::process::id()));
+        let (bare, work) = (root.join("team.git"), root.join("work"));
+        std::fs::create_dir_all(&work).unwrap();
+        let git = |at: &std::path::Path, args: &[&str]| {
+            let done = std::process::Command::new("git")
+                .args(["-c", "user.name=t", "-c", "user.email=t@t", "-C"])
+                .arg(at)
+                .args(args)
+                .status()
+                .unwrap();
+            assert!(done.success(), "{args:?}");
+        };
+        git(&root, &["init", "--bare", "-b", "main", "team.git"]);
+        git(&work, &["init", "-b", "main"]);
+        std::fs::write(work.join("one.json"), r#"{"uid":"one","title":"one"}"#).unwrap();
+        git(&work, &["add", "-A"]);
+        git(&work, &["commit", "-m", "boards"]);
+        git(&work, &["push", bare.to_str().unwrap(), "main"]);
+        // Written as people paste it, without the `.git`.
+        let url = git_host(bare.clone()).await.replace("/team.git", "/group/team");
+
+        let me = provision::system(&pool, 1).await.unwrap();
+        for (kind, request) in [("gitlab", "https://lab/mr/1"), ("bitbucket", "https://bit/pr/1")] {
+            let new = New {
+                url: url.clone(),
+                token: "t".into(),
+                path: String::new(),
+                folder: String::new(),
+                interval_minutes: 5,
+                kind: kind.into(),
+                branch: String::new(),
+            };
+            add(&pool, &me, new).await.unwrap();
+            let id = list(&pool, &me).await.unwrap().iter().map(|one| one.id).max().unwrap();
+            sync_now(&pool, &me, id).await.unwrap();
+            let result = list(&pool, &me).await.unwrap();
+            let found = result.iter().find(|one| one.id == id).unwrap();
+            assert!(!found.last_result.contains("answered"), "{}", found.last_result);
+            let change = Push {
+                message: "Offer".into(),
+                branch: Some(format!("offer/{kind}")),
+            };
+            let written = write(&pool, &me, id, "one", change).await.unwrap();
+            assert_eq!(written["pullRequest"], request);
+            git(&bare, &["rev-parse", "--verify", &format!("offer/{kind}")]);
+        }
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[sqlx::test]
