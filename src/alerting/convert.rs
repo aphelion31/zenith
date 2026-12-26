@@ -666,7 +666,7 @@ async fn stored(
     let rows: Vec<(String, String, Value)> = sqlx::query_as(
         "SELECT f.title, r.rule_group, r.prometheus
          FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
-         WHERE r.org_id = $1 AND r.prometheus IS NOT NULL AND rule_level(f.id, $2, $3) > 0
+         WHERE r.org_id = $1 AND r.prometheus IS NOT NULL AND may_rules(f.id, $2, $3, 'alert.rules:read')
            AND ($4::text IS NULL OR f.title = $4) AND ($5::text IS NULL OR r.rule_group = $5)
          ORDER BY f.title, f.id, r.rule_group, r.position",
     )
@@ -742,7 +742,7 @@ async fn delete(
     me.require_editor()?;
     let folders: Vec<String> = sqlx::query_scalar(
         "SELECT DISTINCT f.uid FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
-         WHERE r.org_id = $1 AND r.prometheus IS NOT NULL AND rule_level(f.id, $2, $3) > 0
+         WHERE r.org_id = $1 AND r.prometheus IS NOT NULL AND may_rules(f.id, $2, $3, 'alert.rules:read')
            AND f.title = $4 AND ($5::text IS NULL OR r.rule_group = $5)",
     )
     .bind(me.org_id)

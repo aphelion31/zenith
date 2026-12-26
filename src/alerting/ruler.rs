@@ -223,7 +223,7 @@ async fn grafana_save(
     Path(namespace): Path<String>,
     Json(payload): Json<Value>,
 ) -> Result<StatusCode, Error> {
-    super::rules::require_folder(&pool, &me, &namespace, super::rules::Verb::Delete).await?;
+    super::rules::require_folder(&pool, &me, &namespace, super::rules::Verb::Replace).await?;
     let bad = || Error::new(StatusCode::BAD_REQUEST, "The rule group could not be read");
     let name = payload["name"]
         .as_str()
@@ -340,7 +340,7 @@ async fn grafana_delete(
     } else {
         group
     };
-    super::rules::require_folder(&pool, &me, &namespace, super::rules::Verb::Replace).await?;
+    super::rules::require_folder(&pool, &me, &namespace, super::rules::Verb::Delete).await?;
     super::provenance::unlocked_group(&pool, me.org_id, &namespace, &group).await?;
     super::groups::remove(me, State(pool), Path((namespace, group))).await?;
     Ok(StatusCode::ACCEPTED)

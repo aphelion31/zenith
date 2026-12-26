@@ -146,7 +146,7 @@ async fn load(pool: &PgPool, me: &Session) -> Result<Vec<Row>, sqlx::Error> {
              coalesce((SELECT jsonb_agg(to_jsonb(i) ORDER BY i.key) FROM alert_instance i
                  WHERE i.org_id = r.org_id AND i.rule_uid = r.uid), '[]') AS instances
          FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
-         WHERE r.org_id = $1 AND rule_level(f.id, $2, $3) > 0
+         WHERE r.org_id = $1 AND may_rules(f.id, $2, $3, 'alert.rules:read')
          ORDER BY (
              WITH RECURSIVE up AS (
                  SELECT g.parent_id, g.title AS path FROM folder g WHERE g.id = f.id
@@ -493,7 +493,7 @@ pub async fn history(me: Session, Shared(pool): Shared<PgPool>, Params(params): 
          LEFT JOIN alert_rule r ON r.org_id = h.org_id AND r.uid = h.rule_uid
          LEFT JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
          WHERE h.org_id = $1
-         AND CASE WHEN f.id IS NULL THEN $3 = 'Admin' ELSE rule_level(f.id, $2, $3) > 0 END
+         AND CASE WHEN f.id IS NULL THEN $3 = 'Admin' AND NOT role_removed($1, $3, $2, ARRAY['alert.rules:read']) ELSE may_rules(f.id, $2, $3, 'alert.rules:read') END
          AND ($4::float8 IS NULL OR h.at >= to_timestamp($4)) AND ($5::float8 IS NULL OR h.at <= to_timestamp($5))
          AND ($6::text IS NULL OR h.rule_uid = $6)
          AND ($7::text IS NULL OR r.spec -> 'annotations' ->> '__dashboardUid__' = $7)

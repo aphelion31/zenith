@@ -203,7 +203,7 @@ pub async fn read(
 ) -> Result<Vec<(DateTime<Utc>, Value, Value)>, String> {
     let visible: Vec<String> = sqlx::query_scalar(
         "SELECT r.uid FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
-         WHERE r.org_id = $1 AND rule_level(f.id, $2, $3) > 0",
+         WHERE r.org_id = $1 AND may_rules(f.id, $2, $3, 'alert.rules:read')",
     )
     .bind(me.org_id)
     .bind(me.account_id)

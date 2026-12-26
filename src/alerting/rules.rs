@@ -336,7 +336,7 @@ pub fn from_row(org_id: i64, (uid, spec): Row) -> Rule {
 pub async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Vec<Rule>>, Error> {
     let rows: Vec<Row> = sqlx::query_as(
         "SELECT r.uid, r.spec FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
-         WHERE r.org_id = $1 AND rule_level(f.id, $2, $3) > 0
+         WHERE r.org_id = $1 AND may_rules(f.id, $2, $3, 'alert.rules:read')
          ORDER BY r.folder_uid, r.rule_group, r.position, r.title",
     )
     .bind(me.org_id)
@@ -390,11 +390,8 @@ async fn require(pool: &PgPool, me: &Session, uid: &str, verb: Verb) -> Result<(
 /// folder itself does not let edit, and what the org took from a basic role is not theirs by it.
 pub async fn require_folder(pool: &PgPool, me: &Session, uid: &str, verb: Verb) -> Result<(), Error> {
     let found: Option<(i32, bool)> = sqlx::query_as(
-        "SELECT access_level(NULL, f.id, $3, $4), (SELECT bool_and(
-             role_allows_folder(f.id, $3, a)
-             OR (access_level(NULL, f.id, $3, $4) >= CASE a WHEN 'alert.rules:read' THEN 1 ELSE 2 END
-                 AND NOT role_removed($1, $4, $3, ARRAY[a])))
-             FROM unnest($5::text[]) a)
+        "SELECT access_level(NULL, f.id, $3, $4),
+             (SELECT bool_and(may_rules(f.id, $3, $4, a)) FROM unnest($5::text[]) a)
          FROM folder f WHERE f.org_id = $1 AND f.uid = $2",
     )
     .bind(me.org_id)
@@ -476,9 +473,16 @@ pub async fn update(
     Path(uid): Path<String>,
     Json(rule): Json<Rule>,
 ) -> Result<Json<Rule>, Error> {
-    require(&pool, &me, &uid, Verb::Write).await?;
+    let from: Option<String> = sqlx::query_scalar("SELECT folder_uid FROM alert_rule WHERE org_id = $1 AND uid = $2")
+        .bind(me.org_id)
+        .bind(&uid)
+        .fetch_optional(&pool)
+        .await?;
+    let moves = from.is_some_and(|from| from != rule.folder_uid);
+    require(&pool, &me, &uid, if moves { Verb::Delete } else { Verb::Write }).await?;
     rule.check()?;
-    require_folder(&pool, &me, &rule.folder_uid, Verb::Write).await?;
+    let into = if moves { Verb::Create } else { Verb::Write };
+    require_folder(&pool, &me, &rule.folder_uid, into).await?;
     rule.admit(&pool, me.org_id).await?;
     require_savable(&pool, &me, &rule).await?;
     let mut tx = pool.begin().await?;

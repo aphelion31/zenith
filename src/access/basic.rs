@@ -147,6 +147,7 @@ fn per_object(action: &str) -> bool {
     ["dashboards", "folders", "datasources"]
         .iter()
         .any(|kind| action.split([':', '.']).next() == Some(kind))
+        || action.starts_with("alert.rules:")
 }
 
 fn refused() -> Error {
@@ -197,15 +198,22 @@ pub(crate) async fn gate(pool: &PgPool, me: &Session, parts: &Parts, removed: &[
     }
     for action in wanted.iter().filter(|action| gone(action)) {
         // A role may give a rule action on one folder, which the handler decides.
-        if granted(me, pool, action, "").await?
-            || (per_object(action) && listed(pool, me).await?)
-            || (action.starts_with("alert.rules:") && named(pool, me, action).await?)
-        {
+        // The rules of another server have no folder here, so nothing on a folder lets them through.
+        let outside = action.starts_with("alert.rules:") && (path.starts_with("/api/convert/") || external(path));
+        let by_thing = !outside && per_object(action) && listed(pool, me).await?;
+        let by_folder = !outside && action.starts_with("alert.rules:") && named(pool, me, action).await?;
+        if granted(me, pool, action, "").await? || by_thing || by_folder {
             continue;
         }
         return Err(refused());
     }
     Ok(())
+}
+
+/// `/api/ruler/<source>/...` and `/api/prometheus/<source>/...`, rules that are not kept here.
+fn external(path: &str) -> bool {
+    let mut parts = path.split('/').skip(2);
+    matches!(parts.next(), Some("ruler" | "prometheus")) && parts.next() != Some("grafana")
 }
 
 /// Whether a custom role of this person, or of one of their teams, names the action on anything.

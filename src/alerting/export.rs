@@ -122,7 +122,7 @@ async fn groups(
     let rows: Vec<RuleRow> = sqlx::query_as(
         "SELECT r.uid, r.spec, r.interval_seconds, f.title AS folder
          FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
-         WHERE r.org_id = $1 AND rule_level(f.id, $2, $3) > 0
+         WHERE r.org_id = $1 AND may_rules(f.id, $2, $3, 'alert.rules:read')
            AND (cardinality($4::text[]) = 0 OR r.folder_uid = ANY($4))
            AND ($5::text IS NULL OR r.rule_group = $5)
            AND ($6::text IS NULL OR r.uid = $6)

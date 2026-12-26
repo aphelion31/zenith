@@ -14,12 +14,7 @@ use sqlx::{PgConnection, PgPool};
 
 use super::rules::{Row, Rule, Verb, from_row, refused, require_folder, require_savable};
 use super::settings::Settings;
-use crate::{
-    AppState,
-    dashboards::permissions::{self, EDIT},
-    error::Error,
-    session::Session,
-};
+use crate::{AppState, error::Error, session::Session};
 
 /// The scheduler wakes up this often, so intervals are a multiple of it.
 const TICK_SECONDS: i32 = 10;
@@ -111,19 +106,18 @@ pub async fn save(
         require_savable(&pool, &me, rule).await?;
     }
     let mut tx = pool.begin().await?;
-    // A rule sent with the uid of one elsewhere moves here, which changes that folder too.
-    let least: Option<i32> = sqlx::query_scalar(
-        "SELECT min(rule_level(f.id, $3, $4))
-         FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
-         WHERE r.org_id = $1 AND r.uid = ANY($2)",
+    // A rule sent with the uid of one elsewhere moves here, which deletes it there.
+    let sources: Vec<String> = sqlx::query_scalar(
+        "SELECT DISTINCT folder_uid FROM alert_rule WHERE org_id = $1 AND uid = ANY($2) AND folder_uid <> $3",
     )
     .bind(me.org_id)
     .bind(rules.iter().map(|rule| rule.uid.as_str()).collect::<Vec<_>>())
-    .bind(me.account_id)
-    .bind(&me.org_role)
-    .fetch_one(&mut *tx)
+    .bind(&folder)
+    .fetch_all(&mut *tx)
     .await?;
-    permissions::need(least.unwrap_or(EDIT), EDIT, "Alert rule not found")?;
+    for source in &sources {
+        require_folder(&pool, &me, source, Verb::Delete).await?;
+    }
     let mut kept = HashSet::new();
     for (position, rule) in (0_i32..).zip(&rules) {
         let uid: String = sqlx::query_scalar(

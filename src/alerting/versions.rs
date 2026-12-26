@@ -41,7 +41,8 @@ async fn versions(pool: &PgPool, me: &Session, uid: Option<&str>) -> Result<Vec<
         "SELECT v.id, v.rule_uid, v.folder_uid, v.rule_group, v.interval_seconds, v.spec, v.deleted, v.at
          FROM alert_rule_version v LEFT JOIN folder f ON f.org_id = v.org_id AND f.uid = v.folder_uid
          WHERE v.org_id = $1
-           AND CASE WHEN f.id IS NULL THEN $3 = 'Admin' ELSE rule_level(f.id, $2, $3) > 0 END
+           AND CASE WHEN f.id IS NULL THEN $3 = 'Admin' AND NOT role_removed($1, $3, $2, ARRAY[$5])
+               ELSE may_rules(f.id, $2, $3, $5) END
            AND CASE WHEN $4::text IS NULL
                THEN v.deleted AND NOT EXISTS
                    (SELECT 1 FROM alert_rule r WHERE r.org_id = v.org_id AND r.uid = v.rule_uid)
@@ -54,6 +55,12 @@ async fn versions(pool: &PgPool, me: &Session, uid: Option<&str>) -> Result<Vec<
     .bind(me.account_id)
     .bind(&me.org_role)
     .bind(uid)
+    // The list of deleted rules is for those who may delete there.
+    .bind(if uid.is_some() {
+        "alert.rules:read"
+    } else {
+        "alert.rules:delete"
+    })
     .fetch_all(pool)
     .await?;
     Ok(rows

@@ -8,9 +8,19 @@ CREATE FUNCTION role_allows_folder(p_folder BIGINT, p_account BIGINT, p_action T
     SELECT EXISTS (SELECT 1 FROM chain WHERE role_allows(org_id, p_account, p_action, 'folders:uid:' || uid))
 $$;
 
--- Whether the alert rules of a folder may be seen: the folder is, or a custom role says so.
-CREATE FUNCTION rule_level(p_folder BIGINT, p_account BIGINT, p_role TEXT)
-    RETURNS INTEGER LANGUAGE sql STABLE AS $$
-    SELECT greatest(access_level(NULL, p_folder, p_account, p_role),
-        CASE WHEN role_allows_folder(p_folder, p_account, 'alert.rules:read') THEN 1 ELSE 0 END)
+-- Whether the account may do an alert rule action in a folder. As Grafana has it, the folder has to
+-- be visible and its rules readable for any of them. A custom role on the folder gives an action.
+-- So does the level of the folder, unless the org took the action from the basic role and the folder
+-- has no permission list of its own.
+CREATE FUNCTION may_rules(p_folder BIGINT, p_account BIGINT, p_role TEXT, p_action TEXT)
+    RETURNS BOOLEAN LANGUAGE sql STABLE AS $$
+    SELECT coalesce(bool_and(
+        role_allows_folder(p_folder, p_account, a.action)
+        OR (f.level >= CASE a.action WHEN 'alert.rules:read' THEN 1 ELSE 2 END
+            AND (NOT role_removed(f.org_id, p_role, p_account, ARRAY[a.action])
+                 OR (p_role <> 'Admin' AND EXISTS (SELECT 1 FROM acl_of(NULL, p_folder)))))
+    ), false)
+    FROM (SELECT org_id, access_level(NULL, id, p_account, p_role) AS level FROM folder WHERE id = p_folder) f,
+         unnest(ARRAY[p_action, 'alert.rules:read']) a(action)
+    WHERE f.level > 0
 $$;
