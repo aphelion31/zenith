@@ -119,12 +119,17 @@ def alerting(source, target):
     for timing in source.call("GET", f"{base}/mute-timings") or []:
         timing.pop("version", None)
         put(f"mute timing {timing['name']}", lambda: target.call("POST", f"{base}/mute-timings", timing))
-    for point in source.call("GET", f"{base}/contact-points") or []:
-        hidden = sorted(key for key, value in point["settings"].items() if value == "[REDACTED]")
-        if hidden:
-            print(f"by hand: contact point {point['name']}, its {', '.join(hidden)} cannot be read")
-            continue
-        put(f"contact point {point['name']}", lambda: target.call("POST", f"{base}/contact-points", point))
+    # The export names a contact point as the policies do, the plain list names the integration.
+    exported = source.call("GET", f"{base}/contact-points/export?format=json") or {}
+    for contact in exported.get("contactPoints") or []:
+        name = contact["name"]
+        for point in contact["receivers"]:
+            hidden = sorted(key for key, value in point["settings"].items() if value == "[REDACTED]")
+            if hidden:
+                print(f"by hand: contact point {name}, its {', '.join(hidden)} cannot be read")
+                continue
+            body = {**point, "name": name}
+            put(f"contact point {name}", lambda: target.call("POST", f"{base}/contact-points", body))
     groups = sorted({(rule["folderUID"], rule["ruleGroup"]) for rule in source.call("GET", f"{base}/alert-rules")})
     for folder, name in groups:
         path = f"{base}/folder/{quote(folder)}/rule-groups/{quote(name)}"
