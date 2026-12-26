@@ -246,5 +246,8 @@ async fn follow(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>
             .fetch_optional(&pool)
             .await?
             .ok_or(not_found("Short URL not found"))?;
+    if !is_local(&path) {
+        return Err(bad("path must be a relative path inside Zenith"));
+    }
     Ok((StatusCode::FOUND, [(header::LOCATION, format!("../{path}"))]))
 }

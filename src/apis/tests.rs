@@ -138,6 +138,43 @@ async fn ok(pool: &PgPool, method: &str, path: &str, body: Value) -> Value {
 }
 
 #[sqlx::test]
+async fn short_url_resource_uses_existing_safe_storage(pool: PgPool) {
+    let url = "/apis/shorturl.grafana.app/v1beta1/namespaces/default/shorturls";
+    let path = "d/cpu?viewPanel=2&from=1700000000000&to=1700003600000&theme=light";
+    let body =
+        json!({"apiVersion":"shorturl.grafana.app/v1beta1","kind":"ShortURL","metadata":{},"spec":{"path":path}});
+    let (status, made) = call(&pool, "POST", url, ME, Some(body.clone())).await;
+    assert_eq!(status, 201, "{made}");
+    assert_eq!(made["spec"]["path"], path);
+    let uid = made["metadata"]["name"].as_str().unwrap();
+    let stored: String = sqlx::query_scalar("SELECT path FROM short_url WHERE uid = $1")
+        .bind(uid)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(stored, path);
+    for bad in [
+        "https://evil.example",
+        "//evil.example",
+        "/d/x",
+        "d/../admin",
+        "d\\\\x",
+        "javascript:alert(1)",
+    ] {
+        let mut input = body.clone();
+        input["spec"]["path"] = json!(bad);
+        assert_eq!(call(&pool, "POST", url, ME, Some(input)).await.0, 400, "{bad}");
+    }
+    assert_eq!(
+        call(&pool, "POST", &url.replace("/default/", "/org-9/"), ME, Some(body))
+            .await
+            .0,
+        403
+    );
+    assert_eq!(call(&pool, "POST", url, None, None).await.0, 401);
+}
+
+#[sqlx::test]
 async fn groups_and_their_versions_are_told(pool: PgPool) {
     let all = ok(&pool, "GET", "/apis", Value::Null).await;
     assert_eq!(all["groups"][0]["name"], "dashboard.grafana.app");

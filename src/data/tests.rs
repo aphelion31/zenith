@@ -1158,7 +1158,7 @@ async fn sql_expressions_join_query_results(pool: PgPool) {
     let ds = json!({ "uid": uid });
     let csv = |ref_id: &str, input: &str| json!({ "refId": ref_id, "datasource": ds, "scenarioId": "csv_metric_values", "stringInput": input });
     let sql = |ref_id: &str, text: &str| json!({ "refId": ref_id, "datasource": { "uid": "__expr__" }, "type": "sql", "expression": text });
-    let join = "SELECT A.time, A.value + B.value AS total, 'x' AS tag FROM A JOIN B ON A.time = B.time;";
+    let join = "SELECT A.time, A.\"A-series\" + B.\"B-series\" AS total, 'x' AS tag FROM A JOIN B ON A.time = B.time;";
     let (status, out) = query(&pool, json!([sql("C", join), csv("A", "1,2"), csv("B", "10,20")])).await;
     assert_eq!(status, 200, "{out}");
     let fields = &out["results"]["C"]["frames"][0]["schema"]["fields"];

@@ -36,12 +36,13 @@ struct Version {
 
 /// Newest first. A version is seen by those who may see the folder it was in. When that folder is
 /// gone, only an Admin does.
-async fn versions(pool: &PgPool, me: &Session, uid: Option<&str>) -> Result<Vec<Value>, Error> {
+async fn versions(pool: &PgPool, me: &Session, uid: Option<&str>, action: &str) -> Result<Vec<Value>, Error> {
     let rows: Vec<Version> = sqlx::query_as(
         "SELECT v.id, v.rule_uid, v.folder_uid, v.rule_group, v.interval_seconds, v.spec, v.deleted, v.at
          FROM alert_rule_version v LEFT JOIN folder f ON f.org_id = v.org_id AND f.uid = v.folder_uid
          WHERE v.org_id = $1
-           AND CASE WHEN f.id IS NULL THEN $3 = 'Admin' ELSE access_level(NULL, f.id, $2, $3) > 0 END
+           AND CASE WHEN f.id IS NULL THEN $3 = 'Admin' AND NOT role_removed($1, $3, $2, ARRAY[$5])
+               ELSE may_rules(f.id, $2, $3, $5) END
            AND CASE WHEN $4::text IS NULL
                THEN v.deleted AND NOT EXISTS
                    (SELECT 1 FROM alert_rule r WHERE r.org_id = v.org_id AND r.uid = v.rule_uid)
@@ -54,6 +55,7 @@ async fn versions(pool: &PgPool, me: &Session, uid: Option<&str>) -> Result<Vec<
     .bind(me.account_id)
     .bind(&me.org_role)
     .bind(uid)
+    .bind(action)
     .fetch_all(pool)
     .await?;
     Ok(rows
@@ -68,7 +70,7 @@ async fn versions(pool: &PgPool, me: &Session, uid: Option<&str>) -> Result<Vec<
 }
 
 pub async fn of_rule(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Value>, Error> {
-    let found = versions(&pool, &me, Some(&uid)).await?;
+    let found = versions(&pool, &me, Some(&uid), "alert.rules:read").await?;
     if found.is_empty() {
         return Err(Error::new(StatusCode::NOT_FOUND, "Alert rule not found"));
     }
@@ -77,11 +79,12 @@ pub async fn of_rule(me: Session, State(pool): State<PgPool>, Path(uid): Path<St
 
 pub async fn deleted(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
     me.require_editor()?;
-    Ok(Json(json!(versions(&pool, &me, None).await?)))
+    // The list to restore from is for those who may delete there.
+    Ok(Json(json!(versions(&pool, &me, None, "alert.rules:delete").await?)))
 }
 
 pub(crate) async fn readable_deleted(pool: &PgPool, me: &Session) -> Result<Vec<Value>, Error> {
-    versions(pool, me, None).await
+    versions(pool, me, None, "alert.rules:read").await
 }
 
 /// Forgets what the retention settings no longer keep.

@@ -7,7 +7,7 @@ install	Install Zenith with a Helm chart	done	charts/zenith; workflow helm.yml i
 install	Perform a Kubernetes rolling upgrade	done	charts/zenith; workflow helm.yml upgrades two servers and fails on any unanswered request
 install	Back up the database and server configuration	done	scripts/backup.sh; test tests/backup.rs::a_restored_backup_holds_what_the_server_held. Secrets are kept apart.
 install	Restore a complete server from backup	done	scripts/restore.sh; test tests/backup.rs::a_restored_backup_holds_what_the_server_held
-install	Migrate an existing Grafana instance	todo	src/provision.rs imports selected dashboard and data source files; it does not migrate users, permissions and server settings together.
+install	Migrate an existing Grafana instance	done	scripts/from-grafana.py; test tests/from_grafana.rs against Grafana 12. Teams and folder and dashboard permissions are copied for people already in Zenith. Users, secrets and history are not.
 install	Run multiple Zenith instances against one database with verified failover	done	Rules are claimed in the database, and those a dead server held are taken over at once; test tests/failover.rs::the_other_server_takes_over_when_one_dies
 install	Use NATS as a live messaging backend	done	src/live/relay.rs, `live.ha_engine=nats`; test live::relay::tests::nats_carries_messages_between_servers and tests/relay.rs::two_servers_share_pushes_through_nats (real server in CI). Plain TCP only.
 install	Serve HTTPS directly	done	src/tls.rs, `server.protocol`; test tls::tests::https_follows_a_replaced_certificate
@@ -22,9 +22,10 @@ admin	Encrypt a support bundle for a recipient	done	src/platform.rs::support_bun
 admin	Create an organization from the command line	done	src/platform.rs::command; test platform::tests::the_command_line_creates_orgs_and_sets_roles
 admin	Set an organization role from the command line	done	src/platform.rs::command; test platform::tests::the_command_line_creates_orgs_and_sets_roles
 plugins	Browse the Grafana plugin catalogue	n/a	The plugin catalogue is operated by the upstream vendor.
-plugins	Install a third-party plugin from a ZIP archive	todo	src/main.rs registers compiled-in modules; there is no dynamic plugin installation or ZIP loader.
-plugins	Update or remove an installed plugin	todo	src/main.rs registers compiled-in modules; it has no dynamic plugin lifecycle manager.
-plugins	Verify plugin signatures	todo	src/main.rs registers compiled-in modules; there is no plugin signature verification path.
+plugins	Install a third-party plugin from a ZIP archive	done	Frontend plugins only (panel, app, data source). src/plugins; tests plugins::tests and tests/plugin-browser/flow.mjs (workflow plugin-browser).
+plugins	Update or remove an installed plugin	done	Upload again to update, remove on /plugins; tests/plugin-browser/flow.mjs.
+plugins	Verify plugin signatures	done	src/plugins/signature.rs checks Grafana's MANIFEST.txt; test plugins::tests::only_the_signed_files_of_this_plugin_pass.
+plugins	Run plugins with a backend program	todo	Refused at install; Zenith runs no plugin processes.
 licensing	Activate a Grafana Enterprise license	n/a	Zenith has no upstream enterprise license or paid tier.
 provision	Provision dashboard files into a folder	done	src/provision.rs::dashboard; test provision::tests::dashboards_are_loaded_into_their_folder
 provision	Update a provisioned dashboard after its file changes	done	src/provision.rs::dashboard; test provision::tests::dashboards_are_loaded_into_their_folder
@@ -33,7 +34,7 @@ provision	Provision custom roles and team assignments	done	src/provision.rs::rol
 provision	Provision alerting rules and mute timings	done	src/provision.rs::rule_group and ::mute_timing; test provision::tests::alerting_files_apply_and_leave_hand_made_rules_alone
 provision	Expand environment variables in provisioning files	done	src/provision.rs; test provision::tests::environment_variables_are_expanded_but_templates_are_not
 provision	Create a nested folder tree from the provisioning filesystem	done	src/provision.rs::directories; test provision::tests::dashboard_providers_lock_delete_and_follow_directories
-provision	Provision plugin configuration	todo	src/provision.rs::run covers data sources, dashboards, alerting and access; it has no plugin provisioning kind.
+provision	Provision plugin configuration	done	provisioning/plugins/*.yaml; test plugins::tests::a_provisioning_file_turns_an_installed_app_on.
 security	Store and remove managed secrets without displaying them	done	src/ui/secrets.rs; test ui::secrets::tests::secrets_are_added_and_deleted_without_being_shown
 security	Store a managed secret in HashiCorp Vault	done	src/secure/keepers.rs; test secure::tests::a_value_can_live_in_vault
 security	Store a managed secret in AWS Secrets Manager	done	src/secure/aws.rs; test secure::tests::a_value_can_live_in_aws_secrets_manager
@@ -61,7 +62,7 @@ security	Send a webhook when a service token is exposed	done	src/access/leaks.rs
 security	Use a HashiCorp Vault key to encrypt database credentials	done	src/data/wrapping.rs, test data::wrapping::tests::every_provider_opens_what_it_sealed (HTTP stubs only, not tried against the service); zenith rotate-data-key
 security	Rotate an encrypted data key without replacing the root key	done	src/data/wrapping.rs, test data::wrapping::tests::every_provider_opens_what_it_sealed (HTTP stubs only, not tried against the service); zenith rotate-data-key
 admin	View the server version from the command line	done	src/main.rs `zenith version`, src/platform.rs::version
-admin	List installed plugins from the command line	done	src/main.rs `zenith plugins`; test boot::tests::the_command_line_lists_a_plugin_to_a_line. All are built in, none is installed or removed.
+admin	List installed plugins from the command line	done	src/main.rs `zenith plugins`; test boot::tests::the_command_line_lists_a_plugin_to_a_line. It lists the built in ones, uploaded ones are on /plugins.
 provision	Reload provisioned data sources without restarting	done	src/provision.rs::reload_datasources; test provision::tests::data_sources_are_applied_once_updated_on_change_and_never_removed
 provision	Reload provisioned dashboards without restarting	done	src/provision.rs::reload_dashboards; test provision::tests::dashboards_are_loaded_into_their_folder
 provision	Preserve manually created resources during provisioning	done	src/provision.rs::data_source; test provision::tests::an_object_made_by_hand_is_left_alone

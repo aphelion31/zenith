@@ -1,13 +1,13 @@
-// Purpose: Custom roles: creating, deleting and saying who holds them.
+// Purpose: Custom roles: creating, deleting and saying who holds them. What the basic roles keep.
 // Caller: the route /admin/roles.
 // Dependencies: upstream's page frame, /api/access-control/roles, the lists of users and teams.
-// Side effects: creates, assigns and deletes roles.
+// Side effects: creates, assigns and deletes roles, changes and resets basic roles.
 import { useState } from 'react';
 import { useAsync, useAsyncRetry } from 'react-use';
 
 import { t } from '@grafana/i18n';
-import { getBackendSrv } from '@grafana/runtime';
-import { Alert, Button, Field, LoadingPlaceholder, Modal, MultiCombobox } from '@grafana/ui';
+import { config, getBackendSrv } from '@grafana/runtime';
+import { Alert, Button, ConfirmModal, Field, LoadingPlaceholder, Modal, MultiCombobox, Stack, Text } from '@grafana/ui';
 import { Page } from 'app/core/components/Page/Page';
 
 import { FormModal, Section, type Values } from '../common/Section';
@@ -101,6 +101,94 @@ function AssignModal({ role, onDismiss }: { role: Role; onDismiss: () => void })
   );
 }
 
+type Basic = Role & { comesWith: string[] };
+
+function BasicModal({ name, onDismiss }: { name: string; onDismiss: () => void }) {
+  const uid = `basic_${name.toLowerCase()}`;
+  const [kept, setKept] = useState<string[]>();
+  const [busy, setBusy] = useState(false);
+  const found = useAsync(async () => {
+    const role = await getBackendSrv().get<Basic>(at(uid));
+    setKept(role.permissions.map((one) => one.action));
+    return role.comesWith;
+  }, [uid]);
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      await getBackendSrv().put(at(uid), { permissions: kept!.map((action) => ({ action })) });
+      onDismiss();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal isOpen title={name} onDismiss={onDismiss}>
+      {found.error && <Alert title={t('zenith.roles.failed', 'Could not load the roles')} />}
+      {!kept && !found.error && <LoadingPlaceholder text={t('zenith.common.loading', 'Loading...')} />}
+      {found.value && kept && (
+        <Field label={t('zenith.roles.kept', 'Actions this role keeps')} htmlFor="kept">
+          <MultiCombobox
+            id="kept"
+            options={found.value.map((action) => ({ value: action, label: action }))}
+            value={kept}
+            onChange={(chosen) => setKept(chosen.map((one) => one.value))}
+          />
+        </Field>
+      )}
+      <Modal.ButtonRow>
+        <Button variant="secondary" fill="outline" onClick={onDismiss}>
+          {t('zenith.common.cancel', 'Cancel')}
+        </Button>
+        <Button disabled={busy || !kept} onClick={save}>
+          {t('zenith.common.save', 'Save')}
+        </Button>
+      </Modal.ButtonRow>
+    </Modal>
+  );
+}
+
+/** What Viewer, Editor and Admin may do here. Only the superadmin changes Admin or resets. */
+function BasicRoles() {
+  const [changing, setChanging] = useState<string>();
+  const [resetting, setResetting] = useState(false);
+  const root = config.bootData.user.isGrafanaAdmin;
+  const names = root ? ['Viewer', 'Editor', 'Admin'] : ['Viewer', 'Editor'];
+
+  return (
+    <Stack direction="column" gap={1}>
+      <Text element="h2" variant="h4">
+        {t('zenith.roles.basic', 'Basic roles')}
+      </Text>
+      <Stack wrap="wrap">
+        {names.map((name) => (
+          <Button key={name} variant="secondary" onClick={() => setChanging(name)}>
+            {t('zenith.roles.change', 'Change {{role}}', { role: name })}
+          </Button>
+        ))}
+        {root && (
+          <Button variant="destructive" fill="outline" onClick={() => setResetting(true)}>
+            {t('zenith.roles.reset', 'Reset to defaults')}
+          </Button>
+        )}
+      </Stack>
+      {changing && <BasicModal name={changing} onDismiss={() => setChanging(undefined)} />}
+      <ConfirmModal
+        isOpen={resetting}
+        title={t('zenith.roles.reset', 'Reset to defaults')}
+        body={t('zenith.roles.reset-body', 'Every basic role of this organization gets back the actions it comes with.')}
+        confirmText={t('zenith.roles.reset-confirm', 'Reset')}
+        onConfirm={async () => {
+          await getBackendSrv().post('/api/access-control/roles/hard-reset');
+          setResetting(false);
+        }}
+        onDismiss={() => setResetting(false)}
+      />
+    </Stack>
+  );
+}
+
 export default function RolesPage() {
   const found = useAsyncRetry(load, []);
   const [adding, setAdding] = useState(false);
@@ -154,6 +242,7 @@ export default function RolesPage() {
             )}
           />
         )}
+        <BasicRoles />
         {adding && (
           <FormModal
             title={t('zenith.roles.add', 'Add role')}

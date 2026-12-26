@@ -405,7 +405,7 @@ fn failed(error: reqwest::Error) -> String {
 }
 
 /// Reads a response body up to the size limit.
-async fn read(mut response: Response) -> Result<Vec<u8>, String> {
+pub(crate) async fn read(mut response: Response) -> Result<Vec<u8>, String> {
     let max = limits().response_bytes;
     let mut body = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(failed)? {
@@ -418,7 +418,7 @@ async fn read(mut response: Response) -> Result<Vec<u8>, String> {
 }
 
 /// The operator may name the only `host:port` pairs that requests are passed on to.
-fn allowed(url: Url) -> Result<(), String> {
+pub(crate) fn allowed(url: Url) -> Result<(), String> {
     let list = limits().proxy_whitelist;
     if list.trim().is_empty() {
         return Ok(());

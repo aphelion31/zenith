@@ -9,13 +9,21 @@ GET	/api/alertmanager/grafana/config/api/v1/alerts	member	alert.notifications:re
 GET	/api/alertmanager/grafana/config/api/v1/receivers	member	alert.notifications:read|alert.notifications.receivers:read
 POST	/api/alertmanager/grafana/config/api/v1/templates/test	editor	alert.notifications.templates.test:write	{"name":"a","template":"x"}
 GET	/api/frontend/settings	member	-:shell
+DELETE	/api/plugin-proxy/{id}/{*path}	member	plugins.app:access
+GET	/api/plugin-proxy/{id}/{*path}	member	plugins.app:access
+PATCH	/api/plugin-proxy/{id}/{*path}	member	plugins.app:access
+POST	/api/plugin-proxy/{id}/{*path}	member	plugins.app:access
+PUT	/api/plugin-proxy/{id}/{*path}	member	plugins.app:access
 GET	/api/plugins	member	-:shell
 GET	/api/plugins/{id}/settings	member	-:shell
+POST	/api/plugins/upload	server	plugins:install
 POST	/api/plugins/{id}/install	server	plugins:install
+POST	/api/plugins/{id}/settings	admin	plugins:write
 POST	/api/plugins/{id}/uninstall	server	plugins:install
 GET	/api/access-control/roles	admin	roles:read
 POST	/api/access-control/roles	admin	roles:write
 DELETE	/api/access-control/roles/{uid}	admin	roles:delete
+POST	/api/access-control/roles/hard-reset	server	roles:write
 GET	/api/access-control/roles/{uid}	admin	roles:read
 PUT	/api/access-control/roles/{uid}	admin	roles:write
 GET	/api/access-control/roles/{uid}/assignments	admin	roles:read
@@ -44,6 +52,7 @@ POST	/api/admin/provisioning/access-control/reload	server	provisioning:reload
 POST	/api/admin/provisioning/alerting/reload	server	provisioning:reload
 POST	/api/admin/provisioning/dashboards/reload	server	provisioning:reload
 POST	/api/admin/provisioning/datasources/reload	server	provisioning:reload
+POST	/api/admin/provisioning/plugins/reload	server	provisioning:reload
 GET	/api/admin/settings	server	settings:read
 GET	/api/admin/stats	server	server.stats:read
 POST	/api/admin/users	server	users:create
@@ -428,6 +437,8 @@ PATCH	/apis/dashboard.grafana.app/v2beta1/namespaces/{namespace}/variables/{name
 DELETE	/apis/dashboard.grafana.app/v2beta1/namespaces/{namespace}/variables/{name}	member	variables:delete
 GET	/apis/rules.alerting.grafana.app/v0alpha1/namespaces/{namespace}/{kind}/{uid}	member	alert.rules:read
 GET	/api/ruler/grafana/api/v1/export/rules	member	alert.rules:read
+POST	/apis/historian.alerting.grafana.app/v0alpha1/namespaces/{namespace}/notifications/queryalerts	member	alert.instances:read	{"uuid":"1"}
+POST	/apis/historian.alerting.grafana.app/v0alpha1/namespaces/{namespace}/notification/query	member	alert.instances:read	{}
 GET	/apis/rules.alerting.grafana.app/v0alpha1/namespaces/{namespace}/{kind}	member	alert.rules:read
 POST	/apis/rules.alerting.grafana.app/v0alpha1/namespaces/{namespace}/searchAlertRules	member	alert.rules:read	{}
 POST	/apis/rules.alerting.grafana.app/v0alpha1/namespaces/{namespace}/searchRecordingRules	member	alert.rules:read	{}

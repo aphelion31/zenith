@@ -41,6 +41,8 @@ history	See firing alerts and their contact point	done	src/ui/alerting/firing.rs
 history	Start a silence from a firing alert	done	src/ui/alerting/firing.rs::page_of; test ui::alerting::tests::firing_alerts_are_listed_with_their_contact_point_and_can_be_silenced
 history	Permanently remove a deleted rule from its recovery list	todo	src/ui/alerting/versions.rs::restore_deleted restores entries; it has no permanent-delete action.
 history	Compare any two selected versions of a rule	todo	src/ui/alerting/versions.rs::of_rule shows changes from the previous version; it has no two-version selector.
+history	Group notification history counts by selected dimensions	done	src/alerting/historian.rs::query; test ui::alerting::tests::sent_notifications_are_listed_only_for_folders_one_may_see
+history	Query notification history beyond ten thousand attempts	done	src/alerting/historian.rs::query reads one row at a time; test ui::alerting::tests::sent_notifications_are_listed_only_for_folders_one_may_see
 history	Filter notification history by one alert rule	todo	src/ui/alerting/sent.rs::page_of filters receiver and outcome, not rule UID.
 silences	Create a label-matcher silence	done	src/ui/alerting/silences.rs::submit; test ui::alerting::tests::silences_are_created_changed_and_ended_with_plain_forms
 silences	Edit a silence	done	src/ui/alerting/silences.rs::submit; test ui::alerting::tests::silences_are_created_changed_and_ended_with_plain_forms
@@ -83,8 +85,8 @@ import	Import data-source rules into folders	done	src/ui/alerting/import.rs::imp
 import	Import Alertmanager receivers, routes and mute times	done	src/ui/alerting/import.rs::alertmanager; test ui::alerting::tests::an_alertmanager_configuration_is_added_next_to_what_exists
 import	Automatically synchronize Alertmanager configuration	done	src/alerting/alertmanager_sync.rs::sync; test alerting::alertmanager_sync::tests::the_settings_follow_the_alertmanager
 import	Promote an imported configuration to editable resources	done	src/alerting/convert.rs::promote; test alerting::convert::tests::an_imported_alertmanager_file_is_read_only_until_promoted
-import	Import Alertmanager inhibition rules	todo	src/alerting/convert/alertmanager.rs::read rejects nonempty inhibit_rules rather than importing them.
-import	Import conflicting receiver names without overwriting	todo	src/alerting/convert/alertmanager.rs::planned refuses name conflicts instead of renaming incoming resources.
+import	Import Alertmanager inhibition rules	done	src/alerting/convert/alertmanager.rs::inhibition; test alerting::convert::tests::an_alertmanager_file_brings_its_templates_rules_and_defaults
+import	Import conflicting receiver names without overwriting	done	src/alerting/convert/alertmanager.rs::free; test ui::alerting::tests::an_alertmanager_configuration_is_added_next_to_what_exists
 import	Review or revert a complete staged import	todo	src/alerting/convert.rs::promote removes provenance, but there is no staged-import review or whole-import revert page.
 export	Download an unsaved rule as YAML	done	src/ui/alerting/rule.rs::submit; test ui::alerting::tests::an_unsaved_rule_is_downloaded_and_not_stored
 export	Open links to alerting export files	done	src/ui/alerting/../alerting.rs; test ui::alerting::tests::the_export_page_links_every_file
@@ -97,7 +99,7 @@ setup	Edit an external Mimir Alertmanager configuration	done	src/ui/alerting/ext
 setup	Coordinate alert evaluations through Redis	todo	src/alerting/evaluator.rs::start claims evaluations through PostgreSQL; no Redis high-availability coordinator exists.
 setup	Coordinate alert evaluations through Memberlist	todo	src/alerting/evaluator.rs::start claims evaluations through PostgreSQL; no Memberlist coordinator exists.
 setup	Enable single-node alert evaluation mode	todo	src/alerting/evaluator.rs::start claims individual rules using PostgreSQL; it has no single-node election mode.
-setup	Assign folder-scoped silence permissions	todo	src/alerting/silences.rs::save requires an organization role; it does not accept folder-scoped silence grants.
+setup	Assign folder-scoped silence permissions	done	src/alerting/silences.rs::permit; folder edit permission or a custom role on folders:uid for silences of one rule; test access::tests::a_folder_scoped_role_silences_the_rules_of_that_folder_only
 setup	Assign per-contact-point notification permissions	todo	src/alerting/contact_points.rs::create checks organization role; it does not apply per-contact-point grants.
 evaluation	Evaluate each alert series independently	done	src/alerting/evaluator.rs::advance; test alerting::evaluator::tests::every_series_has_its_own_state
 evaluation	Apply a recovery threshold before resolving	done	src/alerting/evaluator.rs::advance; test alerting::evaluator::tests::a_firing_series_recovers_only_past_the_recovery_threshold
@@ -111,7 +113,7 @@ contacts	Construct a VictorOps notification	done	src/alerting/send.rs::victorops
 contacts	Construct an Alertmanager notification	done	src/alerting/send.rs::alertmanager; test alerting::send::tests::every_http_integration_builds_its_documented_request
 contacts	Construct an OnCall webhook notification	done	src/alerting/send.rs::oncall; test alerting::send::tests::every_http_integration_builds_its_documented_request
 contacts	Send a contact-point message to an SMTP server	done	src/alerting/send.rs::email; test alerting::send::tests::mail_reaches_an_smtp_server
-import	Import Alertmanager OAuth2 and TLS client settings	todo	src/alerting/convert/alertmanager.rs::sign_in accepts basic_auth and authorization only, and rejects OAuth2 or TLS settings.
-import	Import Alertmanager template files	todo	src/alerting/convert/alertmanager.rs::read imports receivers, intervals and routes, but rejects a templates section.
-import	Import global Alertmanager defaults	todo	src/alerting/convert/alertmanager.rs::read accepts SMTP global keys but ignores their values and rejects other global defaults rather than applying them to receivers.
-import	Import an Alertmanager receiver with no destination	todo	src/alerting/convert/alertmanager.rs::receiver rejects receivers that have no destinations.
+import	Import Alertmanager OAuth2 and TLS client settings	done	src/alerting/convert/alertmanager.rs::sign_in, inline certificates only; test alerting::convert::tests::an_alertmanager_file_brings_its_templates_rules_and_defaults
+import	Import Alertmanager template files	done	template_files of the conversion API; test alerting::convert::tests::an_alertmanager_file_brings_its_templates_rules_and_defaults
+import	Import global Alertmanager defaults	done	src/alerting/convert/alertmanager.rs::DEFAULTS, SMTP stays a server setting; test alerting::convert::tests::an_alertmanager_file_brings_its_templates_rules_and_defaults
+import	Import an Alertmanager receiver with no destination	done	Becomes the built in empty receiver; test alerting::convert::tests::an_alertmanager_file_brings_its_templates_rules_and_defaults
