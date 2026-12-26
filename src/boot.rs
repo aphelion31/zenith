@@ -1297,6 +1297,39 @@ mod tests {
     }
 
     #[sqlx::test]
+    async fn the_form_of_a_new_source_starts_from_the_stored_defaults(pool: PgPool) {
+        let read = async || call(&pool, "GET", "/bootdata", Some("user"), None).await.1["settings"].clone();
+        let settings = read().await;
+        assert_eq!(settings["defaultAllowRecordingRulesTargetAlertsUiToggle"], true);
+        assert_eq!(
+            settings["sqlConnectionLimits"],
+            json!({"connMaxLifetime":14400,"maxIdleConns":100,"maxOpenConns":100})
+        );
+        for (key, value) in [
+            (
+                "datasources.default_allow_recording_rules_target_alerts_ui_toggle",
+                "false",
+            ),
+            ("sql_datasources.max_open_conns_default", "7"),
+            ("sql_datasources.max_idle_conns_default", "3"),
+            ("sql_datasources.max_conn_lifetime_default", "60"),
+        ] {
+            sqlx::query("INSERT INTO server_setting (key, value) VALUES ($1, $2)")
+                .bind(key)
+                .bind(value)
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        let settings = read().await;
+        assert_eq!(settings["defaultAllowRecordingRulesTargetAlertsUiToggle"], false);
+        assert_eq!(
+            settings["sqlConnectionLimits"],
+            json!({"connMaxLifetime":60,"maxIdleConns":3,"maxOpenConns":7})
+        );
+    }
+
+    #[sqlx::test]
     async fn boot_user_matches_recorded_types_and_role_permissions(pool: PgPool) {
         // Custom roles are there without a license, so an Admin may hand them out.
         let roles = [
