@@ -46,11 +46,11 @@ jobs:
           sudo apt-get update && sudo apt-get install -y --no-install-recommends librsvg2-bin
           web/build.sh "$RUNNER_TEMP/web"
           web/typecheck.sh "$RUNNER_TEMP/web"
-      - name: Install the browser
-        run: |
-          npm install --no-save --no-package-lock playwright@1.57.0
-          npx playwright install --with-deps chromium
+      - name: Install the browser driver
+        timeout-minutes: 5
+        run: npm install --no-save --no-package-lock playwright@1.57.0
       - name: Install, use, update and remove the plugins
+        timeout-minutes: 10
         run: |
           mkdir -p plugin-browser
           ZENITH_FRONTEND="$RUNNER_TEMP/web/frontend" ./target/debug/zenith > plugin-browser/server.log 2>&1 &

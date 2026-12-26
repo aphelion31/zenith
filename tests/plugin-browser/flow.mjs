@@ -31,7 +31,8 @@ function zipped(kind, version) {
   return join(folder, '..', `${id}.zip`);
 }
 
-const browser = await chromium.launch();
+// The Chrome the runner already has, so nothing has to be downloaded.
+const browser = await chromium.launch({ channel: 'chrome' });
 const page = await browser.newPage({ baseURL: base });
 const console_ = [];
 page.on('console', (message) => console_.push(`${message.type()} ${message.text()}`));
