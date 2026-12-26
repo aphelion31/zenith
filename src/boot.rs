@@ -140,6 +140,18 @@ fn installed_plugins() -> Vec<Value> {
         .collect()
 }
 
+/// The plugins built in, one to a line: id, type and name, for `zenith plugins`.
+pub fn plugin_list() -> String {
+    let lines: Vec<String> = installed_plugins()
+        .iter()
+        .map(|plugin| {
+            let field = |key| plugin[key].as_str().unwrap_or_default();
+            format!("{}\t{}\t{}", field("id"), field("type"), field("name"))
+        })
+        .collect();
+    lines.join("\n")
+}
+
 async fn plugins(_me: Session, Query(query): Query<std::collections::HashMap<String, String>>) -> Json<Value> {
     let kind = query.get("type").map(String::as_str).unwrap_or_default();
     Json(json!(
@@ -524,7 +536,7 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
 pub(crate) fn feature_toggles() -> Value {
     let mut flags: Value =
         serde_json::from_str(include_str!("boot_features.json")).expect("valid bundled feature defaults");
-    // Orbit owns identity. Notification history, alert triage and cross-dashboard variables lack
+    // Orbit owns identity. Notification history and alert triage lack
     // their frontend APIs. The ruler does not filter, so the frontend must filter its own list.
     for name in [
         "enableSCIM",
@@ -532,7 +544,6 @@ pub(crate) fn feature_toggles() -> Value {
         "alertingTriage",
         "alertingUIUseBackendFilters",
         "alertingUIUseFullyCompatBackendFilters",
-        "grafana.dashboardGlobalVariables",
     ] {
         flags[name] = false.into();
     }
@@ -566,6 +577,12 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
             "Library panels",
             "library-panel",
             "/library-panels",
+        ),
+        node(
+            "dashboards/variables",
+            "Cross-dashboard variables",
+            "gf-variable",
+            "/dashboards/variables",
         ),
         node(
             "dashboards/public",
@@ -813,7 +830,6 @@ mod tests {
         ("drilldown", "drilldown plugins are not installed"),
         ("plugin-page-grafana-assistant-app", "assistant plugin is not installed"),
         ("profile/password", "Orbit owns authentication"),
-        ("dashboards/variables", "cross-dashboard variables API is unavailable"),
         ("profile/sessions", "Orbit owns sessions"),
         ("ldap", "Orbit owns authentication"),
         ("saml", "Orbit owns authentication"),
@@ -891,6 +907,16 @@ mod tests {
     }
 
     #[test]
+    fn the_command_line_lists_a_plugin_to_a_line() {
+        let list = plugin_list();
+        assert!(
+            list.lines().any(|line| line.starts_with("timeseries\tpanel\t")),
+            "{list}"
+        );
+        assert!(list.lines().all(|line| line.split('\t').count() == 3), "{list}");
+    }
+
+    #[test]
     fn plugin_catalog_preserves_upstream_metadata_and_resolves_modules() {
         let input = json!([
             {"id":"timeseries","name":"Time series","type":"panel","info":{"description":"upstream"}},
@@ -937,7 +963,7 @@ mod tests {
             assert!(!text.contains("grafana-pyroscope-app"));
             assert!(!text.contains("grafana-assistant-app"));
             assert!(!text.contains("profile/password"));
-            assert!(!text.contains("dashboards/variables"));
+            assert!(text.contains("dashboards/variables"));
         }
     }
 
@@ -1017,7 +1043,6 @@ mod tests {
             "alertingTriage",
             "alertingUIUseBackendFilters",
             "alertingUIUseFullyCompatBackendFilters",
-            "grafana.dashboardGlobalVariables",
         ] {
             expected_flags[name] = false.into();
         }

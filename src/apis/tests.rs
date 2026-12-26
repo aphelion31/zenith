@@ -5,6 +5,130 @@ use crate::tests::call;
 
 const ME: Option<&str> = Some("superadmin");
 const BOARDS: &str = "/apis/dashboard.grafana.app/v1/namespaces/default/dashboards";
+const VARIABLES: &str = "/apis/dashboard.grafana.app/v2beta1/namespaces/default/variables";
+
+#[sqlx::test]
+async fn shared_variables_are_resources_and_global_writes_require_admin(pool: PgPool) {
+    let input = json!({"apiVersion":"dashboard.grafana.app/v2beta1", "kind":"Variable",
+        "metadata":{}, "spec":{"kind":"CustomVariable","spec":{"name":"env","query":"dev,prod"}}});
+    assert_eq!(call(&pool, "POST", VARIABLES, None, Some(input.clone())).await.0, 401);
+    assert_eq!(
+        call(&pool, "POST", VARIABLES, Some("user"), Some(input.clone()))
+            .await
+            .0,
+        403
+    );
+    let made = ok(&pool, "POST", VARIABLES, input).await;
+    assert_eq!(made["metadata"]["name"], "env");
+    assert_eq!(made["spec"]["kind"], "CustomVariable");
+    let listed = call(&pool, "GET", VARIABLES, Some("user"), None).await;
+    assert_eq!(listed.0, 200);
+    assert_eq!(listed.1["items"][0]["spec"]["spec"]["query"], "dev,prod");
+    assert_eq!(
+        call(&pool, "GET", &format!("{VARIABLES}/env"), Some("user"), None)
+            .await
+            .0,
+        200
+    );
+    assert_eq!(
+        call(&pool, "DELETE", &format!("{VARIABLES}/env"), Some("user"), None)
+            .await
+            .0,
+        403
+    );
+    sqlx::query("UPDATE org_member SET role = $1 WHERE account_id = (SELECT id FROM account WHERE NOT is_admin)")
+        .bind("Editor")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let patch = json!({"spec":{"kind":"CustomVariable","spec":{"name":"env","query":"prod"}}});
+    assert_eq!(
+        call(
+            &pool,
+            "PATCH",
+            &format!("{VARIABLES}/env"),
+            Some("user"),
+            Some(patch.clone())
+        )
+        .await
+        .0,
+        403
+    );
+    sqlx::query("UPDATE org_member SET role = $1 WHERE account_id = (SELECT id FROM account WHERE NOT is_admin)")
+        .bind("Admin")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let changed = call(&pool, "PATCH", &format!("{VARIABLES}/env"), Some("user"), Some(patch)).await;
+    assert_eq!(changed.0, 200);
+    assert_eq!(changed.1["spec"]["spec"]["query"], "prod");
+    let duplicate = json!({"metadata":{},"spec":{"kind":"ConstantVariable","spec":{"name":"env"}}});
+    assert_eq!(
+        call(&pool, "POST", VARIABLES, Some("user"), Some(duplicate)).await.0,
+        409
+    );
+    let invalid = json!({"metadata":{},"spec":{"kind":"ConstantVariable","spec":{"name":"bad-name"}}});
+    assert_eq!(call(&pool, "POST", VARIABLES, Some("user"), Some(invalid)).await.0, 400);
+    assert_eq!(
+        call(&pool, "DELETE", &format!("{VARIABLES}/env"), Some("user"), None)
+            .await
+            .0,
+        200
+    );
+    assert_eq!(
+        call(&pool, "GET", &VARIABLES.replace("/default/", "/org-9/"), ME, None)
+            .await
+            .0,
+        403
+    );
+}
+
+#[sqlx::test]
+async fn shared_folder_variables_follow_folder_access(pool: PgPool) {
+    ok(
+        &pool,
+        "POST",
+        "/api/folders",
+        json!({"uid":"vars", "title":"Variables"}),
+    )
+    .await;
+    let input = json!({"metadata":{"annotations":{"grafana.app/folder":"vars"}},
+        "spec":{"kind":"ConstantVariable","spec":{"name":"region","query":"west"}}});
+    let created = ok(&pool, "POST", VARIABLES, input.clone()).await;
+    assert_eq!(created["metadata"]["name"], "region--vars");
+    assert_eq!(created["metadata"]["labels"]["grafana.app/folder"], "vars");
+    let global = ok(
+        &pool,
+        "GET",
+        &format!("{VARIABLES}?labelSelector=%21grafana.app%2Ffolder"),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(global["items"], json!([]));
+    let scoped = ok(
+        &pool,
+        "GET",
+        &format!("{VARIABLES}?labelSelector=grafana.app%2Ffolder%3Dvars"),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(scoped["items"].as_array().unwrap().len(), 1);
+    ok(&pool, "POST", "/api/folders/vars/permissions", json!({"items":[]})).await;
+    assert_eq!(
+        call(&pool, "GET", &format!("{VARIABLES}/region--vars"), Some("user"), None)
+            .await
+            .0,
+        404
+    );
+    let listed = call(&pool, "GET", VARIABLES, Some("user"), None).await.1;
+    assert_eq!(listed["items"], json!([]));
+    sqlx::query("UPDATE org_member SET role = $1 WHERE account_id = (SELECT id FROM account WHERE NOT is_admin)")
+        .bind("Editor")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(call(&pool, "POST", VARIABLES, Some("user"), Some(input)).await.0, 404);
+}
 
 async fn ok(pool: &PgPool, method: &str, path: &str, body: Value) -> Value {
     let body = (!body.is_null()).then_some(body);
@@ -134,6 +258,27 @@ async fn user_storage_and_names_belong_to_the_caller(pool: PgPool) {
     assert_eq!(call(&pool, "PATCH", &mine, ME, Some(patch)).await.0, 409);
     let other = format!("{base}/explore:999");
     assert_eq!(call(&pool, "GET", &other, ME, None).await.0, 404);
+
+    // Both signed-in users store the same service independently.
+    call(&pool, "GET", "/api/user", Some("user"), None).await;
+    let user_id: i64 = sqlx::query_scalar("SELECT id FROM account WHERE NOT is_admin LIMIT 1")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let theirs = format!("{base}/explore:{user_id}");
+    assert_eq!(call(&pool, "GET", &theirs, Some("user"), None).await.0, 404);
+    let input = json!({ "metadata": { "name": format!("explore:{user_id}") }, "spec": { "data": { "b": "private" } } });
+    assert_eq!(call(&pool, "POST", base, Some("user"), Some(input)).await.0, 201);
+    assert_eq!(
+        call(&pool, "GET", &theirs, Some("user"), None).await.1["spec"]["data"],
+        json!({"b": "private"})
+    );
+    assert_eq!(call(&pool, "GET", &mine, Some("user"), None).await.0, 404);
+    assert_eq!(call(&pool, "GET", &theirs, ME, None).await.0, 404);
+    assert_eq!(
+        call(&pool, "GET", &mine, ME, None).await.1["spec"]["data"],
+        json!({"b": "2", "c": "3"})
+    );
 
     let shown = format!("/apis/iam.grafana.app/v0alpha1/namespaces/default/display?key=user:{user}&key=user:999");
     let shown = ok(&pool, "GET", &shown, Value::Null).await;
