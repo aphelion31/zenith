@@ -84,7 +84,7 @@ async fn add(
 }
 
 pub(crate) async fn install(pool: &PgPool, policy: &Policy, id: &str, archive: &[u8]) -> Result<Value, Error> {
-    let refused = |why: String| Error::new(StatusCode::BAD_REQUEST, why);
+    let refused = |why: String| Error::owned(StatusCode::BAD_REQUEST, why);
     let found = package::read(archive).map_err(refused)?;
     if found.id != id {
         return Err(refused(format!("the archive holds {}, not {id}", found.id)));
