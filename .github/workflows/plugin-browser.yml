@@ -1,0 +1,68 @@
+# Purpose: Builds Zenith and its frontend, then installs a plugin and uses it in a real browser.
+# Caller: GitHub Actions, on ZTH-<n>/ci-stack-plugin* branches and by hand.
+# Dependencies: web/build.sh, tests/plugin-browser/flow.mjs.
+# Side effects: artifact storage on failure (3 days).
+name: plugin-browser
+
+on:
+  push:
+    branches: ["ZTH-*/ci-stack-plugin*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  flow:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: zenith
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      ZENITH_DATABASE_URL: postgres://postgres:zenith@127.0.0.1:5432/postgres
+      ZENITH_SSO_SECRET: ui-start-only-sso-secret-0000000000000000
+      ZENITH_SECRET_KEY: ui-start-only-secret-key-00000000000000000
+      ZENITH_UI: grafana
+      ZENITH_BIND: 127.0.0.1:3000
+      ZENITH_PLUGINS_ENABLED: 'true'
+      ZENITH_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: acme-hello-panel,acme-hello-app
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.13.0'
+      - name: Build Zenith
+        run: cargo build --locked
+      - name: Build the frontend
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends librsvg2-bin
+          web/build.sh "$RUNNER_TEMP/web"
+          web/typecheck.sh "$RUNNER_TEMP/web"
+      - name: Install the browser
+        run: |
+          npm install --no-save --no-package-lock playwright@1.57.0
+          npx playwright install --with-deps chromium
+      - name: Install, use, update and remove the plugins
+        run: |
+          mkdir -p plugin-browser
+          ZENITH_FRONTEND="$RUNNER_TEMP/web/frontend" ./target/debug/zenith > plugin-browser/server.log 2>&1 &
+          PREVIEW_SEED=0 python3 scripts/preview-proxy.py 3300 3000 superadmin > plugin-browser/proxy.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:3000/health >/dev/null && break
+            sleep 1
+          done
+          node tests/plugin-browser/flow.mjs
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: plugin-browser
+          path: plugin-browser/
+          retention-days: 3
