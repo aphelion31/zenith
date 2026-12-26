@@ -19,7 +19,7 @@ mod tree;
 use std::{
     collections::{BTreeMap, HashMap},
     io::Read as _,
-    sync::{LazyLock, Mutex},
+    sync::{Arc, LazyLock, Mutex},
     time::{Duration, Instant},
 };
 
