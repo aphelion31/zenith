@@ -403,7 +403,7 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         "GoogleAnalytics4SendManualPageViews":false,"analytics":{"enabled":false},"analyticsConsoleReporting":false,
         "annotationAppPlatformEnabled":false,"anonymousDeviceLimit":0,"anonymousEnabled":false,
         "applicationInsightsAutoRouteTracking":false,"applicationInsightsConnectionString":"","applicationInsightsEndpointUrl":"",
-        "authProxyEnabled":false,"autoAssignOrg":true,"awsAllowedAuthProviders":[],"awsAssumeRoleEnabled":true,
+        "authProxyEnabled":false,"autoAssignOrg":true,"awsAllowedAuthProviders":["keys"],"awsAssumeRoleEnabled":true,
         "awsPerDatasourceHTTPProxyEnabled":false,"azure":{"cloud":"AzureCloud"},"azureAuthEnabled":false,
         "caching":{"enabled":false,"cleanCacheEnabled":false,"defaultTTLMs":300000},
         "cloudMigrationEnabled":false,"cloudMigrationIsTarget":false,"cloudMigrationPollIntervalMs":2000
@@ -504,7 +504,11 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         result["unifiedAlerting"]["alertStateHistoryBackend"] = "noop".into();
         result["unifiedAlerting"]["stateHistory"]["backend"] = "noop".into();
     }
+    if let Some(providers) = crate::platform::stored(pool, "aws.allowed_auth_providers").await {
+        result["awsAllowedAuthProviders"] = providers.split(',').map(str::trim).collect::<Vec<_>>().into();
+    }
     for (key, pointer) in [
+        ("aws.assume_role_enabled", "/awsAssumeRoleEnabled"),
         ("recording_rules.enabled", "/unifiedAlerting/recordingRulesEnabled"),
         ("date_formats.use_browser_locale", "/dateFormats/useBrowserLocale"),
         ("explore.enabled", "/exploreEnabled"),
@@ -538,7 +542,9 @@ pub(crate) fn feature_toggles() -> Value {
         serde_json::from_str(include_str!("boot_features.json")).expect("valid bundled feature defaults");
     // Orbit owns identity. Notification history and alert triage lack
     // their frontend APIs. The ruler does not filter, so the frontend must filter its own list.
+    // The upstream feedback form is not a Zenith support channel.
     for name in [
+        "feedbackButton",
         "enableSCIM",
         "alertingNotificationHistory",
         "alertingTriage",
@@ -1040,6 +1046,7 @@ mod tests {
         assert_eq!(boot["user"]["permissions"], expected_permissions);
         let mut expected_flags = fixture["settings"]["featureToggles"].clone();
         for name in [
+            "feedbackButton",
             "enableSCIM",
             "alertingNotificationHistory",
             "alertingTriage",
@@ -1117,6 +1124,8 @@ mod tests {
     #[sqlx::test]
     async fn frontend_settings_follow_stored_server_settings(pool: PgPool) {
         for (key, value) in [
+            ("aws.allowed_auth_providers", "default, keys"),
+            ("aws.assume_role_enabled", "false"),
             ("dashboards.panel_series_limit", "42"),
             ("dashboards.min_refresh_interval", "1m"),
             ("unified_alerting.min_interval", "2m"),
@@ -1142,6 +1151,8 @@ mod tests {
         }
         for who in ["user", "superadmin"] {
             let settings = call(&pool, "GET", "/bootdata", Some(who), None).await.1["settings"].clone();
+            assert_eq!(settings["awsAllowedAuthProviders"], json!(["default", "keys"]));
+            assert_eq!(settings["awsAssumeRoleEnabled"], false);
             assert_eq!(settings["panelSeriesLimit"], 42);
             assert_eq!(settings["minRefreshInterval"], "1m");
             assert_eq!(settings["unifiedAlerting"]["minInterval"], "2m");
