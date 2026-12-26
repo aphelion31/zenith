@@ -50,7 +50,8 @@ pub struct Check {
 
 /// What the last scheduled run found, by org. Kept by this server only, so a restart forgets it
 /// until the next run.
-static LAST: LazyLock<Mutex<BTreeMap<i64, (String, Vec<Check>)>>> = LazyLock::new(Mutex::default);
+static LAST: LazyLock<Mutex<Runs>> = LazyLock::new(Mutex::default);
+type Runs = BTreeMap<i64, (String, Vec<Check>)>;
 
 /// When the last scheduled run of this org was, and what it found.
 pub fn last(org_id: i64) -> Option<(String, Vec<Check>)> {
