@@ -287,7 +287,7 @@ async fn a_route_adds_the_secret_and_keeps_its_role() {
     assert_eq!(found(&guarded, "admin/a%2fb%20"), Some((json!("admin"), "a%2fb%20")));
     // Encoded twice stays a name of its own.
     assert_eq!(found(&guarded, "%2561dmin"), Some((json!(""), "%2561dmin")));
-    for path in ["/admin", "%2fadmin", "a//admin", "a%2f/b"] {
+    for path in ["/admin", "%2fadmin", "a//admin", "a%2f/b", "admin%5cx"] {
         assert!(proxy::matching(&guarded, &get, path).is_err(), "{path}");
     }
     let (route, _) = proxy::matching(&routes, &get, "admin/x").unwrap().unwrap();

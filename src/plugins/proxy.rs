@@ -98,8 +98,9 @@ pub(crate) fn matching<'a, 'b>(
         return Ok(None);
     };
     let (path, ends) = decoded(raw);
-    // Some servers merge `//`, which would turn one folder into another after it was checked.
-    if path.starts_with(b"/") || path.windows(2).any(|two| two == b"//") {
+    // Some servers merge `//` or read `\\` as `/`, which would turn one folder into another after
+    // it was checked.
+    if path.starts_with(b"/") || path.contains(&b'\\') || path.windows(2).any(|two| two == b"//") {
         return Err(refused(StatusCode::BAD_REQUEST, "The path has an empty segment"));
     }
     Ok(routes.iter().find_map(|route| {
