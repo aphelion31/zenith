@@ -49,6 +49,31 @@ fn one<'a>(params: &'a [(String, String)], name: &str) -> Option<&'a str> {
     all(params, name).first().copied()
 }
 
+fn rule_matcher(text: &str) -> Option<Matcher> {
+    if !text.trim_start().starts_with('{') {
+        return Matcher::parse(text);
+    }
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Input {
+        name: String,
+        value: String,
+        is_regex: bool,
+        is_equal: bool,
+    }
+    let input: Input = serde_json::from_str(text).ok()?;
+    if input.name.trim().is_empty() {
+        return None;
+    }
+    let operator = match (input.is_equal, input.is_regex) {
+        (true, false) => "=",
+        (false, false) => "!=",
+        (true, true) => "=~",
+        (false, true) => "!~",
+    };
+    Matcher::new(&input.name, operator, &input.value)
+}
+
 #[derive(Deserialize)]
 struct Instance {
     labels: Labels,
@@ -232,7 +257,7 @@ impl Row {
 /// Rules with their state, by group.
 pub async fn rules(me: Session, Shared(pool): Shared<PgPool>, Params(params): Pairs) -> Result<Json<Value>, Error> {
     let mut rows = load(&pool, &me).await?;
-    let matchers: Option<Vec<Matcher>> = all(&params, "rule_matcher").into_iter().map(Matcher::parse).collect();
+    let matchers: Option<Vec<Matcher>> = all(&params, "rule_matcher").into_iter().map(rule_matcher).collect();
     let matchers = matchers.ok_or_else(|| Error::new(StatusCode::BAD_REQUEST, "A rule matcher is invalid"))?;
     rows.retain(|row| row.wanted(&params) && matchers.iter().all(|matcher| matcher.accepts(&row.spec.labels)));
     let limit = |name| one(&params, name).and_then(|v| v.parse::<usize>().ok());
