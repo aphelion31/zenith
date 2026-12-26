@@ -60,12 +60,12 @@ live	Reject a WebSocket from another origin	done	src/live.rs::connect; test live
 security	Send a webhook when a service token is exposed	done	src/access/leaks.rs, test access::leaks::tests::an_exposed_token_is_revoked_and_told (stub scanning service)
 security	Use a HashiCorp Vault key to encrypt database credentials	done	src/data/wrapping.rs, test data::wrapping::tests::every_provider_opens_what_it_sealed (HTTP stubs only, not tried against the service); zenith rotate-data-key
 security	Rotate an encrypted data key without replacing the root key	done	src/data/wrapping.rs, test data::wrapping::tests::every_provider_opens_what_it_sealed (HTTP stubs only, not tried against the service); zenith rotate-data-key
-admin	View the server version from the command line	todo	src/platform.rs::USAGE lists serve, migrate, create-org, set-role and rotate-key; it has no version command.
-admin	List installed plugins from the command line	todo	src/platform.rs::command handles organization commands, and src/main.rs links built-in modules without a plugin registry.
+admin	View the server version from the command line	done	src/main.rs `zenith version`, src/platform.rs::version
+admin	List installed plugins from the command line	done	src/main.rs `zenith plugins`; test boot::tests::the_command_line_lists_a_plugin_to_a_line. All are built in, none is installed or removed.
 provision	Reload provisioned data sources without restarting	done	src/provision.rs::reload_datasources; test provision::tests::data_sources_are_applied_once_updated_on_change_and_never_removed
 provision	Reload provisioned dashboards without restarting	done	src/provision.rs::reload_dashboards; test provision::tests::dashboards_are_loaded_into_their_folder
 provision	Preserve manually created resources during provisioning	done	src/provision.rs::data_source; test provision::tests::an_object_made_by_hand_is_left_alone
-live	Stream Telegraf line protocol as parsed metric frames	todo	src/live.rs::push publishes non-JSON request bodies as text; it does not parse Influx line protocol into data frames.
+live	Stream Telegraf line protocol as parsed metric frames	done	src/live/lines.rs, src/live.rs::push and ::push_socket; test live::tests::line_protocol_reaches_a_panel_as_frames and ::line_protocol_is_taken_over_a_socket_from_editors_only
 live	Subscribe to data source plugin live channels	done	src/live/plugin.rs, the TestData streams `plugin/testdata/*`; test live::tests::a_data_source_stream_sends_readings. No other built-in source has live channels, Loki tail is not streamed.
 live	Relay live updates across nodes using Redis	todo	src/live.rs::Hub::listen relays through PostgreSQL notifications; it has no Redis live engine.
 security	Block configured hostnames for all outgoing requests	done	src/data/egress.rs, tests data::egress::tests and data::tests::denied_hosts_and_listed_headers_apply_to_data_sources
