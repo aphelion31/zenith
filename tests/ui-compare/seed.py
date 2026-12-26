@@ -38,7 +38,7 @@ def main():
     })
     request('POST', '/api/datasources', {
         'name': 'Comparison Prometheus', 'uid': 'compare-prometheus', 'type': 'prometheus',
-        'access': 'proxy', 'url': 'http://prometheus:9090',
+        'access': 'proxy', 'url': os.environ.get('PROMETHEUS_URL', 'http://prometheus:9090'),
     })
     request('POST', '/api/v1/provisioning/contact-points', {
         'uid': 'compare-contact', 'name': 'Comparison contact', 'type': 'email',

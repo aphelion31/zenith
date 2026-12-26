@@ -362,7 +362,6 @@ pub fn version_two(board: &Value) -> Value {
     for key in [
         "description",
         "tags",
-        "editable",
         "links",
         "liveNow",
         "hideControlsInKiosk",
@@ -370,6 +369,8 @@ pub fn version_two(board: &Value) -> Value {
     ] {
         keep(&mut spec, key, &board[key]);
     }
+    // Classic dashboards without the field are editable.
+    spec["editable"] = json!(board["editable"].as_bool().unwrap_or(true));
     spec["cursorSync"] = json!(match board["graphTooltip"].as_u64() {
         Some(1) => "Crosshair",
         Some(2) => "Tooltip",
