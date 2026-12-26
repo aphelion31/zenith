@@ -110,7 +110,6 @@ async function sectioned(page, uid) {
 // profile of the whole measurement is kept to say where the time goes.
 const timings = [];
 async function timeEditor(page) {
-  const side = servers.findIndex((server) => page.context().pages().includes(page) && server === new URL(page.url()).origin);
   const session = await page.context().newCDPSession(page);
   await session.send('Profiler.enable');
   await session.send('Profiler.start');
@@ -128,6 +127,7 @@ async function timeEditor(page) {
     page.off('request', count);
   }
   const { profile } = await session.send('Profiler.stop');
+  const side = servers.indexOf(new URL(page.url()).origin);
   await writeFile(`${output}/editor-${side}.cpuprofile`, JSON.stringify(profile));
   timings.push(`${side === 0 ? 'Reference' : 'Zenith'}: ${runs.join('; ')}`);
 }
