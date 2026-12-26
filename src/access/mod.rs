@@ -143,7 +143,7 @@ async fn delete_account(tx: &mut PgConnection, id: i64) -> Result<(), Error> {
 
 /// Lets an org Admin through, and anyone holding `action` through a custom role.
 // ponytail: only reads honour custom roles here, so a role can never be used to gain more access.
-async fn require(me: &Session, pool: &PgPool, action: &str) -> Result<(), Error> {
+pub(crate) async fn require(me: &Session, pool: &PgPool, action: &str) -> Result<(), Error> {
     if me.require_org_admin().is_ok() || granted(me, pool, action, "").await? {
         return Ok(());
     }

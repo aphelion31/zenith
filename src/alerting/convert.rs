@@ -43,6 +43,7 @@ async fn import_alertmanager(
     headers: HeaderMap,
     body: Bytes,
 ) -> Result<(StatusCode, Json<Value>), Error> {
+    crate::access::require(&me, &pool, "alert.notifications:write").await?;
     let sent = document(&pool, &body).await?;
     if sent["template_files"]
         .as_object()
@@ -90,7 +91,7 @@ async fn promote(
     State(pool): State<PgPool>,
     Path(identifier): Path<String>,
 ) -> Result<(StatusCode, Json<Value>), Error> {
-    me.require_editor()?;
+    crate::access::require(&me, &pool, "alert.notifications:write").await?;
     let done = sqlx::query(
         "DELETE FROM alert_provenance WHERE org_id = $1 AND source = $2 AND provenance = 'converted_prometheus'",
     )

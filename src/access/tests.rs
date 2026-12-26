@@ -1179,3 +1179,53 @@ async fn a_custom_role_lets_a_viewer_manage_silences_and_nothing_more(pool: PgPo
     assert!(said["message"].as_str().unwrap().contains("basic role"), "{said}");
     assert_eq!(status(&pool, "POST", points, USER, point).await, 403);
 }
+
+#[sqlx::test]
+async fn an_editor_changes_only_the_data_source_they_were_given(pool: PgPool) {
+    let id = viewer(&pool).await;
+    sqlx::query("UPDATE org_member SET role = 'Editor' WHERE account_id = $1")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let source =
+        json!({ "uid": "one", "name": "one", "type": "prometheus", "url": "http://127.0.0.1:1", "access": "proxy" });
+    assert_eq!(
+        status(&pool, "POST", "/api/datasources", USER, source.clone()).await,
+        403
+    );
+    root(&pool, "POST", "/api/datasources", source.clone()).await;
+    let one = "/api/datasources/uid/one";
+    let correlations = "/api/datasources/uid/one/correlations";
+    let link = json!({ "label": "l", "type": "query", "targetUID": "one", "config": { "field": "f", "target": {} } });
+    assert_eq!(status(&pool, "PUT", one, USER, source.clone()).await, 403);
+    assert_eq!(status(&pool, "DELETE", one, USER, Value::Null).await, 403);
+    assert_eq!(status(&pool, "POST", correlations, USER, link.clone()).await, 403);
+    let (_, shown) = call(&pool, "GET", "/api/datasources/uid/one?accesscontrol=true", USER, None).await;
+    assert!(shown["accessControl"]["datasources:write"].is_null(), "{shown}");
+    assert_eq!(
+        status(&pool, "GET", "/api/org/preferences", USER, Value::Null).await,
+        403
+    );
+    // What an Editor keeps.
+    assert_eq!(
+        status(&pool, "GET", "/api/v1/provisioning/policies", USER, Value::Null).await,
+        200
+    );
+
+    let row: i64 = sqlx::query_scalar("SELECT id FROM data_source WHERE uid = 'one'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO resource_acl (org_id, kind, resource_id, account_id, permission)
+         SELECT org_id, 'datasources', $1, $2, 2 FROM data_source WHERE id = $1",
+    )
+    .bind(row)
+    .bind(id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert_eq!(status(&pool, "POST", correlations, USER, link).await, 200);
+    assert_eq!(status(&pool, "PUT", one, USER, source).await, 200);
+}
