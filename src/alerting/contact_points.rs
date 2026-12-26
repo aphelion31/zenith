@@ -262,7 +262,9 @@ pub async fn create(
     State(pool): State<PgPool>,
     Json(mut point): Json<ContactPoint>,
 ) -> Result<(StatusCode, Json<Value>), Error> {
-    crate::access::editor_or(&me, &pool, "alert.notifications:write").await?;
+    if !every(&me, &pool).await?.0 {
+        return Err(refused());
+    }
     allowed(&pool, &point.kind).await?;
     if !valid_uid(&point.uid) {
         return Err(Error::new(
@@ -338,8 +340,14 @@ pub async fn update(
     Path(uid): Path<String>,
     Json(point): Json<ContactPoint>,
 ) -> Result<(StatusCode, Json<Value>), Error> {
-    crate::access::editor_or(&me, &pool, "alert.notifications:write").await?;
     let old = find(&pool, me.org_id, &uid).await?;
+    // Renaming could put the integration into a contact point of someone else.
+    if !permit(&me, &pool, &old.name).await? && old.name != point.name {
+        return Err(Error::new(
+            StatusCode::FORBIDDEN,
+            "You may not rename this contact point",
+        ));
+    }
     allowed(&pool, &point.kind).await?;
     if old.name != point.name {
         keep_routed(&pool, me.org_id, &uid, &old.name).await?;
@@ -375,8 +383,8 @@ pub async fn update(
 }
 
 pub async fn remove(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<StatusCode, Error> {
-    crate::access::editor_or(&me, &pool, "alert.notifications:write").await?;
     let old = find(&pool, me.org_id, &uid).await?;
+    permit(&me, &pool, &old.name).await?;
     keep_routed(&pool, me.org_id, &uid, &old.name).await?;
     sqlx::query("DELETE FROM contact_point WHERE org_id = $1 AND uid = $2")
         .bind(me.org_id)
@@ -384,6 +392,59 @@ pub async fn remove(me: Session, State(pool): State<PgPool>, Path(uid): Path<Str
         .execute(&pool)
         .await?;
     Ok(StatusCode::ACCEPTED)
+}
+
+/// Whether the session may change every contact point, by its org role unless that was taken from
+/// it, or by a custom role. Also whether its role lost it.
+async fn every(me: &Session, pool: &PgPool) -> Result<(bool, bool), Error> {
+    const WRITE: &str = "alert.notifications:write";
+    let lost: bool = sqlx::query_scalar("SELECT role_removed($1, $2, $3, ARRAY[$4])")
+        .bind(me.org_id)
+        .bind(&me.org_role)
+        .bind(me.account_id)
+        .bind(WRITE)
+        .fetch_one(pool)
+        .await?;
+    let by_role = !lost && me.require_editor().is_ok();
+    Ok((by_role || crate::access::granted(me, pool, WRITE, "").await?, lost))
+}
+
+/// What the session may do with one contact point: 0 nothing, 2 change it, 4 also say who may. The
+/// org role or a custom role gives that for all of them, a permission on the contact point for one.
+pub(crate) async fn level(me: &Session, pool: &PgPool, name: &str) -> Result<i32, Error> {
+    let (all, lost) = every(me, pool).await?;
+    let admin = me.org_role == "Admin";
+    if admin && !lost {
+        return Ok(4);
+    }
+    // An Admin who lost it keeps only what names them or their teams.
+    let role = if admin { "" } else { me.org_role.as_str() };
+    let own: Option<i32> = sqlx::query_scalar(
+        "SELECT resource_level(org_id, 'receivers', id, $3, $4) FROM receiver_resource
+         WHERE org_id = $1 AND name = $2",
+    )
+    .bind(me.org_id)
+    .bind(name)
+    .bind(me.account_id)
+    .bind(role)
+    .fetch_optional(pool)
+    .await?;
+    Ok(own.unwrap_or(0).max(if all { 2 } else { 0 }))
+}
+
+fn refused() -> Error {
+    Error::new(StatusCode::FORBIDDEN, "You may not change this contact point")
+}
+
+/// Refuses unless the session may change this contact point. Says whether it may change any.
+async fn permit(me: &Session, pool: &PgPool, name: &str) -> Result<bool, Error> {
+    if every(me, pool).await?.0 {
+        return Ok(true);
+    }
+    if level(me, pool, name).await? >= 2 {
+        return Ok(false);
+    }
+    Err(refused())
 }
 
 /// The integrations of every receiver by name, as the pages of the frontend read them: a credential
@@ -507,7 +568,17 @@ pub async fn save_receiver(
     title: &str,
     integrations: Vec<Integration>,
 ) -> Result<(), Error> {
-    crate::access::editor_or(me, pool, "alert.notifications:write").await?;
+    match old {
+        Some(old) if !permit(me, pool, old).await? && old != title => {
+            return Err(Error::new(
+                StatusCode::FORBIDDEN,
+                "You may not rename this contact point",
+            ));
+        }
+        Some(_) => {}
+        None if !every(me, pool).await?.0 => return Err(refused()),
+        None => {}
+    }
     let all = rows(pool, me.org_id).await?;
     let before: Vec<&Row> = all.iter().filter(|row| Some(row.name.as_str()) == old).collect();
     if old.is_some() && before.is_empty() {
@@ -562,6 +633,13 @@ pub async fn save_receiver(
         .await?;
     }
     if let Some(old) = old.filter(|old| *old != title) {
+        // The permissions follow the new name.
+        sqlx::query("UPDATE receiver_resource SET name = $3 WHERE org_id = $1 AND name = $2")
+            .bind(me.org_id)
+            .bind(old)
+            .bind(title)
+            .execute(&mut *tx)
+            .await?;
         super::policies::rewrite(&mut tx, me.org_id, |policy| {
             if policy.receiver == old {
                 policy.receiver = title.to_owned();
@@ -583,7 +661,7 @@ pub async fn save_receiver(
 }
 
 pub async fn remove_receiver(me: &Session, pool: &PgPool, title: &str) -> Result<(), Error> {
-    crate::access::editor_or(me, pool, "alert.notifications:write").await?;
+    permit(me, pool, title).await?;
     if routed(pool, me.org_id, title).await? {
         return Err(IN_USE);
     }
@@ -604,8 +682,12 @@ pub async fn try_out(
     integration: Integration,
     note: &Notification,
 ) -> Result<Result<(), String>, Error> {
-    crate::access::editor_or(me, pool, "alert.notifications:write").await?;
-    let was = find(pool, me.org_id, &integration.uid).await.ok();
+    let any = permit(me, pool, receiver).await?;
+    // Without the right to all of them, only the credentials of this one are used.
+    let was = find(pool, me.org_id, &integration.uid)
+        .await
+        .ok()
+        .filter(|row| any || row.name == receiver);
     let uid = was.as_ref().map(|row| row.uid.clone()).unwrap_or_default();
     let point = integration.point(uid, receiver);
     let (mut settings, secrets) = prepare(me, pool, was.as_ref(), &point).await?;

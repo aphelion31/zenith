@@ -1,10 +1,12 @@
-//! Permissions on one object: folders, dashboards, data sources, teams and service accounts.
+//! Permissions on one object: folders, dashboards, data sources, teams, service accounts and
+//! contact points.
 
 use axum::{
     Json, Router,
     extract::{Path, State},
     routing::{get, post},
 };
+use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -31,6 +33,7 @@ enum Kind {
     DataSources,
     Teams,
     ServiceAccounts,
+    Receivers,
 }
 
 impl Kind {
@@ -41,6 +44,7 @@ impl Kind {
             "datasources" => Ok(Self::DataSources),
             "teams" => Ok(Self::Teams),
             "serviceaccounts" => Ok(Self::ServiceAccounts),
+            "receivers" => Ok(Self::Receivers),
             _ => Err(not_found("Unknown resource")),
         }
     }
@@ -52,13 +56,14 @@ impl Kind {
             Self::DataSources => "datasources",
             Self::Teams => "teams",
             Self::ServiceAccounts => "serviceaccounts",
+            Self::Receivers => "receivers",
         }
     }
 
     /// Permission names and their levels, lowest first.
     fn levels(self) -> &'static [(&'static str, i32)] {
         match self {
-            Self::Folders | Self::Dashboards => &[("View", 1), ("Edit", 2), ("Admin", 4)],
+            Self::Folders | Self::Dashboards | Self::Receivers => &[("View", 1), ("Edit", 2), ("Admin", 4)],
             Self::DataSources => &[("Query", 1), ("Edit", 2), ("Admin", 4)],
             Self::Teams => &[("Member", 0), ("Admin", 4)],
             Self::ServiceAccounts => &[("Edit", 2), ("Admin", 4)],
@@ -68,7 +73,7 @@ impl Kind {
     /// What everyone holds while nothing was set.
     fn defaults(self) -> Vec<Grant> {
         match self {
-            Self::Folders | Self::Dashboards | Self::DataSources => {
+            Self::Folders | Self::Dashboards | Self::DataSources | Self::Receivers => {
                 vec![Grant::role("Viewer", 1), Grant::role("Editor", 2)]
             }
             Self::Teams | Self::ServiceAccounts => Vec::new(),
@@ -118,6 +123,27 @@ async fn target(pool: &PgPool, me: &Session, resource: &str, id: &str) -> Result
     let kind = Kind::parse(resource)?;
     let mut folder = None;
     let row = match kind {
+        Kind::Receivers => {
+            // Named as the resource of the frontend is: the name of the contact point, encoded.
+            let name = URL_SAFE_NO_PAD
+                .decode(id)
+                .ok()
+                .and_then(|name| String::from_utf8(name).ok())
+                .ok_or(not_found("Not found"))?;
+            if crate::alerting::contact_points::level(me, pool, &name).await? < 4 {
+                me.require_org_admin()?;
+            }
+            sqlx::query_scalar(
+                "INSERT INTO receiver_resource (org_id, name) SELECT $1, $2
+                 WHERE EXISTS (SELECT 1 FROM contact_point WHERE org_id = $1 AND name = $2)
+                 ON CONFLICT (org_id, name) DO UPDATE SET name = excluded.name RETURNING id",
+            )
+            .bind(me.org_id)
+            .bind(name)
+            .fetch_optional(pool)
+            .await?
+            .ok_or(not_found("Not found"))?
+        }
         Kind::Folders => {
             let mut conn = pool.acquire().await?;
             dashboards::require_folder(&mut conn, me, id, dashboards::ADMIN).await?
@@ -191,7 +217,7 @@ async fn own(pool: &PgPool, me: &Session, target: &Target) -> Result<Option<Vec<
             .fetch_all(pool)
             .await?,
         ),
-        Kind::DataSources | Kind::ServiceAccounts => {
+        Kind::DataSources | Kind::ServiceAccounts | Kind::Receivers => {
             let rows: Vec<Grant> = sqlx::query_as(
                 "SELECT permission, builtin, team_id, account_id AS user_id FROM resource_acl
                  WHERE org_id = $1 AND kind = $2 AND resource_id = $3",
@@ -228,7 +254,10 @@ async fn description(_: Session, Path(resource): Path<String>) -> Result<Json<Va
     let kind = Kind::parse(&resource)?;
     let teams = kind != Kind::Teams;
     let names: Vec<&str> = kind.levels().iter().map(|level| level.0).collect();
-    let builtin = matches!(kind, Kind::Folders | Kind::Dashboards | Kind::DataSources);
+    let builtin = matches!(
+        kind,
+        Kind::Folders | Kind::Dashboards | Kind::DataSources | Kind::Receivers
+    );
     Ok(Json(json!({
         "assignments": { "users": true, "serviceAccounts": teams, "teams": teams, "builtInRoles": builtin },
         "permissions": names,
@@ -411,7 +440,7 @@ async fn apply(pool: &PgPool, me: &Session, target: Target, changes: Vec<Change>
                     .await?;
             }
         }
-        Kind::DataSources | Kind::ServiceAccounts => {
+        Kind::DataSources | Kind::ServiceAccounts | Kind::Receivers => {
             sqlx::query("DELETE FROM resource_acl WHERE org_id = $1 AND kind = $2 AND resource_id = $3")
                 .bind(me.org_id)
                 .bind(kind.name())
@@ -420,7 +449,7 @@ async fn apply(pool: &PgPool, me: &Session, target: Target, changes: Vec<Change>
                 .await?;
             // An entry for the Admin role changes nothing but keeps an emptied list from
             // falling back to the defaults.
-            if list.is_empty() && kind == Kind::DataSources {
+            if list.is_empty() && matches!(kind, Kind::DataSources | Kind::Receivers) {
                 list.push(Grant::role("Admin", 4));
             }
             for grant in &list {
