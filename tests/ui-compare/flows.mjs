@@ -28,7 +28,7 @@ const button = (page, name) => page.getByRole('button', { name, exact: true });
 const flows = {
   async 'edit panel and save dashboard'(page) {
     await page.goto('/d/compare-dashboard/comparison-dashboard?editPanel=1');
-    const title = page.locator('#PanelFrameTitle, input[value="Fixed data"]').first();
+    const title = page.getByTestId('data-testid Panel editor option pane field input Title').locator('input').or(page.locator('input[value="Fixed data"]')).first();
     await title.fill('Edited data');
     await title.blur();
     await page.getByRole('button', { name: /^Save( dashboard)?$/ }).first().click();
@@ -64,7 +64,7 @@ const flows = {
   },
   async 'create a folder'(page) {
     await page.goto('/dashboards');
-    await button(page, 'New').click();
+    await page.getByTestId('data-testid CreateNewButton New button').click();
     await page.getByRole('menuitem', { name: 'New folder' }).click();
     await page.locator('input[name="folderName"]').fill('Flow folder');
     await button(page, 'Create').click();
@@ -73,9 +73,11 @@ const flows = {
   },
   async 'grant a team access to a folder'(page) {
     await json(page, '/api/teams', { method: 'POST', data: { name: 'Flow team' } });
-    await page.goto('/dashboards/f/compare-folder/permissions');
+    await page.goto('/dashboards/f/compare-folder');
+    await page.getByRole('button', { name: 'Folder actions' }).click();
+    await page.getByRole('menuitem', { name: 'Manage permissions' }).click();
     await page.getByRole('button', { name: /Add( a)? permission/i }).click();
-    await page.getByRole('combobox', { name: /Role to add permission to|Add permission for/i }).first().click();
+    await page.getByRole('combobox', { name: 'Role to add new permission to' }).first().click();
     await page.getByRole('option', { name: 'Team' }).click();
     await page.getByTestId('team-picker').click();
     await page.getByText('Flow team', { exact: true }).last().click();

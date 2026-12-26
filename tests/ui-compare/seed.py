@@ -19,6 +19,8 @@ def request(method, path, body):
     req = urllib.request.Request(BASE + path, data=data, method=method, headers={
         'Authorization': 'Basic ' + AUTH,
         'Content-Type': 'application/json',
+        # A provisioned rule is read only in the interface, and the flows edit this one.
+        'X-Disable-Provenance': 'true',
     })
     try:
         with urllib.request.urlopen(req, timeout=30) as response:
