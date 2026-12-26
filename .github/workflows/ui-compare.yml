@@ -68,6 +68,10 @@ jobs:
           PROMETHEUS_URL=http://127.0.0.1:9090 python3 tests/ui-compare/seed.py http://127.0.0.1:3300 > ui-comparison/seed-zenith.log 2>&1 || true
       - name: Compare routes
         run: node tests/ui-compare/compare.mjs
+      # After the pictures, because the flows change the seeded data.
+      - name: Run user flows
+        if: always()
+        run: node tests/ui-compare/flows.mjs
       - name: Upload comparison report
         if: always()
         uses: actions/upload-artifact@v4
