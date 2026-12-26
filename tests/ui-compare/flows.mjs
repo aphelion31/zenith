@@ -60,7 +60,7 @@ const flows = {
     // The dashboard offers to save a legend color only while the panel is edited.
     await page.goto('/d/flow-color?editPanel=1');
     await page.getByRole('button', { name: 'Edit color for low' }).click();
-    await page.getByRole('button', { name: /^red color$/i }).click();
+    await page.getByRole('button', { name: /^red color$/i }).last().click();
     await page.keyboard.press('Escape');
     await save(page);
     await until(async () => JSON.stringify((await stored(page, 'flow-color')).panels[0].fieldConfig?.overrides ?? [])
