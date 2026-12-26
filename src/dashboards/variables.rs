@@ -247,6 +247,10 @@ async fn promote(me: Session, State(pool): State<PgPool>, Json(new): Json<Promot
     let (mut found, _) = scan(&pool, &me).await?;
     let cluster = found.remove(&new.cluster_id).ok_or(not_found(MISSING))?;
     let folder = new.folder_uid.as_deref().or(cluster.folder()).unwrap_or_default();
+    // A variable of the whole org is an Admin's, one of a folder its editors'.
+    if folder.is_empty() {
+        me.require_org_admin()?;
+    }
     let uid = format!("v-{}", new.cluster_id);
     let action = element(&pool, &me, &uid, &cluster.spec, folder).await?;
 

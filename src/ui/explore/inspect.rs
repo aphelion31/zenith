@@ -145,7 +145,7 @@ fn shown(values: &Values, i: usize, formatted: bool, zone: chrono_tz::Tz) -> Str
         },
         Values::Text(v) => v.get(i).cloned().flatten().unwrap_or_default(),
         Values::Bool(v) => v.get(i).copied().flatten().map_or_else(String::new, |b| b.to_string()),
-        Values::Nested(v) => v.get(i).map_or_else(String::new, Value::to_string),
+        Values::Json(v) | Values::Nested(v) => v.get(i).map_or_else(String::new, Value::to_string),
     }
 }
 

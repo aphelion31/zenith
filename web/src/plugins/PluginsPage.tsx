@@ -1,5 +1,5 @@
 // Purpose: The plugins installed from a ZIP: adding, turning an app on for this org, removing.
-// Caller: the route /plugins.
+// Caller: the route /plugins, patched into upstream's in place of its catalogue.
 // Dependencies: upstream's page frame, /api/plugins.
 // Side effects: installs and removes plugins, changes their settings. Reloads the page after each,
 // as the frontend reads its plugins when it starts.

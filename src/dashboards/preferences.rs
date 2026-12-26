@@ -19,7 +19,7 @@ const ORG: i64 = 0;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/user/preferences", get(mine).put(put_mine).patch(patch_mine))
-        .route("/api/org/preferences", get(org).put(put_org).patch(patch_org))
+        .route("/api/org/preferences", get(shown_org).put(put_org).patch(patch_org))
         .route("/api/teams/{id}/preferences", get(team).put(put_team).patch(patch_team))
 }
 
@@ -127,6 +127,12 @@ pub(crate) async fn patch_mine(
 
 pub(crate) async fn org(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
     read(&pool, me.org_id, ORG).await
+}
+
+/// The page of the org's preferences is its Admins'. Inside, every page takes them as its defaults.
+async fn shown_org(me: Session, pool: State<PgPool>) -> Result<Json<Value>, Error> {
+    require_org_admin(&me)?;
+    org(me, pool).await
 }
 
 async fn put_org(me: Session, State(pool): State<PgPool>, Json(new): Json<Preferences>) -> Result<Json<Value>, Error> {

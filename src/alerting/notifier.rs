@@ -490,6 +490,7 @@ where
         return Ok(());
     }
     let receiver = note.receiver.clone();
+    let started = std::time::Instant::now();
     let outcome = tokio::time::timeout(
         TIMEOUT,
         deliver(stored.org_id, stored.integration.clone(), note.clone()),
@@ -498,7 +499,23 @@ where
     .unwrap_or_else(|_| Err("The contact point did not answer in time".into()));
     let error = outcome.as_ref().err().map_or("", String::as_str);
     // The message is out by now: failing here would send it again.
-    if let Err(problem) = deliveries::record(pool, stored.org_id, &stored.integration, &note, now, error).await {
+    let duration_ns = i64::try_from(started.elapsed().as_nanos()).unwrap_or(i64::MAX);
+    let finished = now + chrono::TimeDelta::nanoseconds(duration_ns);
+    if let Err(problem) = deliveries::record(
+        pool,
+        stored.org_id,
+        &stored.integration,
+        &note,
+        finished,
+        error,
+        deliveries::Attempt {
+            group_key: &stored.key,
+            duration_ns,
+            retry: stored.attempts > 0,
+        },
+    )
+    .await
+    {
         tracing::warn!(error = %problem, "notification history was not stored");
     }
     if let Err(problem) = deliveries::push(pool, stored.org_id, &stored.integration, &note, now, error).await {
@@ -622,6 +639,19 @@ mod tests {
     }
 
     #[sqlx::test]
+    async fn an_org_without_a_saved_tree_tells_nobody_and_does_not_fail(pool: PgPool) {
+        setup(&pool, json!({})).await;
+        // A test database of its own: what is left is an org that saved no tree.
+        sqlx::query("DELETE FROM notification_policy")
+            .execute(&pool)
+            .await
+            .unwrap();
+        fire(&pool, &["a"]).await;
+        assert_eq!(round(&pool, 0).await, []);
+        assert_eq!(round(&pool, 30).await, []);
+    }
+
+    #[sqlx::test]
     async fn a_group_waits_then_tells_changes_repeats_and_the_end(pool: PgPool) {
         setup(&pool, json!({})).await;
         fire(&pool, &["a"]).await;
@@ -692,7 +722,24 @@ mod tests {
         };
         let one = |status: &str, error: &str| ("ops".to_owned(), status.to_owned(), error.to_owned());
         assert_eq!(kept().await, [one("firing", "down"), one("firing", "")]);
+        let labels: Option<serde_json::Value> =
+            sqlx::query_scalar("SELECT group_labels FROM notification_history ORDER BY at LIMIT 1")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert!(labels.unwrap().is_object());
 
+        type Metadata = (Option<String>, Option<i64>, Option<bool>, Option<i64>, Option<String>);
+        let metadata: Metadata =
+            sqlx::query_as("SELECT group_key, duration_ns, retry, integration_index, integration_kind FROM notification_history ORDER BY at LIMIT 1")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert!(metadata.0.is_some());
+        assert!(metadata.1.is_some_and(|n| n >= 0));
+        assert_eq!(metadata.2, Some(false));
+        assert_eq!(metadata.3, Some(0));
+        assert_eq!(metadata.4.as_deref(), Some("webhook"));
         let history = "/api/v1/notifications/history";
         let (status, all) = call(&pool, "GET", history, ADMIN, None).await;
         assert_eq!((status, all.as_array().map(Vec::len)), (200, Some(2)), "{all}");

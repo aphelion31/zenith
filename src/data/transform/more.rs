@@ -33,7 +33,7 @@ fn readings(field: &Field) -> Vec<Option<f64>> {
         Values::Time(values) => values.iter().map(|v| v.map(|v| v as f64)).collect(),
         Values::Bool(values) => values.iter().map(|v| v.map(|v| f64::from(u8::from(v)))).collect(),
         Values::Text(values) => values.iter().map(|v| v.as_deref()?.trim().parse().ok()).collect(),
-        Values::Nested(values) => values.iter().map(Value::as_f64).collect(),
+        Values::Json(values) | Values::Nested(values) => values.iter().map(Value::as_f64).collect(),
     }
 }
 

@@ -14,6 +14,8 @@ pub enum Values {
     Number(Vec<Option<f64>>),
     Text(Vec<Option<String>>),
     Bool(Vec<Option<bool>>),
+    /// Any JSON in every row, such as the labels of a log line.
+    Json(Vec<Value>),
     /// A list of frames in every row, each already in the wire format.
     Nested(Vec<Value>),
 }
@@ -25,7 +27,7 @@ impl Values {
             Self::Number(v) => v.len(),
             Self::Text(v) => v.len(),
             Self::Bool(v) => v.len(),
-            Self::Nested(v) => v.len(),
+            Self::Json(v) | Self::Nested(v) => v.len(),
         }
     }
 }
@@ -57,6 +59,8 @@ pub struct Frame {
     pub notice: Option<String>,
     /// The rows are exemplars, single observations drawn as points over a chart.
     pub exemplar: bool,
+    /// The rows are log lines in the shape the logs view reads.
+    pub logs: bool,
 }
 
 impl Frame {
@@ -67,6 +71,7 @@ impl Frame {
             fields,
             notice: None,
             exemplar: false,
+            logs: false,
         }
     }
 
@@ -81,6 +86,7 @@ impl Frame {
                     Values::Number(_) => "number",
                     Values::Text(_) => "string",
                     Values::Bool(_) => "boolean",
+                    Values::Json(_) => "other",
                     Values::Nested(_) => "nestedFrames",
                 };
                 json!({ "name": field.name, "type": kind, "labels": field.labels })
@@ -94,7 +100,7 @@ impl Frame {
                 Values::Number(v) => json!(v),
                 Values::Text(v) => json!(v),
                 Values::Bool(v) => json!(v),
-                Values::Nested(v) => json!(v),
+                Values::Json(v) | Values::Nested(v) => json!(v),
             })
             .collect();
         let mut schema = json!({ "refId": ref_id, "name": self.name, "fields": fields });
@@ -103,6 +109,10 @@ impl Frame {
         }
         if self.exemplar {
             schema["meta"]["custom"] = json!({ "resultType": "exemplar" });
+        }
+        if self.logs {
+            schema["meta"]["type"] = json!("log-lines");
+            schema["meta"]["preferredVisualisationType"] = json!("logs");
         }
         json!({ "schema": schema, "data": { "values": values } })
     }

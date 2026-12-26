@@ -342,7 +342,9 @@ pub(crate) async fn grafana_pages(State(state): State<AppState>, request: Reques
     match bootdata(me, State(state.pool)).await {
         Ok(Json(boot)) if !boot["assets"]["jsFiles"].as_array().is_none_or(Vec::is_empty) => (
             [
-                (header::CONTENT_SECURITY_POLICY, "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"),
+                // Map tiles, pictures in text panels and logos come from any server, as in Grafana. GeoJSON and
+                // map styles are fetched over HTTPS. Programs run only from here.
+                (header::CONTENT_SECURITY_POLICY, "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src * data: blob:; connect-src 'self' https:; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"),
                 (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
                 (header::REFERRER_POLICY, "no-referrer"),
                 (header::CACHE_CONTROL, "no-store"),
@@ -419,8 +421,10 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
     }
     let configured = std::env::var("ZENITH_BASE_PATH").unwrap_or_default();
     let prefix = base_path(&configured);
+    // On unless an admin turned it off, as `data::ruler::sources` reads it.
+    let manage = crate::platform::stored(pool, "datasources.default_manage_alerts_ui_toggle").await;
     let mut result = json!({
-        "appSubUrl":prefix, "appUrl":format!("{prefix}/"), "windowTitlePrefix":"Zenith - ",
+        "appSubUrl":prefix, "defaultDatasourceManageAlertsUiToggle":manage.as_deref() != Some("false"), "appUrl":format!("{prefix}/"), "windowTitlePrefix":"Zenith - ",
         "buildInfo":{"version":env!("CARGO_PKG_VERSION"),"versionString":env!("CARGO_PKG_VERSION"),"commit":"","commitShort":"","buildstamp":0,"env":"production","edition":"Open Source","latestVersion":"","hasUpdate":false,"hideVersion":false},
         "datasources":datasources,"defaultDatasource":default,"panels":plugins.into_iter().filter(|p| p["type"] == "panel").filter_map(|p| Some((p["id"].as_str()?.to_owned(),p))).collect::<Map<String,Value>>(),"apps":apps,"auth":{"basicAuthStrongPasswordPolicy":false,"disableLogin":true,"disableSignoutMenu":true},"oauth":{},
         "featureToggles":feature_toggles(),"unifiedAlertingEnabled":true,"unifiedAlerting":{"minInterval":"10s"},"licenseInfo":{"edition":"Open Source","enabledFeatures":{},"expiry":0,"licenseUrl":"","stateInfo":""},"exploreEnabled":true,"queryHistoryEnabled":true,
@@ -446,7 +450,7 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         "cspReportOnlyEnabled":false,"dashboardDefaultPreload":false,"dashboardPerformanceMetrics":[],
         "dateFormats":{"defaultTimezone":"browser","defaultWeekStart":"browser","fullDate":"YYYY-MM-DD HH:mm:ss","useBrowserLocale":false,
             "interval":{"day":"MM/DD","hour":"MM/DD HH:mm","millisecond":"HH:mm:ss.SSS","minute":"HH:mm","month":"YYYY-MM","second":"HH:mm:ss","year":"YYYY"}},
-        "defaultAllowRecordingRulesTargetAlertsUiToggle":false,"defaultDatasourceManageAlertsUiToggle":false,
+        "defaultAllowRecordingRulesTargetAlertsUiToggle":false,
         "disableSanitizeHtml":false,"enableFrontendSandboxForPlugins":null,"exploreDefaultTimeOffset":"1h",
         "exploreHideLogsDownload":false,"expressionsEnabled":true,"externalUserMngAnalytics":false,
         "externalUserMngAnalyticsParams":"","externalUserMngInfo":"","externalUserMngLinkName":"",
@@ -518,6 +522,9 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         if let Some(value) = crate::platform::stored(pool, key).await {
             *result.pointer_mut(pointer).unwrap() = value.into();
         }
+    }
+    if let Some(target) = crate::platform::stored(pool, "recording_rules.default_datasource_uid").await {
+        result["unifiedAlerting"]["defaultRecordingRulesTargetDatasourceUID"] = target.into();
     }
     if let Some(backend) = crate::platform::stored(pool, "unified_alerting.state_history.backend").await {
         result["unifiedAlerting"]["alertStateHistoryBackend"] = backend.into();
@@ -1087,6 +1094,7 @@ mod tests {
         assert_eq!(boot["settings"]["datasources"]["-- Grafana --"]["uid"], "grafana");
         assert_eq!(boot["settings"]["newsFeedEnabled"], false);
         assert_eq!(boot["settings"]["pluginAdminEnabled"], false);
+        assert_eq!(boot["settings"]["defaultDatasourceManageAlertsUiToggle"], true);
         let (status, settings) = call(&pool, "GET", "/api/frontend/settings", Some("user"), None).await;
         assert_eq!(status, 200);
         assert_eq!(settings["buildInfo"], boot["settings"]["buildInfo"]);
@@ -1200,6 +1208,7 @@ mod tests {
             ("unified_alerting.state_history.primary", "annotations"),
             ("unified_alerting.state_history.prometheus_metric_name", "CUSTOM_ALERTS"),
             ("recording_rules.enabled", "false"),
+            ("recording_rules.default_datasource_uid", "metrics-target"),
             ("date_formats.full_date", "DD/MM/YYYY"),
             ("date_formats.interval_day", "DD/MM"),
             ("date_formats.default_timezone", "UTC"),
@@ -1234,6 +1243,10 @@ mod tests {
                 "CUSTOM_ALERTS"
             );
             assert_eq!(settings["unifiedAlerting"]["recordingRulesEnabled"], false);
+            assert_eq!(
+                settings["unifiedAlerting"]["defaultRecordingRulesTargetDatasourceUID"],
+                "metrics-target"
+            );
             assert_eq!(settings["dateFormats"]["fullDate"], "DD/MM/YYYY");
             assert_eq!(settings["dateFormats"]["interval"]["day"], "DD/MM");
             assert_eq!(settings["dateFormats"]["defaultTimezone"], "UTC");

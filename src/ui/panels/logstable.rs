@@ -27,7 +27,7 @@ struct Row<'a> {
     /// The row the panel links to.
     linked: bool,
     line: &'a str,
-    labels: &'a Labels,
+    labels: Labels,
 }
 
 /// A label shown as its column's field options say.
@@ -127,8 +127,13 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
         .iter()
         .map(|c| {
             let labelled = panel.frames.iter().flat_map(|(_, f)| &f.fields);
+            let of_lines = panel.frames.iter().flat_map(|(_, f)| {
+                let rows = f.fields.first().map_or(0, |first| first.values.len());
+                (0..rows).flat_map(move |row| super::row_labels(f, row))
+            });
             labelled
-                .filter_map(|f| f.labels.get(*c))
+                .filter_map(|f| f.labels.get(*c).cloned())
+                .chain(of_lines.filter(|p| p.0 == *c).map(|p| p.1))
                 .map(|v| v.parse().ok())
                 .collect()
         })
@@ -162,6 +167,8 @@ pub fn draw(panel: &Panel) -> askama::Result<String> {
                 continue;
             };
             let (severity, level) = severity(line);
+            let mut labels = labels.clone();
+            labels.extend(super::row_labels(frame, at));
             rows.push(Row {
                 ms,
                 t: ms / 1000,
