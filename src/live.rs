@@ -19,7 +19,7 @@ use axum::{
     body::Bytes,
     extract::{
         Path, Query, State,
-        ws::{Message, WebSocket, WebSocketUpgrade},
+        ws::{Message, WebSocket, WebSocketUpgrade, rejection::WebSocketUpgradeRejection},
     },
     http::{HeaderMap, StatusCode, header},
     response::Response,
@@ -568,7 +568,7 @@ async fn push_socket(
     Path(stream): Path<String>,
     Query(asked): Query<HashMap<String, String>>,
     headers: HeaderMap,
-    upgrade: WebSocketUpgrade,
+    upgrade: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
 ) -> Result<Response, Error> {
     me.require_editor()?;
     if !valid_stream(&stream) {
@@ -577,6 +577,8 @@ async fn push_socket(
             "A stream name is 1 to 64 letters, digits, - or _",
         ));
     }
+    // Asked after the role, so that a plain request is told who may, not how.
+    let upgrade = upgrade.map_err(|refused| Error::new(refused.status(), "A WebSocket is expected"))?;
     let wide = wide_frames(&asked)?;
     let (slot, bytes) = hub.admit(&pool).await?;
     let viewer = Viewer::new(pool, me, &headers);
