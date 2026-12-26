@@ -307,6 +307,8 @@ GET	/api/ruler/grafana/api/v1/rule/{uid}	member	alert.rules:read
 POST	/api/v1/rule/test/grafana	editor	alert.rules:read	{}
 GET	/api/ruler/grafana/api/v1/rule/{uid}/versions	member	alert.rules:read
 GET	/api/ruler/grafana/api/v1/rules	member	alert.rules:read
+GET	/api/ruler/grafana/api/v1/rules/	member	alert.rules:read
+DELETE	/api/ruler/grafana/api/v1/trash/rule/guid/{guid}	admin	alert.rules:delete
 GET	/api/ruler/grafana/api/v1/rules/{namespace}	member	alert.rules:read
 POST	/api/ruler/grafana/api/v1/rules/{namespace}	editor	alert.rules:create,alert.rules:write	{"name":"g","interval":"1m","rules":[]}
 GET	/api/ruler/grafana/api/v1/rules/{namespace}/{group}	member	alert.rules:read

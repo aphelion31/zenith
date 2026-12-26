@@ -39,8 +39,8 @@ history	View an alert rule state timeline	done	src/ui/alerting/history.rs::strip
 history	Filter notification history by delivery outcome	done	src/ui/alerting/sent.rs::page_of; test ui::alerting::tests::sent_notifications_are_listed_only_for_folders_one_may_see
 history	See firing alerts and their contact point	done	src/ui/alerting/firing.rs::page_of; test ui::alerting::tests::firing_alerts_are_listed_with_their_contact_point_and_can_be_silenced
 history	Start a silence from a firing alert	done	src/ui/alerting/firing.rs::page_of; test ui::alerting::tests::firing_alerts_are_listed_with_their_contact_point_and_can_be_silenced
-history	Permanently remove a deleted rule from its recovery list	todo	src/ui/alerting/versions.rs::restore_deleted restores entries; it has no permanent-delete action.
-history	Compare any two selected versions of a rule	todo	src/ui/alerting/versions.rs::of_rule shows changes from the previous version; it has no two-version selector.
+history	Permanently remove a deleted rule from its recovery list	done	src/alerting/ruler.rs::forget, org admins only; test alerting::versions::tests::an_admin_forgets_a_deleted_rule_for_good
+history	Compare any two selected versions of a rule	done	Version history tab compares two checked versions from src/alerting/ruler.rs::grafana_versions; test alerting::ruler::frontend_tests::every_version_of_a_rule_has_a_number_to_compare_by
 history	Group notification history counts by selected dimensions	done	src/alerting/historian.rs::query; test ui::alerting::tests::sent_notifications_are_listed_only_for_folders_one_may_see
 history	Query notification history beyond ten thousand attempts	done	src/alerting/historian.rs::query reads one row at a time; test ui::alerting::tests::sent_notifications_are_listed_only_for_folders_one_may_see
 history	Filter notification history by one alert rule	todo	src/ui/alerting/sent.rs::page_of filters receiver and outcome, not rule UID.

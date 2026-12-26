@@ -35,6 +35,12 @@ pub fn router() -> Router<AppState> {
         .route("/api/ruler/grafana/api/v1/rule/{uid}", get(grafana_rule))
         .route("/api/ruler/grafana/api/v1/rule/{uid}/versions", get(grafana_versions))
         .route("/api/ruler/grafana/api/v1/rules", get(grafana_all))
+        // The page of deleted rules asks with the trailing slash.
+        .route("/api/ruler/grafana/api/v1/rules/", get(grafana_all))
+        .route(
+            "/api/ruler/grafana/api/v1/trash/rule/guid/{guid}",
+            axum::routing::delete(forget),
+        )
         .route(
             "/api/ruler/grafana/api/v1/rules/{namespace}",
             get(grafana_namespace).post(grafana_save),
@@ -204,8 +210,53 @@ async fn grafana_list(pool: PgPool, me: Session, namespace: Option<String>) -> R
     Ok(Json(groups))
 }
 
-async fn grafana_all(me: Session, State(pool): State<PgPool>) -> Result<Json<Namespaces>, Error> {
+async fn grafana_all(
+    me: Session,
+    State(pool): State<PgPool>,
+    Query(query): Query<BTreeMap<String, String>>,
+) -> Result<Json<Namespaces>, Error> {
+    if query.get("deleted").is_some_and(|deleted| deleted == "true") {
+        return grafana_deleted(pool, me).await;
+    }
     grafana_list(pool, me, None).await
+}
+
+/// The deleted rules as one unnamed group, each with the `guid` it is forgotten by.
+async fn grafana_deleted(pool: PgPool, me: Session) -> Result<Json<Namespaces>, Error> {
+    let Json(found) = super::versions::deleted(me, State(pool)).await?;
+    let mut rules = Vec::new();
+    for version in found.as_array().into_iter().flatten() {
+        let rule = serde_json::from_value(version["rule"].clone()).map_err(|_| UNREADABLE)?;
+        let mut view = grafana_view(rule)?;
+        view["grafana_alert"]["guid"] = json!(version["id"].to_string());
+        view["grafana_alert"]["updated"] = version["at"].clone();
+        rules.push(view);
+    }
+    Ok(Json(BTreeMap::from([(
+        String::new(),
+        vec![json!({ "name": "", "rules": rules })],
+    )])))
+}
+
+/// Forgets a deleted rule for good, with all its versions.
+async fn forget(me: Session, State(pool): State<PgPool>, Path(guid): Path<String>) -> Result<StatusCode, Error> {
+    me.require_org_admin()?;
+    // Read after the role, so that nobody else learns what a guid looks like.
+    let guid: i64 = guid.parse().unwrap_or_default();
+    let forgotten = sqlx::query(
+        "DELETE FROM alert_rule_version v USING alert_rule_version one
+         WHERE one.id = $2 AND one.org_id = $1 AND one.deleted
+           AND v.org_id = one.org_id AND v.rule_uid = one.rule_uid
+           AND NOT EXISTS (SELECT 1 FROM alert_rule r WHERE r.org_id = v.org_id AND r.uid = v.rule_uid)",
+    )
+    .bind(me.org_id)
+    .bind(guid)
+    .execute(&pool)
+    .await?;
+    if forgotten.rows_affected() == 0 {
+        return Err(Error::new(StatusCode::NOT_FOUND, "Deleted rule not found"));
+    }
+    Ok(StatusCode::OK)
 }
 
 async fn grafana_namespace(
@@ -793,5 +844,35 @@ mod frontend_tests {
         let (status, saved) = call(&pool, "GET", "/api/v1/provisioning/alert-rules", admin, None).await;
         assert_eq!(status, 200);
         assert!(saved.as_array().unwrap().is_empty());
+    }
+
+    #[sqlx::test]
+    async fn every_version_of_a_rule_has_a_number_to_compare_by(pool: PgPool) {
+        let admin = Some("superadmin");
+        let folder = json!({ "uid": "infra", "title": "Infra" });
+        assert_eq!(call(&pool, "POST", "/api/folders", admin, Some(folder)).await.0, 200);
+        let mut rule = json!({ "uid": "r", "title": "one", "folderUID": "infra", "ruleGroup": "g",
+            "condition": "A", "data": [{ "refId": "A", "datasourceUid": "x" }] });
+        let rules = "/api/v1/provisioning/alert-rules";
+        assert_eq!(call(&pool, "POST", rules, admin, Some(rule.clone())).await.0, 201);
+        for title in ["two", "three"] {
+            rule["title"] = json!(title);
+            let one = format!("{rules}/r");
+            assert_eq!(call(&pool, "PUT", &one, admin, Some(rule.clone())).await.0, 200);
+        }
+        let (status, found) = call(&pool, "GET", "/api/ruler/grafana/api/v1/rule/r/versions", admin, None).await;
+        assert_eq!(status, 200, "{found}");
+        let found = found.as_array().unwrap();
+        let titles: Vec<&str> = found
+            .iter()
+            .filter_map(|v| v["grafana_alert"]["title"].as_str())
+            .collect();
+        assert_eq!(titles, ["three", "two", "one"]);
+        // The page picks any two by these numbers, so each has its own.
+        let numbers: std::collections::BTreeSet<i64> = found
+            .iter()
+            .filter_map(|v| v["grafana_alert"]["version"].as_i64())
+            .collect();
+        assert_eq!(numbers.len(), 3);
     }
 }
