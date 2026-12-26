@@ -5,10 +5,13 @@
 //! Main functions: add, remove, sync, run. Side effects: HTTP requests, saves dashboards and
 //! deletes those it made whose file is gone.
 
+mod app;
 pub(crate) mod connections;
 mod hosts;
 mod jobs;
+mod provisioning;
 mod smart;
+mod tree;
 
 use std::{
     collections::{BTreeMap, HashMap},
@@ -22,7 +25,7 @@ use axum::{
     body::Bytes,
     extract::{ConnectInfo, Extension, Path, State},
     http::{HeaderMap, StatusCode},
-    routing::{delete, get, post, put},
+    routing::{delete, get, post},
 };
 use flate2::read::GzDecoder;
 use hmac::{Hmac, Mac as _};
@@ -145,13 +148,11 @@ async fn switched_on(pool: &PgPool) -> Result<Limits, Error> {
     Ok(limits)
 }
 
-#[derive(sqlx::FromRow, serde::Serialize)]
+#[derive(sqlx::FromRow)]
 pub struct Repository {
     pub id: i64,
-    #[serde(skip)]
     org_id: i64,
     pub url: String,
-    #[serde(skip)]
     token: Vec<u8>,
     pub path: String,
     pub folder: String,
@@ -170,8 +171,6 @@ impl Repository {
     }
 }
 
-#[derive(Deserialize, Default)]
-#[serde(default)]
 pub struct New {
     pub url: String,
     pub token: String,
@@ -398,7 +397,7 @@ pub async fn write_file(
         "" => format!("Update {path}"),
         message => message.to_owned(),
     };
-    put_file(pool, &sync, path, content, &message, None).await?;
+    put_file(pool, &sync, path, Some(content), &message, None).await?;
     Ok(())
 }
 
@@ -418,12 +417,25 @@ pub async fn history(pool: &PgPool, me: &Session, id: i64, path: &str) -> Result
     Ok(Some(found))
 }
 
+/// The commit author the spec of the repository names, when it names both.
+async fn author(pool: &PgPool, id: i64) -> Result<Option<(String, String)>, Error> {
+    let found: Option<(Option<String>, Option<String>)> = sqlx::query_as(
+        "SELECT spec->'commit'->>'authorName', spec->'commit'->>'authorEmail' FROM git_sync WHERE id = $1",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
+    // These would end the line of a commit early.
+    let plain = |text: String| Some(text.replace(['<', '>', '\n', '\r', '\0'], "")).filter(|text| !text.is_empty());
+    Ok(found.and_then(|(name, email)| Some((plain(name?)?, plain(email?)?))))
+}
+
 /// Puts one file into the repository and returns the address of a pull request, when one opened.
 async fn put_file(
     pool: &PgPool,
     sync: &Repository,
     path: &str,
-    content: &str,
+    content: Option<&str>,
     message: &str,
     branch: Option<&str>,
 ) -> Result<Option<String>, Error> {
@@ -437,6 +449,8 @@ async fn put_file(
         return Ok(None);
     }
     let token = token(pool, sync).await.map_err(refused)?;
+    let author = author(pool, sync.id).await?;
+    let author = author.as_ref().map(|(name, email)| (name.as_str(), email.as_str()));
     if is_smart(&sync.kind, &sync.url) {
         let remote = smart::Remote {
             url: &sync.url,
@@ -446,6 +460,7 @@ async fn put_file(
             path,
             content,
             message,
+            author,
             base: &sync.branch,
             branch,
         };
@@ -457,6 +472,7 @@ async fn put_file(
         path,
         content,
         message,
+        author,
         base: &sync.branch,
         branch,
     };
@@ -618,8 +634,12 @@ async fn apply(pool: &PgPool, sync: &Repository, limits: &Limits) -> Result<Stri
     let (mut saved, mut same, mut problems) = (0, 0, Vec::new());
     // The uids of the files. Unknown while any file cannot be told apart, and then nothing is removed.
     let (mut uids, mut complete) = (Vec::new(), true);
-    for (name, bytes) in found {
-        let Ok(mut board) = serde_json::from_slice::<Value>(&bytes) else {
+    for (name, bytes) in &found {
+        if name.rsplit('/').next() == Some(tree::METADATA) {
+            continue;
+        }
+        let Ok(mut board) = serde_json::from_slice::<Value>(bytes).map(|file| provisioning::files::classic(&file))
+        else {
             problems.push(format!("{name} is not JSON"));
             complete = false;
             continue;
@@ -635,20 +655,37 @@ async fn apply(pool: &PgPool, sync: &Repository, limits: &Limits) -> Result<Stri
             map.remove("id");
             map.remove("version");
         }
-        let unchanged: Option<bool> =
-            sqlx::query_scalar("SELECT data - 'id' - 'version' = $3 FROM dashboard WHERE org_id = $1 AND uid = $2")
-                .bind(sync.org_id)
-                .bind(&uid)
-                .bind(&board)
-                .fetch_optional(pool)
-                .await
-                .map_err(|_| "The database did not answer")?;
+        let nested = tree::place_in(pool, &me, sync, &found, name).await?;
+        // The same, and in the folder of its directory.
+        let unchanged: Option<bool> = sqlx::query_scalar(
+            "SELECT d.data - 'id' - 'version' = $3 AND ($4::text IS NULL OR f.uid IS NOT DISTINCT FROM $4)
+             FROM dashboard d LEFT JOIN folder f ON f.id = d.folder_id WHERE d.org_id = $1 AND d.uid = $2",
+        )
+        .bind(sync.org_id)
+        .bind(&uid)
+        .bind(&board)
+        .bind(&nested)
+        .fetch_optional(pool)
+        .await
+        .map_err(|_| "The database did not answer")?;
         if unchanged == Some(true) {
+            place(pool, sync, &uid, name).await?;
             same += 1;
             continue;
         }
         let folder = Some(sync.folder.as_str()).filter(|folder| !folder.is_empty());
-        let save = dashboards::provision(me.clone(), pool.clone(), board, folder, None);
+        // A repository of upstream's page has its folder under its own name.
+        let own: Option<String> = sqlx::query_scalar("SELECT name FROM git_sync WHERE id = $1 AND folder <> ''")
+            .bind(sync.id)
+            .fetch_optional(pool)
+            .await
+            .map_err(|_| "The database did not answer")?
+            .flatten();
+        let (folder, own) = match nested {
+            Some(uid) => (None, Some(uid)),
+            None => (folder, own),
+        };
+        let save = dashboards::provision(me.clone(), pool.clone(), board, folder, own.as_deref());
         match tokio::time::timeout(limits.timeout, save).await {
             Ok(Ok(())) => saved += 1,
             Ok(Err(error)) => {
@@ -669,6 +706,7 @@ async fn apply(pool: &PgPool, sync: &Repository, limits: &Limits) -> Result<Stri
                 .await
                 .map_err(|_| "The database did not answer")?;
         }
+        place(pool, sync, &uid, name).await?;
     }
     let removed = if complete {
         prune(pool, &me, sync.id, &uids).await?
@@ -680,6 +718,19 @@ async fn apply(pool: &PgPool, sync: &Repository, limits: &Limits) -> Result<Stri
         result = format!("{result}. {problem}");
     }
     Ok(result)
+}
+
+/// Keeps where in the repository a dashboard it made is.
+async fn place(pool: &PgPool, sync: &Repository, uid: &str, name: &str) -> Result<(), String> {
+    let path = name.strip_prefix(&sync.path).unwrap_or(name).trim_start_matches('/');
+    sqlx::query("UPDATE git_sync_dashboard SET path = $3 WHERE sync_id = $1 AND uid = $2")
+        .bind(sync.id)
+        .bind(uid)
+        .bind(path)
+        .execute(pool)
+        .await
+        .map_err(|_| "The database did not answer")?;
+    Ok(())
 }
 
 /// Deletes the dashboards this repository made and no longer has. They can be restored for 30 days.
@@ -718,12 +769,17 @@ async fn prune(pool: &PgPool, me: &Session, id: i64, keep: &[String]) -> Result<
 /// One read, its outcome kept with the repository.
 async fn sync(pool: &PgPool, found: &Repository, limits: &Limits) -> Result<(), sqlx::Error> {
     let job = jobs::start(pool, found.id, "pull").await?;
+    run_pull(pool, found, limits, job).await
+}
+
+async fn run_pull(pool: &PgPool, found: &Repository, limits: &Limits, job: i64) -> Result<(), sqlx::Error> {
     let done = apply(pool, found, limits).await;
     jobs::finish(pool, job, &done).await?;
     let result = done.unwrap_or_else(|problem| problem);
     sqlx::query(
         "UPDATE git_sync SET last_run = now(), last_result = $2,
-             next_run = now() + make_interval(mins => interval_minutes)
+             next_run = CASE WHEN spec->'sync'->>'enabled' = 'false' THEN 'infinity'::timestamptz
+                 ELSE now() + make_interval(mins => interval_minutes) END
          WHERE id = $1",
     )
     .bind(found.id)
@@ -828,7 +884,7 @@ pub async fn write(pool: &PgPool, me: &Session, id: i64, uid: &str, new: Push) -
         "" => format!("Update dashboard {uid}"),
         message => message.to_owned(),
     };
-    let pull_request = put_file(pool, &sync, &path, &content, &message, branch).await?;
+    let pull_request = put_file(pool, &sync, &path, Some(&content), &message, branch).await?;
     Ok(json!({ "path": path, "pullRequest": pull_request }))
 }
 
@@ -841,38 +897,13 @@ pub struct Push {
 
 pub fn router() -> Router<AppState> {
     Router::new()
+        .merge(provisioning::router())
         .route("/api/git-connections", get(connections::list).post(connections::create))
         .route("/api/git-connections/{name}", delete(connections::remove))
         .route("/api/git-connections/{name}/authorize", get(connections::authorize))
-        .route("/api/git-sync", get(list_api).post(add_api))
-        .route("/api/git-sync/{id}", put(change_api).delete(remove_api))
         .route("/api/git-sync/{id}/write/{uid}", post(write_back))
         .route("/api/git-sync/{id}/webhook", get(webhook).post(hook))
         .route("/api/git-sync/{id}/jobs", get(jobs::list).post(jobs::create))
-}
-
-async fn list_api(me: Session, State(pool): State<PgPool>) -> Result<Json<Vec<Repository>>, Error> {
-    Ok(Json(list(&pool, &me).await?))
-}
-
-async fn add_api(me: Session, State(pool): State<PgPool>, Json(new): Json<New>) -> Result<Json<Value>, Error> {
-    add(&pool, &me, new).await?;
-    Ok(Json(json!({ "message": "Repository added" })))
-}
-
-async fn change_api(
-    me: Session,
-    State(pool): State<PgPool>,
-    Path(id): Path<i64>,
-    Json(new): Json<New>,
-) -> Result<Json<Value>, Error> {
-    change(&pool, &me, id, new).await?;
-    Ok(Json(json!({ "message": "Repository saved" })))
-}
-
-async fn remove_api(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Value>, Error> {
-    remove(&pool, &me, id).await?;
-    Ok(Json(json!({ "message": "Repository removed" })))
 }
 
 async fn write_back(
@@ -889,6 +920,64 @@ fn webhook_secret(secret: &Secret, id: i64) -> String {
     hex::encode(secret.tag(format!("git-webhook:{id}").as_bytes()))
 }
 
+/// The address the repository host calls, when this server has one it can be told.
+async fn webhook_url(pool: &PgPool, id: i64) -> Option<String> {
+    let root = match crate::platform::stored(pool, "provisioning.public_root_url").await {
+        Some(root) => Some(root),
+        None => crate::platform::stored(pool, "server.root_url").await,
+    };
+    root.map(|root| format!("{}/api/git-sync/{id}/webhook", root.trim_end_matches('/')))
+}
+
+/// Registers the webhook of a GitHub repository. Without it the repository is still read on its
+/// schedule, so a refusal is only logged.
+async fn register_webhook(pool: &PgPool, secret: &Secret, sync: &Repository) {
+    // A host elsewhere reaches only an https address.
+    let Some(url) = webhook_url(pool, sync.id)
+        .await
+        .filter(|url| url.starts_with("https://"))
+    else {
+        return;
+    };
+    if sync.kind != "github" {
+        return;
+    }
+    let added = async {
+        let token = token(pool, sync).await?;
+        hosts::add_hook(&sync.url, &token, &url, &webhook_secret(secret, sync.id)).await
+    };
+    match added.await {
+        Ok(hook) => {
+            let kept = sqlx::query("UPDATE git_sync SET webhook_id = $2 WHERE id = $1")
+                .bind(sync.id)
+                .bind(hook)
+                .execute(pool)
+                .await;
+            if let Err(error) = kept {
+                tracing::warn!(%error, "keeping a webhook");
+            }
+        }
+        Err(problem) => tracing::warn!(%problem, "registering a webhook"),
+    }
+}
+
+async fn remove_webhook(pool: &PgPool, sync: &Repository) {
+    let hook: Option<i64> = sqlx::query_scalar("SELECT webhook_id FROM git_sync WHERE id = $1")
+        .bind(sync.id)
+        .fetch_optional(pool)
+        .await
+        .ok()
+        .flatten()
+        .flatten();
+    let Some(hook) = hook else {
+        return;
+    };
+    let removed = async { hosts::remove_hook(&sync.url, &token(pool, sync).await?, hook).await };
+    if let Err(problem) = removed.await {
+        tracing::warn!(%problem, "removing a webhook");
+    }
+}
+
 /// Where the repository host has to call, and with which secret.
 async fn webhook(
     me: Session,
@@ -897,13 +986,9 @@ async fn webhook(
     Path(id): Path<i64>,
 ) -> Result<Json<Value>, Error> {
     one(&pool, &me, id).await?;
-    let root = match crate::platform::stored(&pool, "provisioning.public_root_url").await {
-        Some(root) => root,
-        None => crate::platform::stored(&pool, "server.root_url")
-            .await
-            .unwrap_or_default(),
-    };
-    let url = format!("{}/api/git-sync/{id}/webhook", root.trim_end_matches('/'));
+    let url = webhook_url(&pool, id)
+        .await
+        .unwrap_or_else(|| format!("/api/git-sync/{id}/webhook"));
     Ok(Json(json!({ "url": url, "secret": webhook_secret(&secret, id) })))
 }
 
@@ -1251,6 +1336,31 @@ mod tests {
         write(&pool, &me, id, "two", branch).await.unwrap();
         assert!(git(&bare, &["show", "side/change:boards/two.json"]).contains("\"side\""));
         assert!(!git(&bare, &["show", "main:boards/two.json"]).contains("\"side\""));
+        // A branch that is there is added to, by the author the repository names, and loses a file.
+        sqlx::query("UPDATE git_sync SET spec = $2 WHERE id = $1")
+            .bind(id)
+            .bind(json!({ "commit": { "authorName": "Ada", "authorEmail": "ada@example.com" } }))
+            .execute(&pool)
+            .await
+            .unwrap();
+        let sync = one(&pool, &me, id).await.unwrap();
+        let side = Some("side/change");
+        put_file(&pool, &sync, "boards/three.json", Some("{}"), "Add", side)
+            .await
+            .unwrap();
+        put_file(&pool, &sync, "boards/two.json", None, "Drop", side)
+            .await
+            .unwrap();
+        let log = git(&bare, &["log", "--format=%an <%ae> %s", "-2", "side/change"]);
+        assert!(
+            log.contains("Ada <ada@example.com> Drop") && log.contains("Add"),
+            "{log}"
+        );
+        let files = git(&bare, &["ls-tree", "-r", "--name-only", "side/change"]);
+        assert!(
+            files.contains("boards/three.json") && !files.contains("boards/two.json"),
+            "{files}"
+        );
         git(&bare, &["fsck", "--strict"]);
         std::fs::remove_dir_all(root).unwrap();
     }

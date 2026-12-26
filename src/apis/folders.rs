@@ -44,6 +44,21 @@ async fn resource(pool: &PgPool, me: &Session, uid: &str) -> Result<Value, Error
     if !found["managedBy"].is_null() {
         annotations["grafana.app/managedBy"] = found["managedBy"].clone();
     }
+    // The folder a repository reads into bears its name, one of its directories is listed.
+    let repository: Option<(String, String)> = sqlx::query_as(
+        "SELECT name, '' FROM git_sync WHERE org_id = $1 AND name = $2 AND folder <> ''
+         UNION ALL SELECT coalesce(s.name, ''), m.path FROM git_sync_folder m
+             JOIN git_sync s ON s.id = m.sync_id WHERE s.org_id = $1 AND m.uid = $2 LIMIT 1",
+    )
+    .bind(me.org_id)
+    .bind(uid)
+    .fetch_optional(pool)
+    .await?;
+    if let Some((name, path)) = repository {
+        annotations["grafana.app/managedBy"] = json!("repo");
+        annotations["grafana.app/managerId"] = json!(name);
+        annotations["grafana.app/sourcePath"] = json!(path);
+    }
     let mut folder = json!({
         "apiVersion": "folder.grafana.app/v1beta1",
         "kind": "Folder",
