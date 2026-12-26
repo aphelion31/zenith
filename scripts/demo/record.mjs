@@ -40,6 +40,7 @@ for (const [name, path, wanted] of pictures) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: wanted, timezoneId: 'Asia/Jakarta' });
   page.on('console', (message) => message.type() === 'error' && console.log(`${name}: ${message.text().slice(0, 300)}`));
   page.on('pageerror', (error) => failures.push(`${name}: ${error.message}`));
+  page.on('response', (reply) => reply.status() >= 400 && console.log(`${name}: ${reply.status()} ${reply.request().method()} ${reply.url()}`));
   await page.goto(base + path);
   await settled(page);
   await page.screenshot({ path: `${out}/pictures/${name}.png` });
@@ -99,13 +100,17 @@ await chapter('dashboard', async () => {
   await wait(1200);
 });
 await chapter('panel editor', async () => {
-  await go('/d/demo-shop?editPanel=5');
+  await move(page.getByText('Requests per second in Jakarta'));
+  await page.keyboard.press('e');
+  await settled(page);
   await wait(1500);
   await click(page.getByTestId('data-testid toggle-viz-picker'));
   await wait(1200);
   await page.keyboard.press('Escape');
 });
-await chapter('hosts', async () => { await go('/d/demo-hosts'); await scroll(700); });
+// A full load leaves the editor without the question about unsaved changes.
+page.on('dialog', (dialog) => dialog.accept());
+await chapter('hosts', async () => { await page.goto(`${base}/d/demo-hosts`); await settled(page); await scroll(700); });
 await chapter('explore', async () => { await go(explore({ scenarioId: 'logs', lines: 40, labels: 'service=shop' })); await scroll(400); await wait(800); });
 await chapter('alerting', async () => { await go('/alerting/list'); await wait(1800); await go('/alerting/notifications'); await wait(1500); });
 await chapter('map', async () => { await go('/d/demo-map'); await wait(1500); });
