@@ -1,0 +1,74 @@
+# Purpose: Proves in the built interface that the panel options our own renderer leaves to it take effect.
+# Caller: GitHub Actions, on pull requests that touch the list or the frontend, ZTH-<n>/ci-stack-options
+# branches and by hand. Dependencies: web/build.sh, scripts/preview-proxy.py, tests/ui-options/options.mjs.
+# Side effects: artifact storage (7 days).
+name: UI panel options
+
+on:
+  push:
+    branches: ["ZTH-*/ci-stack-options*"]
+  pull_request:
+    paths: ["tests/ui-options/**", "docs/parity/panel-options.tsv", "web/**", ".github/workflows/ui-options.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-options-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  options:
+    # Playwright has no browser for newer releases yet.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: zenith
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      ZENITH_DATABASE_URL: postgres://postgres:zenith@127.0.0.1:5432/postgres
+      ZENITH_SSO_SECRET: ui-start-only-sso-secret-0000000000000000
+      ZENITH_SECRET_KEY: ui-start-only-secret-key-00000000000000000
+      ZENITH_UI: grafana
+      ZENITH_BIND: 127.0.0.1:3000
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26.13.0"
+      - name: Build Zenith
+        run: cargo build --locked
+      - name: Build the frontend
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends librsvg2-bin
+          web/build.sh "$RUNNER_TEMP/web"
+      # The runner carries Chrome, downloading a browser and its packages takes many minutes.
+      - name: Install Playwright
+        run: npm install --no-save --no-package-lock playwright@1.57.0 pngjs@7.0.0 pixelmatch@7.1.0
+      - name: Check the options
+        run: |
+          mkdir -p ui-options
+          ZENITH_FRONTEND="$RUNNER_TEMP/web/frontend" ./target/debug/zenith > ui-options/server.log 2>&1 &
+          python3 scripts/preview-proxy.py 3300 3000 superadmin > ui-options/proxy.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:3000/health >/dev/null && break
+            sleep 1
+          done
+          sleep 15 # the proxy adds its sample data
+          ZENITH_URL=http://127.0.0.1:3300 node tests/ui-options/options.mjs
+      - name: Keep pictures and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-options
+          path: ui-options/
+          if-no-files-found: warn
+          retention-days: 7
