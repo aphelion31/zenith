@@ -255,7 +255,7 @@ mod tests {
             &pool,
             "GET",
             "/api/ruler/grafana/api/v1/export/rules?format=json&ruleUid=r",
-            Some("user"),
+            Some("superadmin"),
             None,
         )
         .await;
