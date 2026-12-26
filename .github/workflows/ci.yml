@@ -69,8 +69,15 @@ jobs:
         run: cargo fmt --all --check
       - name: Clippy
         run: cargo clippy --all-targets --locked -- -D warnings
+      # pg_dump must be at least as new as the server.
+      - name: PostgreSQL client
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-17
       - name: Test
         run: cargo test --locked
+        env:
+          ZENITH_TEST_PG_TOOLS: "1"
 
   image:
     # Takes a runner for several minutes, and nothing uses the image of a pull request.
