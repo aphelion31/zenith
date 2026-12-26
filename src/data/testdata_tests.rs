@@ -59,7 +59,7 @@ answers! {
     trace: { "scenarioId": "trace" } => 1, "traceID,spanID,parentSpanID,serviceName,operationName,startTime,duration", 8;
     annotations: { "scenarioId": "annotations" } => 1, "time,title,tags", 4;
     exemplars: { "scenarioId": "exemplars", "exemplarCount": 3 } => 1, "time,value,traceID", 3;
-    usa: { "scenarioId": "usa", "usa": { "states": ["CA", "NY"], "fields": ["foo"], "period": "30m" } } => 2, "time,foo", 2;
+    usa: { "scenarioId": "usa", "usa": { "states": ["CA", "NY"], "fields": ["foo"], "period": "30m" } } => 2, "Time,Value", 2;
     raw_frame: { "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\":{\"fields\":[{\"name\":\"n\",\"type\":\"number\"}]},\"data\":{\"values\":[[1,2]]}}]" } => 1, "n", 2;
     table_static: { "scenarioId": "table_static" } => 1, "Time,Message,Description,Value", 10;
     variables_query: { "scenarioId": "variables-query", "stringInput": "a, b" } => 1, "text", 2;
@@ -115,4 +115,42 @@ async fn the_query_editor_gets_its_list_of_scenarios(pool: sqlx::PgPool) {
     let (status, found) = call(&pool, "GET", path, Some("superadmin"), None).await;
     assert_eq!(status, 200, "{found}");
     assert_eq!(found[0]["id"], "random_walk");
+}
+
+/// The CSV inputs of upstream's `testdata` golden files, with the columns those files hold.
+#[tokio::test]
+async fn csv_content_matches_the_upstream_golden_files() {
+    let read = async |content: &str| {
+        let query = json!({ "scenarioId": "csv_content", "csvContent": content });
+        run(&query, RANGE).await.unwrap().remove(0).to_json("A")
+    };
+    let mixed = read("Field1,Field2,Field3,123\nTrue,Hello,6,\nFalse,6,World,6").await;
+    assert_eq!(
+        mixed["data"]["values"],
+        json!([[true, false], ["Hello", "6"], ["6", "World"], [null, 6.0]])
+    );
+    let labels = read("\"a{foo=bar,x=y}\",b{foo=baz},\"{foo=x, no=name, idx=$seriesIndex}\"\n1,2,3\n4,5,6").await;
+    let fields = &labels["schema"]["fields"];
+    assert_eq!(fields[0]["name"], "a");
+    assert_eq!(fields[0]["labels"], json!({ "foo": "bar", "x": "y" }));
+    assert_eq!(fields[1]["labels"], json!({ "foo": "baz" }));
+    assert_eq!(fields[2]["name"], "");
+    assert_eq!(fields[2]["labels"], json!({ "foo": "x", "idx": "2", "no": "name" }));
+}
+
+/// The column names of upstream's `usa-*` golden files.
+#[tokio::test]
+async fn usa_modes_name_their_columns_as_the_golden_files_do() {
+    let asked = |mode: &str| json!({ "scenarioId": "usa", "usa": { "mode": mode, "states": ["CA", "OR"], "fields": ["foo", "bar"] } });
+    for (mode, frames, columns) in [
+        ("timeseries", 4, "Time,Value"),
+        ("timeseries-wide", 1, "Time,foo,foo,bar,bar"),
+        ("values-as-rows", 1, "state,foo,bar"),
+        ("values-as-fields", 2, "CA,OR"),
+        ("values-as-labeled-fields", 2, ","),
+    ] {
+        let found = shape(asked(mode)).await;
+        assert_eq!(found.len(), frames, "{mode}");
+        assert_eq!(found[0].0.join(","), columns, "{mode}");
+    }
 }

@@ -165,7 +165,38 @@ pub(super) async fn one(
     Ok(Json(resource(&pool, &me, &name).await?))
 }
 
-/// A merge patch or a whole folder: the title, the description, and the folder it is in.
+/// The frontend changes and removes an owner with a JSON patch. It is read here as the merge patch
+/// that says the same, and a removed list is an empty one.
+fn merged(body: Value) -> Result<Value, Error> {
+    let Value::Array(steps) = body else {
+        return Ok(body);
+    };
+    let mut made = json!({});
+    for step in steps {
+        let value = match step["op"].as_str() {
+            Some("add" | "replace") => step["value"].clone(),
+            Some("remove") if step["path"] == "/metadata/ownerReferences" => json!([]),
+            _ => return Err(BAD),
+        };
+        let mut at = &mut made;
+        for part in step["path"]
+            .as_str()
+            .and_then(|path| path.strip_prefix('/'))
+            .ok_or(BAD)?
+            .split('/')
+        {
+            if !at.is_object() {
+                *at = json!({});
+            }
+            at = &mut at[part.replace("~1", "/").replace("~0", "~")];
+        }
+        *at = value;
+    }
+    Ok(made)
+}
+
+/// A merge patch, a JSON patch or a whole folder: the title, the description, the owner and the
+/// folder it is in.
 pub(super) async fn change(
     me: Session,
     State(pool): State<PgPool>,
@@ -173,6 +204,7 @@ pub(super) async fn change(
     Json(body): Json<Value>,
 ) -> Result<Json<Value>, Error> {
     within(&me, &namespace)?;
+    let body = merged(body)?;
     let before = resource(&pool, &me, &name).await?;
     if let Some(parent) = body["metadata"]["annotations"]["grafana.app/folder"].as_str() {
         let held = before["metadata"]["annotations"]["grafana.app/folder"].as_str();

@@ -363,8 +363,8 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
     let mut result = json!({
         "appSubUrl":prefix, "appUrl":format!("{prefix}/"), "windowTitlePrefix":"Zenith - ",
         "buildInfo":{"version":env!("CARGO_PKG_VERSION"),"versionString":env!("CARGO_PKG_VERSION"),"commit":"","commitShort":"","buildstamp":0,"env":"production","edition":"Open Source","latestVersion":"","hasUpdate":false,"hideVersion":false},
-        "datasources":datasources,"defaultDatasource":default,"panels":plugins.into_iter().filter(|p| p["type"] == "panel").filter_map(|p| Some((p["id"].as_str()?.to_owned(),p))).collect::<Map<String,Value>>(),"apps":{},"auth":{},"oauth":{},
-        "featureToggles":feature_toggles(),"unifiedAlertingEnabled":true,"unifiedAlerting":{"minInterval":"10s"},"licenseInfo":{},"exploreEnabled":true,"queryHistoryEnabled":true,
+        "datasources":datasources,"defaultDatasource":default,"panels":plugins.into_iter().filter(|p| p["type"] == "panel").filter_map(|p| Some((p["id"].as_str()?.to_owned(),p))).collect::<Map<String,Value>>(),"apps":{},"auth":{"basicAuthStrongPasswordPolicy":false,"disableLogin":true,"disableSignoutMenu":true},"oauth":{},
+        "featureToggles":feature_toggles(),"unifiedAlertingEnabled":true,"unifiedAlerting":{"minInterval":"10s"},"licenseInfo":{"edition":"Open Source","enabledFeatures":{},"expiry":0,"licenseUrl":"","stateInfo":""},"exploreEnabled":true,"queryHistoryEnabled":true,
         "profileEnabled":true,"newsFeedEnabled":false,"helpEnabled":false,"pluginAdminEnabled":false,
         "pluginCatalogURL":"","pluginsCDNBaseURL":"","feedbackLinksEnabled":false,"liveEnabled":false,
         "disableLoginForm":true,"disableUserSignUp":true,"allowOrgCreate":false,
@@ -427,18 +427,99 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         "sqlConnectionLimits":{"connMaxLifetime":14400,"maxIdleConns":100,"maxOpenConns":100},
         "supportBundlesEnabled":false,"tokenExpirationDayLimit":"","trustedTypesDefaultPolicyEnabled":false,
         "unifiedAlerting":{"alertStateHistoryBackend":"annotations","minInterval":"10s","notificationHistoryEnabled":false,
-            "recordingRulesEnabled":false,"stateHistory":{"backend":"annotations","prometheusMetricName":"GRAFANA_ALERTS"}},
+            "recordingRulesEnabled":true,"stateHistory":{"backend":"annotations","prometheusMetricName":"GRAFANA_ALERTS"}},
         "unifiedAlertingEnabled":true,"verifyEmailEnabled":false,"viewersCanEdit":false
     });
     result
         .as_object_mut()
         .unwrap()
         .extend(defaults.as_object().unwrap().clone());
+    for (key, pointer) in [
+        ("dashboards.min_refresh_interval", "/minRefreshInterval"),
+        ("unified_alerting.min_interval", "/unifiedAlerting/minInterval"),
+        (
+            "unified_alerting.state_history.backend",
+            "/unifiedAlerting/stateHistory/backend",
+        ),
+        (
+            "unified_alerting.state_history.prometheus_metric_name",
+            "/unifiedAlerting/stateHistory/prometheusMetricName",
+        ),
+        ("date_formats.full_date", "/dateFormats/fullDate"),
+        ("date_formats.default_timezone", "/dateFormats/defaultTimezone"),
+        ("date_formats.interval_day", "/dateFormats/interval/day"),
+        ("date_formats.interval_hour", "/dateFormats/interval/hour"),
+        ("date_formats.interval_minute", "/dateFormats/interval/minute"),
+        ("date_formats.interval_second", "/dateFormats/interval/second"),
+        ("date_formats.interval_month", "/dateFormats/interval/month"),
+        ("date_formats.interval_year", "/dateFormats/interval/year"),
+        ("explore.defaultTimeOffset", "/exploreDefaultTimeOffset"),
+        ("azure.cloud", "/azure/cloud"),
+    ] {
+        if let Some(value) = crate::platform::stored(pool, key).await {
+            *result.pointer_mut(pointer).unwrap() = value.into();
+        }
+    }
+    if let Some(backend) = crate::platform::stored(pool, "unified_alerting.state_history.backend").await {
+        result["unifiedAlerting"]["alertStateHistoryBackend"] = backend.into();
+    }
+    if let Some(primary) = crate::platform::stored(pool, "unified_alerting.state_history.primary").await {
+        result["unifiedAlerting"]["alertStateHistoryPrimary"] = primary.clone().into();
+        result["unifiedAlerting"]["stateHistory"]["primary"] = primary.into();
+    }
+    if crate::platform::stored(pool, "unified_alerting.state_history.enabled")
+        .await
+        .as_deref()
+        == Some("false")
+    {
+        result["unifiedAlerting"]["alertStateHistoryBackend"] = "noop".into();
+        result["unifiedAlerting"]["stateHistory"]["backend"] = "noop".into();
+    }
+    for (key, pointer) in [
+        ("recording_rules.enabled", "/unifiedAlerting/recordingRulesEnabled"),
+        ("date_formats.use_browser_locale", "/dateFormats/useBrowserLocale"),
+        ("explore.enabled", "/exploreEnabled"),
+        ("explore.hide_logs_download", "/exploreHideLogsDownload"),
+        ("profile.enabled", "/profileEnabled"),
+        ("query_history.enabled", "/queryHistoryEnabled"),
+        ("public_dashboards.enabled", "/publicDashboardsEnabled"),
+        ("snapshots.enabled", "/snapshotEnabled"),
+        ("expressions.enabled", "/expressionsEnabled"),
+        ("provisioning.enabled", "/provisioningEnabled"),
+        ("unified_alerting.enabled", "/unifiedAlertingEnabled"),
+    ] {
+        if let Some(value) = crate::platform::stored(pool, key)
+            .await
+            .and_then(|v| v.parse::<bool>().ok())
+        {
+            *result.pointer_mut(pointer).unwrap() = value.into();
+        }
+    }
+    if let Some(value) = crate::platform::stored(pool, "dashboards.panel_series_limit")
+        .await
+        .and_then(|v| v.parse::<u64>().ok())
+    {
+        result["panelSeriesLimit"] = value.into();
+    }
     Ok(result)
 }
 
 pub(crate) fn feature_toggles() -> Value {
-    serde_json::from_str(include_str!("boot_features.json")).expect("valid bundled feature defaults")
+    let mut flags: Value =
+        serde_json::from_str(include_str!("boot_features.json")).expect("valid bundled feature defaults");
+    // Orbit owns identity. Notification history, alert triage and cross-dashboard variables lack
+    // their frontend APIs. The ruler does not filter, so the frontend must filter its own list.
+    for name in [
+        "enableSCIM",
+        "alertingNotificationHistory",
+        "alertingTriage",
+        "alertingUIUseBackendFilters",
+        "alertingUIUseFullyCompatBackendFilters",
+        "grafana.dashboardGlobalVariables",
+    ] {
+        flags[name] = false.into();
+    }
+    flags
 }
 
 async fn frontend_settings(
@@ -468,12 +549,6 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
             "Library panels",
             "library-panel",
             "/library-panels",
-        ),
-        node(
-            "dashboards/variables",
-            "Cross-dashboard variables",
-            "gf-variable",
-            "/dashboards/variables",
         ),
         node(
             "dashboards/public",
@@ -536,29 +611,7 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
     tree[2]["emptyMessageId"] = "starred-empty".into();
     if editor {
         tree.push(node("explore", "Explore", "compass", "/explore"));
-        let mut drilldown = node("drilldown", "Drilldown", "drilldown", "/drilldown");
-        drilldown["children"] = json!([
-            node(
-                "plugin-page-grafana-exploretraces-app",
-                "Traces",
-                "",
-                "/a/grafana-exploretraces-app/"
-            ),
-            node(
-                "plugin-page-grafana-pyroscope-app",
-                "Profiles",
-                "",
-                "/a/grafana-pyroscope-app/explore"
-            )
-        ]);
-        tree.push(drilldown);
     }
-    tree.push(node(
-        "plugin-page-grafana-assistant-app",
-        "Assistant",
-        "ai-sparkle",
-        "/a/grafana-assistant-app",
-    ));
     tree.push(alert);
     if admin {
         let mut connections = node("connections", "Connections", "adjust-circle", "/connections");
@@ -651,7 +704,6 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
             "bell",
             "/profile/notifications"
         ),
-        node("profile/password", "Change password", "lock", "/profile/password")
     ]);
     tree.push(profile);
     tree.push(node("help", "Help", "question-circle", "#"));
@@ -741,6 +793,10 @@ mod tests {
     // These are product decisions, not an escape hatch for unimplemented upstream entries.
     const NAV_DIFFERENCES: &[(&str, &str)] = &[
         ("support-bundles", "unsupported support bundles"),
+        ("drilldown", "drilldown plugins are not installed"),
+        ("plugin-page-grafana-assistant-app", "assistant plugin is not installed"),
+        ("profile/password", "Orbit owns authentication"),
+        ("dashboards/variables", "cross-dashboard variables API is unavailable"),
         ("profile/sessions", "Orbit owns sessions"),
         ("ldap", "Orbit owns authentication"),
         ("saml", "Orbit owns authentication"),
@@ -858,6 +914,14 @@ mod tests {
         assert!(!admin.to_string().contains("global-orgs"));
         assert!(root.to_string().contains("global-orgs"));
         assert!(viewer.to_string().contains("/tools/zenith/dashboards"));
+        for tree in [&viewer, &editor, &admin, &root] {
+            let text = tree.to_string();
+            assert!(!text.contains("grafana-exploretraces-app"));
+            assert!(!text.contains("grafana-pyroscope-app"));
+            assert!(!text.contains("grafana-assistant-app"));
+            assert!(!text.contains("profile/password"));
+            assert!(!text.contains("dashboards/variables"));
+        }
     }
 
     #[test]
@@ -929,7 +993,18 @@ mod tests {
         let mut expected_permissions = fixture["user"]["permissions"].clone();
         expected_permissions["dashboards:read"] = true.into();
         assert_eq!(boot["user"]["permissions"], expected_permissions);
-        assert_eq!(settings["featureToggles"], fixture["settings"]["featureToggles"]);
+        let mut expected_flags = fixture["settings"]["featureToggles"].clone();
+        for name in [
+            "enableSCIM",
+            "alertingNotificationHistory",
+            "alertingTriage",
+            "alertingUIUseBackendFilters",
+            "alertingUIUseFullyCompatBackendFilters",
+            "grafana.dashboardGlobalVariables",
+        ] {
+            expected_flags[name] = false.into();
+        }
+        assert_eq!(settings["featureToggles"], expected_flags);
         for (key, expected) in fixture["settings"].as_object().unwrap() {
             let actual = settings
                 .get(key)
@@ -980,6 +1055,64 @@ mod tests {
         let boot = call(&pool, "GET", "/bootdata", Some("user"), None).await.1;
         assert_eq!(boot["user"]["language"], "id-ID");
         assert_eq!(boot["user"]["permissions"]["datasources:write"], true);
+    }
+
+    #[sqlx::test]
+    async fn frontend_settings_follow_stored_server_settings(pool: PgPool) {
+        for (key, value) in [
+            ("dashboards.panel_series_limit", "42"),
+            ("dashboards.min_refresh_interval", "1m"),
+            ("unified_alerting.min_interval", "2m"),
+            ("unified_alerting.state_history.backend", "loki"),
+            ("unified_alerting.state_history.primary", "annotations"),
+            ("unified_alerting.state_history.prometheus_metric_name", "CUSTOM_ALERTS"),
+            ("recording_rules.enabled", "false"),
+            ("date_formats.full_date", "DD/MM/YYYY"),
+            ("date_formats.interval_day", "DD/MM"),
+            ("date_formats.default_timezone", "UTC"),
+            ("date_formats.use_browser_locale", "true"),
+            ("explore.enabled", "false"),
+            ("unified_alerting.enabled", "false"),
+        ] {
+            sqlx::query(
+                "INSERT INTO server_setting (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = $2",
+            )
+            .bind(key)
+            .bind(value)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        for who in ["user", "superadmin"] {
+            let settings = call(&pool, "GET", "/bootdata", Some(who), None).await.1["settings"].clone();
+            assert_eq!(settings["panelSeriesLimit"], 42);
+            assert_eq!(settings["minRefreshInterval"], "1m");
+            assert_eq!(settings["unifiedAlerting"]["minInterval"], "2m");
+            assert_eq!(settings["unifiedAlerting"]["alertStateHistoryBackend"], "loki");
+            assert_eq!(settings["unifiedAlerting"]["stateHistory"]["backend"], "loki");
+            assert_eq!(settings["unifiedAlerting"]["stateHistory"]["primary"], "annotations");
+            assert_eq!(
+                settings["unifiedAlerting"]["stateHistory"]["prometheusMetricName"],
+                "CUSTOM_ALERTS"
+            );
+            assert_eq!(settings["unifiedAlerting"]["recordingRulesEnabled"], false);
+            assert_eq!(settings["dateFormats"]["fullDate"], "DD/MM/YYYY");
+            assert_eq!(settings["dateFormats"]["interval"]["day"], "DD/MM");
+            assert_eq!(settings["dateFormats"]["defaultTimezone"], "UTC");
+            assert_eq!(settings["dateFormats"]["useBrowserLocale"], true);
+            assert_eq!(settings["exploreEnabled"], false);
+            assert_eq!(settings["unifiedAlertingEnabled"], false);
+        }
+        sqlx::query(
+            "INSERT INTO server_setting (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = $2",
+        )
+        .bind("unified_alerting.state_history.enabled")
+        .bind("false")
+        .execute(&pool)
+        .await
+        .unwrap();
+        let boot = call(&pool, "GET", "/bootdata", Some("user"), None).await.1;
+        assert_eq!(boot["settings"]["unifiedAlerting"]["stateHistory"]["backend"], "noop");
     }
 
     #[sqlx::test]
@@ -1067,6 +1200,53 @@ mod tests {
             assert_eq!(actual["user"]["isGrafanaAdmin"], who == "superadmin");
             assert!(actual["user"]["orgCount"].as_u64().unwrap() > 0);
             assert!(!actual["user"]["theme"].as_str().unwrap().is_empty());
+            for path in [
+                "/auth/disableLogin",
+                "/auth/disableSignoutMenu",
+                "/licenseInfo/edition",
+                "/licenseInfo/enabledFeatures",
+                "/licenseInfo/expiry",
+                "/licenseInfo/licenseUrl",
+                "/licenseInfo/stateInfo",
+                "/dateFormats/interval/day",
+                "/dateFormats/interval/hour",
+                "/dateFormats/interval/minute",
+                "/dateFormats/interval/second",
+                "/dateFormats/interval/millisecond",
+                "/dateFormats/interval/month",
+                "/dateFormats/interval/year",
+                "/unifiedAlerting/minInterval",
+                "/unifiedAlerting/recordingRulesEnabled",
+                "/unifiedAlerting/notificationHistoryEnabled",
+                "/unifiedAlerting/stateHistory/backend",
+                "/unifiedAlerting/stateHistory/prometheusMetricName",
+                "/caching/enabled",
+                "/caching/cleanCacheEnabled",
+                "/caching/defaultTTLMs",
+                "/recordedQueries/enabled",
+                "/reporting/enabled",
+                "/azure/cloud",
+                "/sqlConnectionLimits/connMaxLifetime",
+                "/sqlConnectionLimits/maxIdleConns",
+                "/sqlConnectionLimits/maxOpenConns",
+                "/openFeatureContext/namespace",
+                "/openFeatureContext/grafana_version",
+                "/analytics/enabled",
+            ] {
+                let expected = reference["settings"]
+                    .pointer(path)
+                    .unwrap_or_else(|| panic!("fixture missing {path}"));
+                let value = actual["settings"]
+                    .pointer(path)
+                    .unwrap_or_else(|| panic!("{role} missing {path}"));
+                assert_eq!(
+                    std::mem::discriminant(value),
+                    std::mem::discriminant(expected),
+                    "{role} {path}"
+                );
+            }
+            assert_eq!(actual["settings"]["auth"]["disableSignoutMenu"], true);
+            assert_eq!(actual["settings"]["licenseInfo"]["enabledFeatures"], json!({}));
         }
     }
 

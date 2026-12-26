@@ -1058,3 +1058,93 @@ async fn a_team_owns_folders(pool: PgPool) {
         json!([])
     );
 }
+
+#[sqlx::test]
+async fn the_users_pages_find_what_they_ask_for(pool: PgPool) {
+    viewer(&pool).await;
+    let found = root(
+        &pool,
+        "GET",
+        "/api/org/users/search?perpage=1&page=2&accesscontrol=true",
+        Value::Null,
+    )
+    .await;
+    assert_eq!(
+        (&found["totalCount"], &found["perPage"]),
+        (&json!(2), &json!(1)),
+        "{found}"
+    );
+    assert_eq!(found["orgUsers"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        found["orgUsers"][0]["accessControl"]["org.users:write"], true,
+        "{found}"
+    );
+    assert_eq!(
+        status(&pool, "GET", "/api/org/users/search", USER, Value::Null).await,
+        403
+    );
+
+    let ask = json!({ "loginOrEmail": "new@example.com", "role": "Viewer" });
+    root(&pool, "POST", "/api/org/invites", ask).await;
+    assert_eq!(root(&pool, "GET", "/api/org/invites", Value::Null).await[0]["url"], "/");
+
+    let sessions = "/api/admin/users/1/auth-tokens";
+    assert_eq!(root(&pool, "GET", sessions, Value::Null).await, json!([]));
+    for (method, path) in [
+        ("GET", sessions),
+        ("POST", "/api/admin/users/1/logout"),
+        ("POST", "/api/admin/users/1/revoke-auth-token"),
+    ] {
+        assert_eq!(status(&pool, method, path, USER, json!({})).await, 403, "{path}");
+    }
+    assert_eq!(
+        status(&pool, "POST", "/api/admin/users/1/logout", ROOT, json!({})).await,
+        400
+    );
+}
+
+#[sqlx::test]
+async fn a_team_may_edit_a_service_account_without_gaining_more(pool: PgPool) {
+    let id = viewer(&pool).await;
+    let team = root(&pool, "POST", "/api/teams", json!({ "name": "ops" })).await["teamId"]
+        .as_i64()
+        .unwrap();
+    root(
+        &pool,
+        "POST",
+        &format!("/api/teams/{team}/members"),
+        json!({ "userId": id }),
+    )
+    .await;
+    let (account, _, key) = service_account(&pool, "Viewer").await;
+    let (grants, tokens) = (
+        format!("/api/access-control/serviceaccounts/{account}"),
+        format!("/api/serviceaccounts/{account}/tokens"),
+    );
+    let finite = json!({ "name": "short", "secondsToLive": 3600 });
+    assert_eq!(status(&pool, "POST", &tokens, USER, finite.clone()).await, 403);
+    let edit = json!({ "permission": "Edit" });
+    let to_team = format!("{grants}/teams/{team}");
+    assert_eq!(status(&pool, "POST", &to_team, USER, edit.clone()).await, 403);
+    root(&pool, "POST", &to_team, edit).await;
+    assert_eq!(status(&pool, "POST", &tokens, USER, finite).await, 200);
+    let listed = root(&pool, "GET", &tokens, Value::Null).await;
+    assert!(
+        listed[1]["secondsUntilExpiration"].as_f64().unwrap() > 3000.0,
+        "{listed}"
+    );
+    let shown = root(&pool, "GET", &grants, Value::Null).await.to_string();
+    assert!(shown.contains("\"teamId\""), "{shown}");
+    // Editing the account gives no say over who else may, and raises nobody.
+    let more = json!({ "permission": "Admin" });
+    assert_eq!(status(&pool, "POST", &to_team, USER, more).await, 403);
+    let account = format!("/api/serviceaccounts/{account}");
+    assert_eq!(
+        status(&pool, "PATCH", &account, USER, json!({ "role": "Editor" })).await,
+        403
+    );
+    // What a token may do can be asked with the token itself.
+    let (code, actions) = bearer(&pool, "GET", "/api/access-control/user/actions", &key).await;
+    assert_eq!(code, 200, "{actions}");
+    assert!(actions.get("serviceaccounts:write").is_none(), "{actions}");
+}
