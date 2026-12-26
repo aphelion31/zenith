@@ -14,7 +14,7 @@ install	Serve HTTPS directly	todo	src/main.rs serves an axum listener and README
 admin	Run advisor checks	done	src/advisor.rs::run; test ui::admin::tests::the_advisor_finds_what_is_broken_and_links_to_it
 admin	Show advisor findings with links to fixes	done	src/ui/admin.rs::advice; test ui::admin::tests::the_advisor_finds_what_is_broken_and_links_to_it
 admin	Schedule advisor checks	done	src/advisor.rs::schedule, `advisor.interval`; test advisor::tests::a_scheduled_run_keeps_what_it_found
-admin	Create an alert from advisor findings	todo	src/advisor.rs::run returns findings and links; it does not create alert rules.
+admin	Create an alert from advisor findings	done	src/advisor.rs::metrics, `zenith_advisor_findings` for an alert rule; test advisor::tests::a_scheduled_run_keeps_what_it_found. The rule is made by the admin, not by the server.
 admin	Create an organization announcement	done	src/ui/announcements.rs::save; test ui::announcements::tests::a_banner_shows_as_safe_text_until_closed_or_changed
 admin	Dismiss an announcement	done	src/ui/announcements.rs::dismiss; test ui::announcements::tests::a_banner_shows_as_safe_text_until_closed_or_changed
 admin	Download a support bundle without secrets	done	src/platform.rs::support_bundle; test platform::tests::a_support_bundle_has_no_secret_and_can_be_encrypted

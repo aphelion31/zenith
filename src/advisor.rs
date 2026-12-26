@@ -4,6 +4,7 @@
 
 use std::{
     collections::{BTreeMap, HashMap},
+    fmt::Write as _,
     sync::{Arc, LazyLock, Mutex, PoisonError},
     time::Duration,
 };
@@ -57,6 +58,24 @@ pub fn last(org_id: i64) -> Option<(String, Vec<Check>)> {
         .unwrap_or_else(PoisonError::into_inner)
         .get(&org_id)
         .cloned()
+}
+
+/// The findings of the last scheduled run as `/metrics` lines, for an alert rule to watch.
+pub fn metrics(out: &mut String) {
+    let last = LAST.lock().unwrap_or_else(PoisonError::into_inner);
+    if last.is_empty() {
+        return;
+    }
+    out.push_str("# TYPE zenith_advisor_findings gauge\n");
+    for (org_id, (_, checks)) in last.iter() {
+        for check in checks {
+            let (id, count) = (check.id, check.findings.len());
+            let _ = writeln!(
+                out,
+                "zenith_advisor_findings{{org=\"{org_id}\",check=\"{id}\"}} {count}"
+            );
+        }
+    }
 }
 
 /// Runs every check of every org, now and then every `every`.
@@ -227,5 +246,11 @@ mod tests {
         let (at, checks) = last(1).unwrap();
         assert!(at.ends_with("UTC"), "{at}");
         assert_eq!(checks[0].findings[0].what, "Gone");
+        let mut out = String::new();
+        metrics(&mut out);
+        assert!(
+            out.contains("\nzenith_advisor_findings{org=\"1\",check=\"datasources\"} 1\n"),
+            "{out}"
+        );
     }
 }
