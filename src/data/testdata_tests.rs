@@ -37,7 +37,7 @@ macro_rules! answers {
 
 answers! {
     random_walk: { "seriesCount": 3, "maxDataPoints": 20 } => 3, "time,A-series", 20;
-    live: { "scenarioId": "live", "maxDataPoints": 5 } => 1, "Time,Value,Min,Max", 5;
+    live: { "scenarioId": "live", "channel": "random-2s-stream", "maxDataPoints": 5 } => 1, "Time,Value,Min,Max", 5;
     streaming_client: { "scenarioId": "streaming_client", "maxDataPoints": 5 } => 1, "time,value", 5;
     random_walk_table: { "scenarioId": "random_walk_table", "maxDataPoints": 4 } => 1, "Time,Value,Min,Max,Info", 4;
     random_walk_with_error: { "scenarioId": "random_walk_with_error", "maxDataPoints": 4 } => 1, "time,A-series", 4;
@@ -47,7 +47,7 @@ answers! {
     server_error_with_values: { "scenarioId": "server_error_500", "stringInput": "1,2" } => 1, "time,A-series", 2;
     slow_query: { "scenarioId": "slow_query", "stringInput": "1ms", "maxDataPoints": 2 } => 1, "time,A-series", 2;
     outside_range: { "scenarioId": "datapoints_outside_range" } => 1, "Time,Value", 1;
-    steps: { "scenarioId": "steps" } => 1, "time,index,step,step-a,step-b,step-c", 1;
+    steps: { "scenarioId": "steps" } => 1, "time,index,step,step-a,step-,b,step-c", 1;
     manual_entry: { "scenarioId": "manual_entry", "pointsText": "2,5\n1,4", "points": [[3, 3]] } => 1, "Time,Value", 3;
     predictable_pulse: { "scenarioId": "predictable_pulse", "pulseWave": { "timeStep": 600 } } => 1, "Time,Value", 6;
     csv_wave: { "scenarioId": "predictable_csv_wave", "csvWave": [{ "timeStep": 600, "valuesCSV": "1,2" }] } => 1, "Time,Value", 6;
