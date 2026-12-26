@@ -800,6 +800,7 @@ struct Sample {
     labels: String,
     value: String,
     alerts: bool,
+    rendered: Vec<(String, String)>,
 }
 
 struct Preview {
@@ -1099,7 +1100,7 @@ pub(super) async fn edit(
     submit(base, pool, me, Some(uid), form).await
 }
 
-async fn try_out(pool: &PgPool, org_id: i64, rule: &Rule) -> Preview {
+async fn try_out(pool: &PgPool, org_id: i64, rule: &Rule, folder: &str) -> Preview {
     let (seen, queries) = evaluator::observe(pool, org_id, rule, Utc::now(), evaluator::TIMEOUT).await;
     let samples = queries
         .iter()
@@ -1113,6 +1114,16 @@ async fn try_out(pool: &PgPool, org_id: i64, rule: &Rule) -> Preview {
                 .join(", "),
             value: value.map_or_else(|| "no value".into(), |v| v.to_string()),
             alerts: rule.record.is_none() && *name == rule.condition && value.is_some_and(|v| v != 0.0),
+            rendered: if rule.record.is_none() && *name == rule.condition {
+                let values = json!(evaluator::about(&queries, labels));
+                let (labels, annotations) = rule.texts(folder, labels, &values);
+                labels
+                    .into_iter()
+                    .chain(annotations.into_iter().filter(|(key, _)| !key.starts_with("__")))
+                    .collect()
+            } else {
+                Vec::new()
+            },
         })
         .collect();
     Preview {
@@ -1244,7 +1255,14 @@ async fn submit(
             let every = draft.every.parse().unwrap_or(60);
             look_back(&pool, desk.me.org_id, &rule, range, every).await
         } else {
-            try_out(&pool, desk.me.org_id, &rule).await
+            let folder = desk.folders.iter().find(|f| f.uid == rule.folder_uid);
+            try_out(
+                &pool,
+                desk.me.org_id,
+                &rule,
+                folder.map(|f| f.title.as_str()).unwrap_or_default(),
+            )
+            .await
         };
         return editor(&base, &pool, desk, draft, String::new(), Some(preview), StatusCode::OK).await;
     }

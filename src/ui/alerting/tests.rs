@@ -135,6 +135,14 @@ async fn the_editor_previews_creates_and_reports_mistakes(pool: PgPool) {
     )
     .await;
     assert!(status == 200 && html.contains("Would alert"), "{html}");
+    let posted = form("Load", "7", "preview")
+        .replace("team%3Ddb", "team%3D%7B%7B+%24values.A.Value+%7D%7D")
+        .replace("summary=Full", "summary=Value+%7B%7B+%24values.A.Value+%7D%7D");
+    let (status, _, html) = send(&pool, "superadmin", "/alerting/new", Some(&posted)).await;
+    assert!(
+        status == 200 && html.contains("<dt>team</dt><dd>9") && html.contains("<dt>summary</dt><dd>Value 9"),
+        "{html}"
+    );
     let empty = call(&pool, "GET", RULES, ADMIN, None).await.1;
     assert_eq!(empty, json!([]), "a preview saves nothing");
 
