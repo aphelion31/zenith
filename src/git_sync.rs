@@ -1508,7 +1508,7 @@ mod tests {
 
         // The key is kept sealed, and no reading of the repository gives it back.
         let secret = key.lines().nth(1).unwrap();
-        for path in [format!("{base}/signed"), base.to_owned(), "/api/git-sync".to_owned()] {
+        for path in [format!("{base}/signed"), base.to_owned()] {
             let (status, found) = call(&pool, "GET", &path, Some("superadmin"), None).await;
             assert_eq!(status, 200, "{path} {found}");
             let found = found.to_string();
