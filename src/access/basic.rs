@@ -164,7 +164,7 @@ pub(crate) async fn gate(pool: &PgPool, me: &Session, parts: &Parts, removed: &[
     let denied = if any {
         wanted.iter().all(gone)
     } else {
-        wanted.iter().any(|action| gone(&action))
+        wanted.iter().any(gone)
     };
     if !denied {
         return Ok(());
