@@ -549,6 +549,102 @@ mod tests {
         assert_eq!(send(&pool, "GET", &path, None).await.0, 404);
     }
 
+    async fn password(pool: &PgPool) -> Value {
+        let (org, uid): (i64, String) = sqlx::query_as("SELECT org_id, uid FROM contact_point")
+            .fetch_one(pool)
+            .await
+            .unwrap();
+        let sql = "SELECT uid, name, kind, settings, secrets, disable_resolve FROM contact_point WHERE uid = $1";
+        let row: contact_points::Row = sqlx::query_as(sql).bind(uid).fetch_one(pool).await.unwrap();
+        row.all_settings(&crate::data::Key::from_env(), org).unwrap()["password"].clone()
+    }
+
+    #[sqlx::test]
+    async fn a_secret_sent_back_is_kept_and_does_not_follow_a_new_address(pool: PgPool) {
+        let hook = |url: &str, uid: &Value, secure: Value, settings: Value| {
+            let mut settings = settings;
+            settings["url"] = json!(url);
+            json!({ "uid": uid, "type": "webhook", "settings": settings, "secureFields": secure })
+        };
+        let receiver = |one: Value| json!({ "spec": { "title": "ops", "integrations": [one] } });
+        let old = "http://127.0.0.1:9/x";
+        let new = "http://127.0.0.2:9/x";
+        let first = hook(
+            old,
+            &json!(""),
+            json!({}),
+            json!({ "username": "u", "password": "hunter2" }),
+        );
+        let (status, made) = send(&pool, "POST", "receivers", Some(receiver(first))).await;
+        assert_eq!(status, 201, "{made}");
+        let uid = made["spec"]["integrations"][0]["uid"].clone();
+        let kept = json!({ "password": true });
+
+        let same = hook(old, &uid, kept.clone(), json!({ "username": "v" }));
+        let (status, reply) = send(&pool, "PUT", "receivers/b3Bz", Some(receiver(same))).await;
+        assert_eq!(status, 200, "{reply}");
+        assert_eq!(password(&pool).await, "hunter2");
+
+        let moved = hook(new, &uid, kept, json!({ "username": "v" }));
+        let (status, reply) = send(&pool, "PUT", "receivers/b3Bz", Some(receiver(moved.clone()))).await;
+        assert_eq!(status, 400, "{reply}");
+        let trial = json!({ "integration": moved, "alert": { "labels": {}, "annotations": {} } });
+        let (status, reply) = send(&pool, "POST", "receivers/b3Bz/test", Some(trial)).await;
+        assert_eq!(status, 400, "{reply}");
+        let stored: String = sqlx::query_scalar("SELECT settings::text FROM contact_point")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert!(stored.contains(old) && !stored.contains("hunter2"), "{stored}");
+        assert_eq!(password(&pool).await, "hunter2");
+    }
+
+    #[sqlx::test]
+    async fn a_viewer_writes_nothing(pool: PgPool) {
+        let receiver = json!({ "spec": { "title": "ops", "integrations": [
+            { "type": "webhook", "settings": { "url": "http://127.0.0.1:9/x" } }] } });
+        let tree =
+            json!({ "metadata": { "name": "other" }, "spec": { "defaults": { "receiver": "ops" }, "routes": [] } });
+        let template = json!({ "spec": { "title": "a", "content": "x", "kind": "grafana" } });
+        let timing = json!({ "spec": { "name": "a", "time_intervals": [{ "weekdays": ["sunday"] }] } });
+        let mut paths = Vec::new();
+        for (plural, body) in [
+            ("receivers", &receiver),
+            ("routingtrees", &tree),
+            ("templategroups", &template),
+            ("timeintervals", &timing),
+        ] {
+            let (status, made) = send(&pool, "POST", plural, Some(body.clone())).await;
+            assert_eq!(status, 201, "{made}");
+            let path = format!("{plural}/{}", made["metadata"]["name"].as_str().unwrap());
+            paths.push((path, plural, body.clone()));
+        }
+        let integration = receiver["spec"]["integrations"][0].clone();
+        let trial = json!({ "integration": integration, "alert": {} });
+        let silences = "/api/alertmanager/grafana/api/v2/silences";
+        let silence = json!({ "matchers": [{ "name": "team", "value": "db" }], "comment": "x",
+            "startsAt": "2030-01-01T00:00:00Z", "endsAt": "2031-01-01T00:00:00Z" });
+        let (status, made) = call(&pool, "POST", silences, ADMIN, Some(silence.clone())).await;
+        assert_eq!(status, 200, "{made}");
+        let one = silences.replace("silences", "silence");
+        let one = format!("{one}/{}", made["silenceID"].as_str().unwrap());
+
+        let mut writes = vec![
+            ("POST", format!("{BASE}/receivers/-/test"), Some(trial)),
+            ("POST", silences.to_owned(), Some(silence)),
+            ("DELETE", one, None),
+        ];
+        for (path, plural, body) in paths {
+            writes.push(("POST", format!("{BASE}/{plural}"), Some(body.clone())));
+            writes.push(("PUT", format!("{BASE}/{path}"), Some(body)));
+            writes.push(("DELETE", format!("{BASE}/{path}"), None));
+        }
+        for (method, path, body) in writes {
+            let (status, reply) = call(&pool, method, &path, Some("user"), body).await;
+            assert_eq!(status, 403, "{method} {path}: {reply}");
+        }
+    }
+
     #[sqlx::test]
     async fn templates_and_time_intervals_are_written(pool: PgPool) {
         for (plural, spec, changed) in [
