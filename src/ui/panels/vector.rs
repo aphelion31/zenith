@@ -3,6 +3,7 @@
 //! points of interest are not drawn.
 //! Dependencies: data::http, flate2. Main: `svg`. Side effects: outbound requests to the archive.
 
+use crate::data::egress::Outgoing as _;
 use std::{
     fmt::Write as _,
     io::Read as _,
@@ -81,7 +82,7 @@ async fn range(client: &Client, url: &str, offset: u64, length: u64) -> Read<Vec
         .header(header::USER_AGENT, "Zenith")
         .header(header::RANGE, format!("bytes={offset}-{end}"))
         .timeout(TIMEOUT);
-    let mut response = request.send().await.map_err(|_| "the archive did not answer")?;
+    let mut response = request.send_cleaned().await.map_err(|_| "the archive did not answer")?;
     if response.status() != StatusCode::PARTIAL_CONTENT {
         return Err("the server did not answer with a byte range");
     }

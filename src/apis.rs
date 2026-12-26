@@ -19,6 +19,7 @@ use sqlx::PgPool;
 mod alert_rules;
 mod folders;
 mod notifications;
+mod playlists;
 mod search;
 mod shell;
 mod status;
@@ -40,7 +41,7 @@ type Group = (
     &'static [(&'static str, &'static str, &'static str)],
 );
 
-const GROUPS: [Group; 6] = [
+const GROUPS: [Group; 7] = [
     (
         "dashboard.grafana.app",
         &["v1", "v2"],
@@ -58,6 +59,11 @@ const GROUPS: [Group; 6] = [
         &[("user-storage", "user-storage", "UserStorage")],
     ),
     ("iam.grafana.app", &["v0alpha1"], &[("display", "display", "Display")]),
+    (
+        "playlist.grafana.app",
+        &["v1"],
+        &[("playlists", "playlist", "Playlist")],
+    ),
     (
         "notifications.alerting.grafana.app",
         &["v1beta1"],
@@ -174,6 +180,7 @@ pub fn router() -> Router<AppState> {
             get(display),
         )
         .merge(notifications::router())
+        .merge(playlists::router())
         .layer(axum::middleware::map_response(status::refusals))
 }
 

@@ -362,7 +362,6 @@ pub fn version_two(board: &Value) -> Value {
     for key in [
         "description",
         "tags",
-        "editable",
         "links",
         "liveNow",
         "hideControlsInKiosk",
@@ -370,6 +369,8 @@ pub fn version_two(board: &Value) -> Value {
     ] {
         keep(&mut spec, key, &board[key]);
     }
+    // Classic dashboards without the field are editable.
+    spec["editable"] = json!(board["editable"].as_bool().unwrap_or(true));
     spec["cursorSync"] = json!(match board["graphTooltip"].as_u64() {
         Some(1) => "Crosshair",
         Some(2) => "Tooltip",
@@ -641,6 +642,15 @@ fn variable_out(one: &Value) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn classic_dashboard_editable_default_survives_version_two() {
+        assert_eq!(version_two(&json!({"title": "Default"}))["spec"]["editable"], true);
+        assert_eq!(
+            version_two(&json!({"title": "Locked", "editable": false}))["spec"]["editable"],
+            false
+        );
+    }
 
     #[test]
     fn rows_tabs_and_elements_become_placed_panels() {

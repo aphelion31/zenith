@@ -1,6 +1,7 @@
 //! Panel actions: named requests a panel offers, sent by the server only as the dashboard saved
 //! them. Dependencies: data (data source requests, public client), platform (allow list).
 
+use crate::data::egress::Outgoing as _;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, header};
 use reqwest::{Method, Url};
 use serde_json::Value;
@@ -168,7 +169,7 @@ pub(crate) async fn run(pool: &PgPool, me: &Session, action: &Action, asking: &H
     };
     let response = request
         .body(body)
-        .send()
+        .send_cleaned()
         .await
         .map_err(|error| format!("Request failed: {}", error.without_url()))?;
     Ok(response.status().as_u16())

@@ -3,6 +3,7 @@
 //! Dependencies: data (guarded client).
 //! Main functions: installation_token. Side effects: calls the GitHub API.
 
+use crate::data::egress::Outgoing as _;
 use base64::{
     Engine as _,
     engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
@@ -73,7 +74,7 @@ pub(super) async fn installation_token(
         .header("accept", "application/vnd.github+json")
         .header("user-agent", "zenith")
         .bearer_auth(proof)
-        .send()
+        .send_cleaned()
         .await
         .map_err(|_| "The repository host was not reached")?;
     if !answer.status().is_success() {

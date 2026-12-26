@@ -5,6 +5,7 @@
 //! Main: `router`, `shared_with`. Side effects: Changes go through the API handlers, which check
 //! permissions. The catalogue is asked for a dashboard only when a person asks.
 
+use crate::data::egress::Outgoing as _;
 use std::{collections::HashMap, time::Duration};
 
 use askama::Template;
@@ -396,7 +397,7 @@ async fn fetch(pool: &PgPool, typed: &str) -> Result<String, &'static str> {
     let mut answer = client
         .get(&url)
         .timeout(Duration::from_secs(15))
-        .send()
+        .send_cleaned()
         .await
         .map_err(|_| CLOSED)?;
     if !answer.status().is_success() {

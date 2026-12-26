@@ -6,6 +6,7 @@
 //! Main functions: resolve, rotate, list, create, remove, authorize, authorized. Side effects:
 //! calls the token address of the Git host.
 
+use crate::data::egress::Outgoing as _;
 use axum::{
     Json,
     extract::{Path, State},
@@ -114,7 +115,7 @@ impl Host {
             .post(&self.token_url)
             .header("accept", "application/json")
             .form(&form)
-            .send()
+            .send_cleaned()
             .await
             .map_err(|_| "The Git host was not reached")?
             .json()

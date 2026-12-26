@@ -3,6 +3,7 @@
 //! Dependencies: data (guarded HTTP client, the AWS signature).
 //! Main functions: read, write, erase, test. Side effects: calls AWS.
 
+use crate::data::egress::Outgoing as _;
 use chrono::Utc;
 use serde_json::{Value, json};
 
@@ -84,7 +85,7 @@ impl Aws {
         for (name, value) in headers.into_iter().filter(|h| h.0 != "host") {
             request = request.header(name, value);
         }
-        let response = request.body(body).send().await.map_err(|_| unanswered())?;
+        let response = request.body(body).send_cleaned().await.map_err(|_| unanswered())?;
         let ok = response.status().is_success();
         let answer: Value = response.json().await.map_err(|_| unanswered())?;
         if ok {
