@@ -90,7 +90,11 @@ async fn listing(
     let found: Vec<&Value> = items(&found).collect();
     let from = selection.get("from").cloned().unwrap_or_default();
     let to = selection.get("to").cloned().unwrap_or_default();
-    let chosen = |id: &str| found.iter().find(|version| version["id"].to_string() == id);
+    let chosen = |id: &str| {
+        id.parse::<i64>()
+            .ok()
+            .and_then(|id| found.iter().find(|version| version["id"].as_i64() == Some(id)))
+    };
     let comparison = match (chosen(&from), chosen(&to)) {
         (Some(from), Some(to)) => changed(&to["rule"], &from["rule"]),
         _ if !from.is_empty() || !to.is_empty() => "Select two available versions".into(),
