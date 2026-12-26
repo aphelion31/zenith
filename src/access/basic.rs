@@ -24,6 +24,7 @@ pub struct Shell;
 static ROUTES: LazyLock<Vec<(&str, &str, &str)>> = LazyLock::new(|| {
     include_str!("../route_access.tsv")
         .lines()
+        .chain(include_str!("../page_access.tsv").lines())
         .filter(|line| !line.starts_with('#'))
         .filter_map(|line| {
             let mut column = line.split('\t');
@@ -144,21 +145,20 @@ pub(crate) async fn gate(pool: &PgPool, me: &Session, parts: &Parts, removed: &[
     } else {
         &parts.method
     };
+    if parts.extensions.get::<Shell>().is_some() {
+        return Ok(());
+    }
     let actions = if path.starts_with("/apis") {
         apis(method, path)
-    } else if path.starts_with("/api/") {
+    } else {
         parts.extensions.get::<MatchedPath>().and_then(|matched| {
             ROUTES
                 .iter()
                 .find(|(of, route, _)| *of == method.as_str() && *route == matched.as_str())
                 .map(|(_, _, actions)| (*actions).to_owned())
         })
-    } else if parts.extensions.get::<Shell>().is_some() {
-        return Ok(());
-    } else {
-        None
     };
-    let mut actions = actions.ok_or_else(refused)?;
+    let mut actions = actions.filter(|actions| actions != "closed").ok_or_else(refused)?;
     if actions.starts_with('-') {
         return Ok(());
     }

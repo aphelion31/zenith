@@ -1324,3 +1324,31 @@ async fn only_the_superadmin_changes_the_admin_role_which_keeps_managing_roles(p
     let none = json!({ "permissions": [] });
     assert_eq!(status(&pool, "PUT", path, ROOT, none).await, 400);
 }
+
+#[sqlx::test]
+async fn what_is_not_about_a_taken_action_stays_open_outside_the_api(pool: PgPool) {
+    root(
+        &pool,
+        "POST",
+        "/api/dashboards/db",
+        json!({ "dashboard": { "uid": "one", "title": "one" } }),
+    )
+    .await;
+    viewer(&pool).await;
+    let short = root(&pool, "POST", "/api/short-urls", json!({ "path": "d/one" })).await;
+    let goto = format!("/goto/{}", short["uid"].as_str().unwrap());
+    let picture = "/render/d/one/one";
+    let open = ["/bootdata", "/avatar/0", goto.as_str()];
+    let mut before = Vec::new();
+    for path in open.iter().chain([&picture]) {
+        before.push(status(&pool, "GET", path, USER, Value::Null).await);
+    }
+    take(&pool, "viewer", &["playlists:read"]).await;
+    for (path, before) in open.iter().chain([&picture]).zip(before) {
+        assert_ne!(before, 403, "{path}");
+        assert_eq!(status(&pool, "GET", path, USER, Value::Null).await, before, "{path}");
+    }
+    take(&pool, "viewer", &["dashboards:read"]).await;
+    let code = status(&pool, "GET", picture, USER, Value::Null).await;
+    assert!(code == 403 || code == 404, "{code}");
+}

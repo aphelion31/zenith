@@ -879,3 +879,24 @@ async fn a_route_is_closed_once_its_action_is_taken_from_the_role(pool: PgPool) 
     }
     assert!(open.is_empty(), "{open:#?}");
 }
+
+/// A route outside `/api` that is not listed would be refused to every role an org changed.
+#[test]
+fn every_route_outside_the_api_is_listed() {
+    let mut found = BTreeSet::new();
+    scan(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), "/", &mut found);
+    let listed: BTreeSet<(String, String)> = include_str!("page_access.tsv")
+        .lines()
+        .filter(|line| !line.starts_with('#'))
+        .map(|line| {
+            let mut column = line.split('\t');
+            (column.next().unwrap().to_owned(), column.next().unwrap().to_owned())
+        })
+        .collect();
+    let missing: Vec<_> = found
+        .iter()
+        .filter(|(_, path)| !path.starts_with("/api/") && !path.starts_with("/apis"))
+        .filter(|route| !listed.contains(route))
+        .collect();
+    assert!(missing.is_empty(), "add to page_access.tsv: {missing:?}");
+}
