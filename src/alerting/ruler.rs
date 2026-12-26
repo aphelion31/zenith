@@ -239,8 +239,10 @@ async fn grafana_deleted(pool: PgPool, me: Session) -> Result<Json<Namespaces>, 
 }
 
 /// Forgets a deleted rule for good, with all its versions.
-async fn forget(me: Session, State(pool): State<PgPool>, Path(guid): Path<i64>) -> Result<StatusCode, Error> {
+async fn forget(me: Session, State(pool): State<PgPool>, Path(guid): Path<String>) -> Result<StatusCode, Error> {
     me.require_org_admin()?;
+    // Read after the role, so that nobody else learns what a guid looks like.
+    let guid: i64 = guid.parse().unwrap_or_default();
     let forgotten = sqlx::query(
         "DELETE FROM alert_rule_version v USING alert_rule_version one
          WHERE one.id = $2 AND one.org_id = $1 AND one.deleted
