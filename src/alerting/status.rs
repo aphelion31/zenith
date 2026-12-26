@@ -256,6 +256,14 @@ impl Row {
 
 /// Rules with their state, by group.
 pub async fn rules(me: Session, Shared(pool): Shared<PgPool>, Params(params): Pairs) -> Result<Json<Value>, Error> {
+    if one(&params, "metadata_only") == Some("true")
+        && (!all(&params, "state").is_empty() || !all(&params, "health").is_empty())
+    {
+        return Err(Error::new(
+            StatusCode::BAD_REQUEST,
+            "Metadata cannot be combined with state or health filters",
+        ));
+    }
     let mut rows = load(&pool, &me).await?;
     let matchers: Option<Vec<Matcher>> = all(&params, "rule_matcher").into_iter().map(rule_matcher).collect();
     let matchers = matchers.ok_or_else(|| Error::new(StatusCode::BAD_REQUEST, "A rule matcher is invalid"))?;
@@ -265,6 +273,9 @@ pub async fn rules(me: Session, Shared(pool): Shared<PgPool>, Params(params): Pa
         .or_else(|| limit("max_groups"))
         .unwrap_or(usize::MAX);
     let rule_limit = limit("rule_limit").unwrap_or(usize::MAX);
+    if group_limit == 0 || rule_limit == 0 {
+        return Ok(Json(json!({ "status": "success", "data": { "groups": [] } })));
+    }
     let alert_limit = if one(&params, "exclude_alerts") == Some("true") {
         0
     } else {
@@ -624,6 +635,20 @@ mod tests {
         assert_eq!(rules[0]["name"], "Disk full");
         let found = get(&pool, &format!("{RULES}?datasource_uid=absent"), USER).await;
         assert!(found["data"]["groups"].as_array().unwrap().is_empty());
+    }
+
+    #[sqlx::test]
+    async fn frontend_rule_list_metadata_and_zero_limits(pool: PgPool) {
+        setup(&pool).await;
+        for query in ["metadata_only=true&state=firing", "metadata_only=true&health=ok"] {
+            let (status, _) = call(&pool, "GET", &format!("{RULES}?{query}"), USER, None).await;
+            assert_eq!(status, 400, "{query}");
+        }
+        for query in ["group_limit=0", "rule_limit=0"] {
+            let found = get(&pool, &format!("{RULES}?{query}"), USER).await;
+            assert!(found["data"]["groups"].as_array().unwrap().is_empty());
+            assert!(found["data"].get("groupNextToken").is_none());
+        }
     }
 
     #[sqlx::test]
