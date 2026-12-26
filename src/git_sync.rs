@@ -275,7 +275,8 @@ async fn check(pool: &PgPool, me: &Session, limits: &Limits, new: &New) -> Resul
         if !has_files(pool).await {
             return Err(bad("This server has no local file system for repositories"));
         }
-        if !hosts::inside(&new.url) && hosts::folder(pool, &new.url).await.is_err() {
+        if !hosts::inside(new.url.strip_suffix('/').unwrap_or(&new.url)) && hosts::folder(pool, &new.url).await.is_err()
+        {
             return Err(bad(
                 "Give a folder name below repositories in the provisioning folder, or a permitted path",
             ));

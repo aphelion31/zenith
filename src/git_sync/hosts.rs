@@ -7,7 +7,7 @@
 use crate::data::egress::Outgoing as _;
 use std::{
     collections::BTreeMap,
-    path::{Component, Path, PathBuf},
+    path::{Path, PathBuf},
 };
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
@@ -300,11 +300,10 @@ pub(super) async fn bitbucket_request(change: Request<'_>) -> Result<Option<Stri
 }
 
 /// Only plain names, so that nothing outside the folder can be named.
+/// Rights are looked up by the text of a path, so it has one spelling only: no empty part, `.`
+/// or `..`, which a file system would read past.
 pub(super) fn inside(name: &str) -> bool {
-    !name.is_empty()
-        && Path::new(name)
-            .components()
-            .all(|part| matches!(part, Component::Normal(_)))
+    !name.split('/').any(|part| matches!(part, "" | "." | ".."))
 }
 
 /// A folder name below `repositories` in the provisioning folder, or a whole path inside one of
@@ -329,7 +328,7 @@ pub(super) async fn folder(pool: &PgPool, name: &str) -> Result<PathBuf, String>
     let root = platform::stored(pool, "paths.provisioning")
         .await
         .ok_or("paths.provisioning is not set")?;
-    if !inside(name) {
+    if !inside(name.strip_suffix('/').unwrap_or(name)) {
         return Err("That is not a folder name".into());
     }
     Ok(Path::new(&root).join("repositories").join(name))
