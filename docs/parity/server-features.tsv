@@ -9,8 +9,8 @@ install	Back up the database and server configuration	todo	README.md identifies 
 install	Restore a complete server from backup	todo	src/dashboards/trash.rs::restore restores individual dashboards; there is no full database and configuration restore workflow.
 install	Migrate an existing Grafana instance	todo	src/provision.rs imports selected dashboard and data source files; it does not migrate users, permissions and server settings together.
 install	Run multiple Zenith instances against one database with verified failover	todo	src/live.rs::Hub::listen relays events through PostgreSQL, but no multi-instance failover test or deployment manifest exists.
-install	Use NATS as a live messaging backend	todo	src/live.rs::Hub::listen subscribes to PostgreSQL notifications; it has no NATS backend.
-install	Serve HTTPS directly	todo	src/main.rs serves an axum listener and README.md places Zenith behind Orbit; it has no direct TLS certificate listener.
+install	Use NATS as a live messaging backend	done	src/live/relay.rs, `live.ha_engine=nats`; test live::relay::tests::nats_carries_messages_between_servers and tests/relay.rs::two_servers_share_pushes_through_nats (real server in CI). Plain TCP only.
+install	Serve HTTPS directly	done	src/tls.rs, `server.protocol`; test tls::tests::https_follows_a_replaced_certificate
 admin	Run advisor checks	done	src/advisor.rs::run; test ui::admin::tests::the_advisor_finds_what_is_broken_and_links_to_it
 admin	Show advisor findings with links to fixes	done	src/ui/admin.rs::advice; test ui::admin::tests::the_advisor_finds_what_is_broken_and_links_to_it
 admin	Schedule advisor checks	done	src/advisor.rs::schedule, `advisor.interval`; test advisor::tests::a_scheduled_run_keeps_what_it_found
@@ -67,7 +67,7 @@ provision	Reload provisioned dashboards without restarting	done	src/provision.rs
 provision	Preserve manually created resources during provisioning	done	src/provision.rs::data_source; test provision::tests::an_object_made_by_hand_is_left_alone
 live	Stream Telegraf line protocol as parsed metric frames	done	src/live/lines.rs, src/live.rs::push and ::push_socket; test live::tests::line_protocol_reaches_a_panel_as_frames and ::line_protocol_is_taken_over_a_socket_from_editors_only
 live	Subscribe to data source plugin live channels	done	src/live/plugin.rs, the TestData streams `plugin/testdata/*`; test live::tests::a_data_source_stream_sends_readings. No other built-in source has live channels, Loki tail is not streamed.
-live	Relay live updates across nodes using Redis	todo	src/live.rs::Hub::listen relays through PostgreSQL notifications; it has no Redis live engine.
+live	Relay live updates across nodes using Redis	done	src/live/relay.rs, `live.ha_engine=redis`; test live::relay::tests::redis_carries_messages_between_servers and tests/relay.rs::two_servers_share_pushes_through_redis (real server in CI). Plain TCP, no cluster.
 security	Block configured hostnames for all outgoing requests	done	src/data/egress.rs, tests data::egress::tests and data::tests::denied_hosts_and_listed_headers_apply_to_data_sources
 security	Drop a configured list of headers from outgoing requests	done	src/data/egress.rs, tests data::egress::tests and data::tests::denied_hosts_and_listed_headers_apply_to_data_sources
 security	Drop a configured list of cookies from outgoing requests	done	src/data/egress.rs, tests data::egress::tests and data::tests::denied_hosts_and_listed_headers_apply_to_data_sources
