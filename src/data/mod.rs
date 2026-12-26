@@ -74,6 +74,7 @@ pub fn router() -> Router<AppState> {
         .route("/api/datasources/name/{name}", get(by_name).delete(remove_name))
         .route("/api/datasources/id/{name}", get(id_by_name))
         .route("/api/ds/query", post(query::handle))
+        .merge(alertmanager::router())
         .merge(proxy::router())
         .merge(cache::router())
         .merge(lbac::router())
