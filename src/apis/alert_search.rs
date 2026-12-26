@@ -1,5 +1,5 @@
 //! Search alerting resources for the rule list.
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use axum::{
     Json,
@@ -192,9 +192,18 @@ async fn search(
             .iter()
             .flat_map(|(k, v)| [k.clone(), format!("{k}={v}")])
             .collect();
+        let mut seen = HashSet::new();
+        let datasource_uids: Vec<_> = rule
+            .data
+            .iter()
+            .map(|q| &q.datasource_uid)
+            .filter(|uid| {
+                !uid.is_empty() && !["__expr__", "-100", "__ml__"].contains(&uid.as_str()) && seen.insert(*uid)
+            })
+            .collect();
         let mut data = json!({"title":rule.title,"folder":rule.folder_uid,"paused":rule.is_paused,"labels":labels,
             "annotations":serde_json::to_string(&rule.annotations).map_err(|_| BAD)?,
-            "datasourceUIDs":rule.data.iter().map(|q| &q.datasource_uid).filter(|uid| !uid.is_empty() && !["__expr__", "-100", "__ml__"].contains(&uid.as_str())).collect::<Vec<_>>(),
+            "datasourceUIDs":datasource_uids,
             "dashboardUID":rule.annotations.get("__dashboardUid__"), "panelID":rule.annotations.get("__panelId__")});
         data["type"] = json!(if recording { "recordingrule" } else { "alertrule" });
         if rules::seconds(&rule.pending).is_some_and(|seconds| seconds > 0) {
