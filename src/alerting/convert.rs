@@ -45,17 +45,15 @@ async fn import_alertmanager(
 ) -> Result<(StatusCode, Json<Value>), Error> {
     crate::access::require(&me, &pool, "alert.notifications:write").await?;
     let sent = document(&pool, &body).await?;
-    if sent["template_files"]
-        .as_object()
-        .is_some_and(|files| !files.is_empty())
-    {
-        return Err(refuse(
-            "Template files are not imported, add them as notification templates",
-        ));
-    }
     let Some(config) = sent["alertmanager_config"].as_str() else {
         return Err(refuse("The body needs alertmanager_config"));
     };
+    // With template files the importer reads the whole body, which holds both.
+    let whole = sent["template_files"]
+        .as_object()
+        .is_some_and(|files| !files.is_empty())
+        .then(|| sent.to_string());
+    let config = whole.as_deref().unwrap_or(config);
     // One label pair picks the imported policy, by default the name of the configuration.
     let matcher = text(&headers, "x-grafana-alerting-merge-matchers");
     let (label, value) = match matcher.split_once('=') {
