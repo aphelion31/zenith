@@ -556,6 +556,8 @@ pub(super) fn interpolate(json_data: &Value, text: &str, step: i64, range: Range
     let span = range.to - range.from;
     let rate = (step + scrape).max(4 * scrape);
     [
+        // Before `$__rate_interval`, which its name starts with.
+        ("$__rate_interval_ms", (rate * 1000).to_string()),
         ("$__rate_interval", format!("{rate}s")),
         ("$__interval_ms", (step * 1000).to_string()),
         ("$__interval", format!("{step}s")),

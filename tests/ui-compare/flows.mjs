@@ -164,6 +164,9 @@ const flows = {
   async 'copy a short link and follow it'(page) {
     await board(page, 'flow-link', {});
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    const seen = [];
+    page.on('console', (message) => message.type() === 'error' && seen.push(message.text().slice(0, 200)));
+    page.on('request', (request) => /short-?url/i.test(request.url()) && seen.push(`${request.method()} ${new URL(request.url()).pathname}`));
     // The link names the configured root address, so only its path and query are followed.
     const follow = async (step, wanted) => {
       let link = '';
@@ -171,7 +174,7 @@ const flows = {
         link = await page.evaluate(() => navigator.clipboard.readText());
         return link.includes('/goto/');
       }, `a short link on the clipboard from the ${step}`).catch((error) => {
-        throw new Error(`${error.message}, it holds "${link}"`);
+        throw new Error(`${error.message}, it holds "${link}", saw ${seen.join(' | ')}`);
       });
       const { pathname, search } = new URL(link);
       await page.evaluate(() => navigator.clipboard.writeText(''));
