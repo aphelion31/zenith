@@ -225,6 +225,11 @@ async fn report(
 /// Every optional setting. `section.key` is read from `ZENITH_SECTION_KEY`.
 const SETTINGS: &[(&str, Check)] = &[
     ("auditing.enabled", flag),
+    ("secretscan.enabled", flag),
+    ("secretscan.base_url", crate::access::leaks::private_address),
+    ("secretscan.interval", |v| crate::data::query::duration(v).is_some()),
+    ("secretscan.oncall_url", crate::access::leaks::private_address),
+    ("secretscan.revoke", flag),
     ("security.egress.host_deny_list", |v| !v.is_empty()),
     ("security.egress.header_drop_list", |v| !v.is_empty()),
     ("security.egress.cookie_drop_list", |v| !v.is_empty()),
