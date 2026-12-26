@@ -335,3 +335,31 @@ async fn a_provisioning_file_turns_an_installed_app_on(pool: PgPool) {
     let (enabled, data, secrets) = catalog::stored(&pool, org, "acme-desk-app", &sealed).await.unwrap();
     assert_eq!((enabled, &data["a"], secrets["token"].as_str()), (true, &json!(1), "t"));
 }
+
+#[sqlx::test]
+async fn a_provisioning_entry_says_what_is_wrong_with_it(pool: PgPool) {
+    let key = key();
+    let yes = policy(&key, &["acme-desk-app"]);
+    let archive = zipped(&[("plugin.json", APP), ("module.js", "define([])")]);
+    install(&pool, &yes, None, &archive).await.unwrap();
+    let said = async |entry: Value| catalog::provision(&pool, &yes, &entry).await.unwrap_err().to_string();
+    // A secret that is not text is named, not dropped, and its value is not repeated.
+    let wrong = said(json!({ "type": "acme-desk-app", "secureJsonData": { "token": 918273 } })).await;
+    assert!(
+        wrong.contains("acme-desk-app") && wrong.contains("secureJsonData.token"),
+        "{wrong}"
+    );
+    assert!(!wrong.contains("918273"), "{wrong}");
+    for field in ["jsonData", "secureJsonData"] {
+        let wrong = said(json!({ "type": "acme-desk-app", field: "918273" })).await;
+        assert!(wrong.contains(field) && !wrong.contains("918273"), "{wrong}");
+    }
+    // The cause is passed on rather than guessed.
+    let wrong = said(json!({ "type": "acme-desk-app", "org_id": 999 })).await;
+    assert!(
+        wrong.contains("plugin_setting") && !wrong.contains("installed?"),
+        "{wrong}"
+    );
+    let wrong = said(json!({ "type": "acme-none-app" })).await;
+    assert!(wrong.contains("Plugin not installed"), "{wrong}");
+}
