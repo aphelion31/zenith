@@ -344,7 +344,7 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         "appSubUrl":prefix, "appUrl":format!("{prefix}/"), "windowTitlePrefix":"Zenith - ",
         "buildInfo":{"version":env!("CARGO_PKG_VERSION"),"versionString":env!("CARGO_PKG_VERSION"),"commit":"","commitShort":"","buildstamp":0,"env":"production","edition":"Open Source","latestVersion":"","hasUpdate":false,"hideVersion":false},
         "datasources":datasources,"defaultDatasource":default,"panels":plugins.into_iter().filter(|p| p["type"] == "panel").filter_map(|p| Some((p["id"].as_str()?.to_owned(),p))).collect::<Map<String,Value>>(),"apps":{},"auth":{},"oauth":{},
-        "featureToggles":{},"unifiedAlertingEnabled":true,"unifiedAlerting":{"minInterval":"10s"},"licenseInfo":{},"exploreEnabled":true,"queryHistoryEnabled":true,
+        "featureToggles":feature_toggles(),"unifiedAlertingEnabled":true,"unifiedAlerting":{"minInterval":"10s"},"licenseInfo":{},"exploreEnabled":true,"queryHistoryEnabled":true,
         "profileEnabled":true,"newsFeedEnabled":false,"helpEnabled":false,"pluginAdminEnabled":false,
         "pluginCatalogURL":"","pluginsCDNBaseURL":"","feedbackLinksEnabled":false,"liveEnabled":false,
         "disableLoginForm":true,"disableUserSignUp":true,"allowOrgCreate":false,
@@ -415,6 +415,10 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         .unwrap()
         .extend(defaults.as_object().unwrap().clone());
     Ok(result)
+}
+
+pub(crate) fn feature_toggles() -> Value {
+    serde_json::from_str(include_str!("boot_features.json")).expect("valid bundled feature defaults")
 }
 
 async fn frontend_settings(
@@ -689,11 +693,13 @@ pub(crate) async fn bootdata(me: Session, State(pool): State<PgPool>) -> Result<
     let permissions = actions(&pool, &me).await?;
     let language = crate::platform::stored(&pool, "users.default_language").await;
     let language = language.filter(|tag| tag != "detect").unwrap_or_else(|| "en-US".into());
+    let theme = setting("theme", "dark");
+    let locale = setting("language", &language);
     let user = json!({"isSignedIn":true,"id":me.account_id,"uid":me.account_id.to_string(),"externalUserId":"",
         "login":me.email,"email":me.email,"name":me.name,"orgId":me.org_id,"orgName":org_name,"orgCount":orgs.len(),
-        "orgRole":me.org_role,"isGrafanaAdmin":me.is_admin,"theme":setting("theme","dark"),
+        "orgRole":me.org_role,"isGrafanaAdmin":me.is_admin,"theme":theme,"lightTheme":theme == "light",
         "timezone":setting("timezone","browser"),"weekStart":setting("weekStart","monday"),
-        "language":setting("language",&language),"gravatarUrl":"","permissions":permissions,"analytics":{},"authenticatedBy":"Orbit"});
+        "language":locale,"locale":locale,"gravatarUrl":"","permissions":permissions,"analytics":{},"authenticatedBy":"Orbit"});
     let settings = settings(&pool, &me, &key).await?;
     let prefix = settings["appSubUrl"].as_str().unwrap_or_default();
     let nav = navigation(prefix, &me.org_role, me.is_admin, &me.name, org_name);
@@ -892,7 +898,10 @@ mod tests {
                 "boot user {key}"
             );
         }
-        assert_eq!(boot["user"]["permissions"], fixture["user"]["permissions"]);
+        let mut expected_permissions = fixture["user"]["permissions"].clone();
+        expected_permissions["dashboards:read"] = true.into();
+        assert_eq!(boot["user"]["permissions"], expected_permissions);
+        assert_eq!(settings["featureToggles"], fixture["settings"]["featureToggles"]);
         for (key, expected) in fixture["settings"].as_object().unwrap() {
             let actual = settings
                 .get(key)
