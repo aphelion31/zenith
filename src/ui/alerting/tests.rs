@@ -697,9 +697,10 @@ async fn sent_notifications_are_listed_only_for_folders_one_may_see(pool: PgPool
     assert_eq!(both.0, 200);
     let entries = both.1["entries"].as_array().unwrap();
     assert_eq!(entries.len(), 2);
+    let old_id_text = old_id.to_string();
     let old = entries
         .iter()
-        .find(|entry| entry["uuid"] == old_id.to_string())
+        .find(|entry| entry["uuid"].as_str() == Some(old_id_text.as_str()))
         .unwrap();
     assert_eq!(old["groupLabels"], json!({}));
     assert_eq!(old["groupKey"], "");
