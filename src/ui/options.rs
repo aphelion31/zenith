@@ -1184,6 +1184,7 @@ fn taken(matcher: &Value, frames: &[(String, Frame)]) -> Vec<String> {
                 Values::Time(values) => ("time", values.iter().map(|v| v.map(|v| v as f64)).collect()),
                 Values::Text(values) => ("string", vec![None; values.len()]),
                 Values::Bool(values) => ("boolean", vec![None; values.len()]),
+                Values::Json(values) => ("other", vec![None; values.len()]),
                 Values::Nested(values) => ("frame", vec![None; values.len()]),
             };
             let generic = field.name.eq_ignore_ascii_case("value");

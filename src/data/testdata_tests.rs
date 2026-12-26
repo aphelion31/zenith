@@ -36,35 +36,48 @@ macro_rules! answers {
 }
 
 answers! {
-    random_walk: { "seriesCount": 3, "maxDataPoints": 20 } => 3, "time,value", 20;
-    live: { "scenarioId": "live", "maxDataPoints": 5 } => 1, "time,value", 5;
+    random_walk: { "seriesCount": 3, "maxDataPoints": 20 } => 3, "time,A-series", 20;
+    live: { "scenarioId": "live", "channel": "random-2s-stream", "maxDataPoints": 5 } => 1, "Time,Value,Min,Max", 5;
     streaming_client: { "scenarioId": "streaming_client", "maxDataPoints": 5 } => 1, "time,value", 5;
     random_walk_table: { "scenarioId": "random_walk_table", "maxDataPoints": 4 } => 1, "Time,Value,Min,Max,Info", 4;
-    random_walk_with_error: { "scenarioId": "random_walk_with_error", "maxDataPoints": 4 } => 1, "time,value", 4;
-    csv_metric_values: { "scenarioId": "csv_metric_values", "stringInput": "1,null,3" } => 1, "time,value", 3;
+    random_walk_with_error: { "scenarioId": "random_walk_with_error", "maxDataPoints": 4 } => 1, "time,A-series", 4;
+    csv_metric_values: { "scenarioId": "csv_metric_values", "stringInput": "1,null,3" } => 1, "time,A-series", 3;
     csv_content: { "scenarioId": "csv_content", "csvContent": "path,ms\n/a,1\n/b,2\n" } => 1, "path,ms", 2;
     csv_file: { "scenarioId": "csv_file", "csvFileName": "sales.csv" } => 1, "month,orders,revenue", 4;
-    server_error_with_values: { "scenarioId": "server_error_500", "stringInput": "1,2" } => 1, "time,value", 2;
-    slow_query: { "scenarioId": "slow_query", "stringInput": "1ms", "maxDataPoints": 2 } => 1, "time,value", 2;
-    outside_range: { "scenarioId": "datapoints_outside_range" } => 1, "time,value", 1;
-    steps: { "scenarioId": "steps", "maxDataPoints": 7 } => 1, "time,value", 7;
-    manual_entry: { "scenarioId": "manual_entry", "pointsText": "2,5\n1,4", "points": [[3, 3]] } => 1, "time,value", 3;
-    predictable_pulse: { "scenarioId": "predictable_pulse", "pulseWave": { "timeStep": 600 } } => 1, "time,value", 6;
-    csv_wave: { "scenarioId": "predictable_csv_wave", "csvWave": [{ "timeStep": 600, "valuesCSV": "1,2" }] } => 1, "time,value", 6;
+    server_error_with_values: { "scenarioId": "server_error_500", "stringInput": "1,2" } => 1, "time,A-series", 2;
+    slow_query: { "scenarioId": "slow_query", "stringInput": "1ms", "maxDataPoints": 2 } => 1, "time,A-series", 2;
+    outside_range: { "scenarioId": "datapoints_outside_range" } => 1, "Time,Value", 1;
+    steps: { "scenarioId": "steps" } => 1, "time,index,step,step-a,step-,b,step-c", 1;
+    manual_entry: { "scenarioId": "manual_entry", "pointsText": "2,5\n1,4", "points": [[3, 3]] } => 1, "Time,Value", 3;
+    predictable_pulse: { "scenarioId": "predictable_pulse", "pulseWave": { "timeStep": 600 } } => 1, "Time,Value", 6;
+    csv_wave: { "scenarioId": "predictable_csv_wave", "csvWave": [{ "timeStep": 600, "valuesCSV": "1,2" }] } => 1, "Time,Value", 6;
     linear_buckets: { "scenarioId": "linear_heatmap_bucket_data" } => 1, "time,0,10,20,30,40,50,60,70,80,90", 50;
     exponential_buckets: { "scenarioId": "exponential_heatmap_bucket_data" } => 1, "time,1,2,4,8,16,32,64,128,256,512", 50;
-    logs: { "scenarioId": "logs", "lines": 8, "levelColumn": true } => 1, "time,line,level", 8;
+    logs: { "scenarioId": "logs", "lines": 8, "levelColumn": true } => 1, "labels,timestamp,body,id,labelTypes", 8;
     node_graph: { "scenarioId": "node_graph" } => 2, "id,title,mainstat,arc__ok,arc__failed", 8;
     flame_graph: { "scenarioId": "flame_graph" } => 1, "level,value,self,label", 10;
     trace: { "scenarioId": "trace" } => 1, "traceID,spanID,parentSpanID,serviceName,operationName,startTime,duration", 8;
     annotations: { "scenarioId": "annotations" } => 1, "time,title,tags", 4;
-    exemplars: { "scenarioId": "exemplars", "exemplarCount": 3 } => 1, "time,value,traceID", 3;
+    exemplars: { "scenarioId": "exemplars", "exemplarCount": 3 } => 1, "Time,Value,traceID", 3;
     usa: { "scenarioId": "usa", "usa": { "states": ["CA", "NY"], "fields": ["foo"], "period": "30m" } } => 2, "Time,Value", 2;
     raw_frame: { "scenarioId": "raw_frame", "rawFrameContent": "[{\"schema\":{\"fields\":[{\"name\":\"n\",\"type\":\"number\"}]},\"data\":{\"values\":[[1,2]]}}]" } => 1, "n", 2;
     table_static: { "scenarioId": "table_static" } => 1, "Time,Message,Description,Value", 10;
-    variables_query: { "scenarioId": "variables-query", "stringInput": "a, b" } => 1, "text", 2;
-    errors_and_notices: { "scenarioId": "errors_and_notices", "maxDataPoints": 2 } => 1, "time,value", 2;
-    flaky_that_never_fails: { "scenarioId": "flaky_query", "errorProbability": 0, "maxDataPoints": 2 } => 1, "time,value", 2;
+    variables_query: { "scenarioId": "variables-query", "stringInput": "a, b" } => 1, "value,text", 2;
+    errors_and_notices: { "scenarioId": "errors_and_notices", "maxDataPoints": 2 } => 1, "time,A-series", 2;
+    flaky_that_never_fails: { "scenarioId": "flaky_query", "errorProbability": 0, "maxDataPoints": 2 } => 1, "time,A-series", 2;
+}
+
+/// The logs view picks its reader by these marks.
+#[tokio::test]
+async fn logs_are_marked_as_log_lines() {
+    let frames = run(&json!({ "scenarioId": "logs", "lines": 2, "levelColumn": true }), RANGE)
+        .await
+        .unwrap();
+    let wire = frames[0].to_json("A");
+    assert_eq!(wire["schema"]["meta"]["type"], "log-lines");
+    assert_eq!(wire["schema"]["meta"]["preferredVisualisationType"], "logs");
+    assert_eq!(wire["schema"]["fields"][0]["type"], "other");
+    assert_eq!(wire["data"]["values"][0][0]["level"], "info");
 }
 
 #[tokio::test]

@@ -69,6 +69,7 @@ fn cell(values: &Values, row: usize) -> String {
         Values::Number(v) => v.get(row).copied().flatten().map(|n| format!("{n}")),
         Values::Text(v) => v.get(row).cloned().flatten(),
         Values::Bool(v) => v.get(row).copied().flatten().map(|b| b.to_string()),
+        Values::Json(v) => v.get(row).map(ToString::to_string),
         Values::Nested(_) => None,
     }
     .unwrap_or_default()

@@ -639,6 +639,19 @@ mod tests {
     }
 
     #[sqlx::test]
+    async fn an_org_without_a_saved_tree_tells_nobody_and_does_not_fail(pool: PgPool) {
+        setup(&pool, json!({})).await;
+        // A test database of its own: what is left is an org that saved no tree.
+        sqlx::query("DELETE FROM notification_policy")
+            .execute(&pool)
+            .await
+            .unwrap();
+        fire(&pool, &["a"]).await;
+        assert_eq!(round(&pool, 0).await, []);
+        assert_eq!(round(&pool, 30).await, []);
+    }
+
+    #[sqlx::test]
     async fn a_group_waits_then_tells_changes_repeats_and_the_end(pool: PgPool) {
         setup(&pool, json!({})).await;
         fire(&pool, &["a"]).await;
