@@ -95,7 +95,7 @@ try {
     const context = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 } });
     context.setDefaultTimeout(15000);
     if (baseURL === servers[0]) {
-      const login = await context.request.post('/login', { data: { user: 'admin', password: process.env.GRAFANA_ADMIN_PASSWORD } });
+      const login = await context.request.post('/login', { data: { user: process.env.GRAFANA_ADMIN_USER, password: process.env.GRAFANA_ADMIN_PASSWORD } });
       if (!login.ok()) throw new Error(`Login failed at ${baseURL}: ${login.status()}`);
     }
     contexts.push(context);

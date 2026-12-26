@@ -22,6 +22,9 @@ jobs:
         image: grafana/grafana:13.4.1
         env:
           GF_SECURITY_ADMIN_PASSWORD: compare-only-password
+          # The same person as the one the preview proxy signs in to Zenith.
+          GF_SECURITY_ADMIN_USER: superadmin@preview.test
+          GF_SECURITY_ADMIN_EMAIL: superadmin@preview.test
           GF_ANALYTICS_REPORTING_ENABLED: 'false'
           GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
           # Zenith installs no app plugins (Drilldown, Assistant), so the reference gets none either.
@@ -32,6 +35,7 @@ jobs:
         ports: ['9090:9090']
     env:
       GRAFANA_ADMIN_PASSWORD: compare-only-password
+      GRAFANA_ADMIN_USER: superadmin@preview.test
       ZENITH_DATABASE_URL: postgres://postgres:zenith@127.0.0.1:5432/postgres
       ZENITH_SSO_SECRET: ui-start-only-sso-secret-0000000000000000
       ZENITH_SECRET_KEY: ui-start-only-secret-key-00000000000000000
