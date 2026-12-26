@@ -37,7 +37,7 @@ const style = JSON.stringify({ version: 8, sources: {}, layers: [{ id: 'bg', typ
 const square = { type: 'Polygon', coordinates: [[[80, -30], [140, -30], [140, 20], [80, 20], [80, -30]]] };
 const geojson = JSON.stringify({ type: 'FeatureCollection', features: [{ type: 'Feature', id: 'Jakarta', properties: { name: 'zz' }, geometry: square }] });
 const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="red"/></svg>';
-const feed = `<?xml version="1.0"?><rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><item><title>zz</title><link>https://zz.example/a</link><pubDate>Mon, 01 Jan 2024 00:00:00 GMT</pubDate><description>zz</description><media:content url="https://zz.example/p.svg" medium="image"/></item></channel></rss>`;
+const feed = `<?xml version="1.0"?><rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><item><title>zz</title><link>https://zz.example/a</link><pubDate>Mon, 01 Jan 2024 00:00:00 GMT</pubDate><description>zz</description><meta property="og:image" content="https://zz.example/p.svg"/><media:content url="https://zz.example/p.svg" medium="image"/></item></channel></rss>`;
 
 function answer(url) {
   if (url.includes('geojson')) return { contentType: 'application/json', body: geojson };
@@ -93,6 +93,10 @@ async function look(row, panel, name) {
     dashboard: { uid: 'zzoptions', title: 'Options', time: { from: '2023-11-14T22:13:20Z', to: '2023-11-14T23:13:20Z' }, panels: [panel] },
   });
   const page = await context.newPage();
+  // What the panel complained about, to tell why nothing was drawn.
+  page.on('console', (m) => ['warning', 'error'].includes(m.type()) && console.log(name, m.type(), m.text().slice(0, 300)));
+  page.on('pageerror', (e) => console.log(name, 'thrown', e.message));
+  page.on('response', (r) => (r.status() >= 400 || r.url().includes('/public/maps/')) && console.log(name, r.status(), r.url().replace(base, '')));
   await page.goto('/d/zzoptions/options?viewPanel=panel-1&kiosk', { waitUntil: 'load', timeout: 60000 });
   await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
   await page.locator('#pageContent').waitFor({ timeout: 20000 });
@@ -107,6 +111,8 @@ async function look(row, panel, name) {
   const stored = await page.evaluate(() => Object.keys(localStorage).sort());
   await context.close();
   console.log(name, 'asked', JSON.stringify([...asked]));
+  const frames = await Promise.all(page.frames().slice(1).map((f) => f.content().catch((e) => e.message)));
+  if (row.kind === 'text') console.log(name, 'frames', JSON.stringify(frames).slice(0, 600), (await page.locator('#pageContent').innerHTML()).slice(-900));
   return { shot, rest: JSON.stringify([[...asked].sort(), stored]) };
 }
 
