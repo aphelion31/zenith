@@ -459,7 +459,7 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         "cspReportOnlyEnabled":false,"dashboardDefaultPreload":false,"dashboardPerformanceMetrics":[],
         "dateFormats":{"defaultTimezone":"browser","defaultWeekStart":"browser","fullDate":"YYYY-MM-DD HH:mm:ss","useBrowserLocale":false,
             "interval":{"day":"MM/DD","hour":"MM/DD HH:mm","millisecond":"HH:mm:ss.SSS","minute":"HH:mm","month":"YYYY-MM","second":"HH:mm:ss","year":"YYYY"}},
-        "defaultAllowRecordingRulesTargetAlertsUiToggle":false,
+        "defaultAllowRecordingRulesTargetAlertsUiToggle":true,
         "disableSanitizeHtml":false,"enableFrontendSandboxForPlugins":null,"exploreDefaultTimeOffset":"1h",
         "exploreHideLogsDownload":false,"expressionsEnabled":true,"externalUserMngAnalytics":false,
         "externalUserMngAnalyticsParams":"","externalUserMngInfo":"","externalUserMngLinkName":"",
@@ -564,6 +564,10 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
     }
     for (key, pointer) in [
         ("auth.azure_auth_enabled", "/azureAuthEnabled"),
+        (
+            "datasources.default_allow_recording_rules_target_alerts_ui_toggle",
+            "/defaultAllowRecordingRulesTargetAlertsUiToggle",
+        ),
         ("auth.sigv4_auth_enabled", "/sigV4AuthEnabled"),
         ("aws.assume_role_enabled", "/awsAssumeRoleEnabled"),
         ("recording_rules.enabled", "/unifiedAlerting/recordingRulesEnabled"),
@@ -583,6 +587,19 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
             .and_then(|v| v.parse::<bool>().ok())
         {
             *result.pointer_mut(pointer).unwrap() = value.into();
+        }
+    }
+    // What the form of a new SQL source starts with. The source keeps its own values after that.
+    for (key, field) in [
+        ("sql_datasources.max_open_conns_default", "maxOpenConns"),
+        ("sql_datasources.max_idle_conns_default", "maxIdleConns"),
+        ("sql_datasources.max_conn_lifetime_default", "connMaxLifetime"),
+    ] {
+        if let Some(value) = crate::platform::stored(pool, key)
+            .await
+            .and_then(|v| v.parse::<u32>().ok())
+        {
+            result["sqlConnectionLimits"][field] = value.into();
         }
     }
     if let Some(value) = crate::platform::stored(pool, "dashboards.panel_series_limit")
