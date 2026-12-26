@@ -1098,11 +1098,11 @@ config	secrets_manager.encryption_provider	n/a	Upstream platform service: Zenith
 config	secrets_manager.register_api_server	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	secrets_manager.run_data_key_migration	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
 config	secrets_manager.run_secrets_db_migrations	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
-config	secretscan.base_url	n/a	Zenith uses no vendor token scanning service
-config	secretscan.enabled	n/a	Zenith uses no vendor token scanning service
-config	secretscan.interval	n/a	Zenith uses no vendor token scanning service
-config	secretscan.oncall_url	n/a	Zenith uses no vendor token scanning service
-config	secretscan.revoke	n/a	Zenith uses no vendor token scanning service
+config	secretscan.base_url	done	access::leaks::tests::an_exposed_token_is_revoked_and_told
+config	secretscan.enabled	done	access::leaks::tests::an_exposed_token_is_revoked_and_told
+config	secretscan.interval	done	access::leaks::tests::an_exposed_token_is_revoked_and_told
+config	secretscan.oncall_url	done	access::leaks::tests::an_exposed_token_is_revoked_and_told
+config	secretscan.revoke	done	access::leaks::tests::an_exposed_token_is_revoked_and_told
 config	secure_socks_datasource_proxy.allow_insecure	done
 config	secure_socks_datasource_proxy.client_cert	done
 config	secure_socks_datasource_proxy.client_key	done
