@@ -244,6 +244,34 @@ async fn grafana_save(
                 .fetch_optional(&pool)
                 .await?;
             if let Some(old) = old {
+                if definition
+                    .get("title")
+                    .and_then(Value::as_str)
+                    .is_none_or(str::is_empty)
+                    && let Some(value) = old.get("title")
+                {
+                    definition.insert("title".into(), value.clone());
+                }
+                if definition
+                    .get("condition")
+                    .and_then(Value::as_str)
+                    .is_none_or(str::is_empty)
+                    || definition
+                        .get("data")
+                        .and_then(Value::as_array)
+                        .is_none_or(Vec::is_empty)
+                {
+                    for key in ["condition", "data"] {
+                        if let Some(value) = old.get(key) {
+                            definition.insert(key.into(), value.clone());
+                        }
+                    }
+                }
+                if !definition.contains_key("metadata")
+                    && let Some(value) = old.get("metadata")
+                {
+                    definition.insert("metadata".into(), value.clone());
+                }
                 for (incoming, stored) in [
                     ("is_paused", "isPaused"),
                     ("missing_series_evals_to_resolve", "missingSeriesEvalsToResolve"),
