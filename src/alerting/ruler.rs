@@ -238,6 +238,33 @@ async fn grafana_save(
             .filter(|uid| !uid.is_empty())
         {
             super::provenance::unlocked(&pool, me.org_id, "rule", uid).await?;
+            let old: Option<Value> = sqlx::query_scalar("SELECT spec FROM alert_rule WHERE org_id = $1 AND uid = $2")
+                .bind(me.org_id)
+                .bind(uid)
+                .fetch_optional(&pool)
+                .await?;
+            if let Some(old) = old {
+                for (incoming, stored) in [
+                    ("is_paused", "isPaused"),
+                    ("missing_series_evals_to_resolve", "missingSeriesEvalsToResolve"),
+                    ("no_data_state", "noDataState"),
+                    ("exec_err_state", "execErrState"),
+                ] {
+                    if !definition.contains_key(incoming)
+                        && !definition.contains_key(stored)
+                        && let Some(value) = old.get(stored)
+                    {
+                        definition.insert(stored.into(), value.clone());
+                    }
+                }
+                for key in ["for", "keep_firing_for"] {
+                    if item.get(key).is_none()
+                        && let Some(value) = old.get(key)
+                    {
+                        definition.insert(key.into(), value.clone());
+                    }
+                }
+            }
         }
         if definition.get("missing_series_evals_to_resolve") == Some(&json!(0)) {
             definition.remove("missing_series_evals_to_resolve");
