@@ -353,7 +353,10 @@ pub async fn rules(me: Session, Shared(pool): Shared<PgPool>, Params(params): Pa
             "rules": views,
         }));
     }
-    let mut data = json!({ "groups": groups, "totals": totals });
+    let mut data = json!({ "groups": groups });
+    if group_limit == usize::MAX && rule_limit == usize::MAX {
+        data["totals"] = json!(totals);
+    }
     if let Some(next) = next {
         data["groupNextToken"] = json!(next);
     }
@@ -628,9 +631,14 @@ mod tests {
             1
         );
         let token = first["data"]["groupNextToken"].as_str().unwrap();
+        assert!(first["data"].get("totals").is_none());
         let next = get(&pool, &format!("{RULES}?group_limit=1&group_next_token={token}"), USER).await;
         assert_eq!(next["data"]["groups"].as_array().unwrap().len(), 1);
         assert_ne!(first["data"]["groups"][0]["name"], next["data"]["groups"][0]["name"]);
+        let by_rule = get(&pool, &format!("{RULES}?rule_limit=1"), USER).await;
+        assert_eq!(by_rule["data"]["groups"][0]["rules"].as_array().unwrap().len(), 2);
+        assert!(by_rule["data"]["groupNextToken"].is_string());
+        assert!(by_rule["data"].get("totals").is_none());
         let excluded = get(&pool, &format!("{RULES}?exclude_alerts=true"), USER).await;
         assert!(
             excluded["data"]["groups"][0]["rules"][0]["alerts"]
