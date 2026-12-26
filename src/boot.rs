@@ -1030,6 +1030,12 @@ mod tests {
                 );
             }
             let mut permissions = reference["user"]["permissions"].clone();
+            // Fixture sanitization redacts permission values whose names contain "secret".
+            for value in permissions.as_object_mut().unwrap().values_mut() {
+                if value == "[redacted]" {
+                    *value = true.into();
+                }
+            }
             for action in extras {
                 permissions[*action] = true.into();
             }
