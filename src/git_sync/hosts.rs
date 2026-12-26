@@ -369,6 +369,29 @@ pub(super) async fn write_folder(pool: &PgPool, name: &str, file: &str, content:
     written.map_err(|_| "The file cannot be written".into())
 }
 
+/// Whether GitHub refuses a direct push to the branch: a ruleset that asks for a pull request or
+/// closes it, or a protection rule that asks for reviews. Rules the token may not read do not count.
+pub(super) async fn protected(address: &str, token: &str, branch: &str) -> Result<bool, String> {
+    let api = Api::open(address, token).await?;
+    let rules = api
+        .ask(Method::GET, &format!("rules/branches/{branch}"), None)
+        .await
+        .unwrap_or_default();
+    let closed = rules.as_array().is_some_and(|rules| {
+        rules
+            .iter()
+            .any(|rule| matches!(rule["type"].as_str(), Some("pull_request" | "update")))
+    });
+    if closed {
+        return Ok(true);
+    }
+    let classic = api
+        .ask(Method::GET, &format!("branches/{branch}/protection"), None)
+        .await
+        .unwrap_or_default();
+    Ok(!classic["required_pull_request_reviews"].is_null())
+}
+
 /// The latest commits that touched one file, as (when, who, first line of the message).
 pub(super) async fn history(address: &str, token: &str, branch: &str, path: &str) -> Result<Vec<[String; 3]>, String> {
     let api = Api::open(address, token).await?;

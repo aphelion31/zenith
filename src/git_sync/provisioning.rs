@@ -16,8 +16,8 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use super::{
-    COLUMNS, New, Push, Repository, bad, check, contents, jobs, limits, owner, prune, put_file, switched_on, tree,
-    write,
+    COLUMNS, New, Push, Repository, bad, check, contents, jobs, limits, owner, prune, put_file, refused, switched_on,
+    tree, write,
 };
 use crate::{
     AppState, apis,
@@ -43,6 +43,8 @@ const NAME: &str = "coalesce(name, 'repository-' || id)";
 
 /// The same where `git_sync s` is joined to another table with an id.
 const JOINED_NAME: &str = "coalesce(s.name, 'repository-' || s.id)";
+
+const PROTECTED: &str = "The branch is protected: turn off pushing to it and save through pull requests";
 
 type Answer = Result<Json<Value>, Error>;
 type Asked = Query<HashMap<String, String>>;
@@ -437,6 +439,18 @@ async fn test(
         contents(&pool, &sync, &limits)
             .await
             .map_err(|_| bad("The repository was not read"))?;
+        let writes = body["spec"]["workflows"]
+            .as_array()
+            .is_some_and(|all| all.iter().any(|one| one == "write"));
+        if writes && sync.kind == "github" {
+            let token = super::token(&pool, &sync).await.map_err(refused)?;
+            if super::hosts::protected(&sync.url, &token, &sync.branch)
+                .await
+                .map_err(refused)?
+            {
+                return Err(bad(PROTECTED));
+            }
+        }
         Ok::<_, Error>(())
     };
     let answer = |success: bool, code: u16, errors: Value| json!({ "apiVersion": VERSION, "kind": "TestResults", "success": success, "code": code, "errors": errors });
@@ -444,7 +458,11 @@ async fn test(
         Ok(()) => answer(true, 200, json!([])),
         Err(error) => {
             let kind = body["spec"]["type"].as_str().unwrap_or("git");
-            let errors = json!([{ "type": "FieldValueInvalid", "field": format!("spec.{kind}.url"),
+            let field = match error.to_string() == PROTECTED {
+                true => "branch",
+                false => "url",
+            };
+            let errors = json!([{ "type": "FieldValueInvalid", "field": format!("spec.{kind}.{field}"),
                                   "detail": error.to_string() }]);
             answer(false, error.status().as_u16(), errors)
         }

@@ -262,6 +262,7 @@ async fn github() -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
                 Some("tarball/side") => side.into_response(),
                 Some("git/ref/heads/main") => reply(json!({ "object": { "sha": "abc" } })),
                 Some("git/refs") => reply(json!({})),
+                Some("rules/branches/main") => reply(json!([{ "type": "pull_request" }])),
                 Some("pulls") => reply(json!({ "html_url": "https://hub/pr/7" })),
                 Some("commits") => reply(json!([{ "commit": {
                     "message": "First line\n\nMore", "author": { "name": "Ada", "date": "2026-01-02T03:04:05Z" } } }])),
@@ -285,6 +286,14 @@ async fn a_github_repository_shows_documents_branches_history_and_deletes_by_pul
                           "github": { "url": url, "branch": "main", "path": "boards" },
                           "sync": { "enabled": false, "target": "folder" } } })
     };
+    // A branch that asks for pull requests takes no direct push, and only one is warned of.
+    let mut body = repository("demo");
+    let (_, tried) = ask(&pool, "POST", "/repositories/new/test", Some(body.clone())).await;
+    assert_eq!(tried["errors"][0]["field"], "spec.github.branch", "{tried}");
+    body["spec"]["workflows"] = json!(["branch"]);
+    let (_, tried) = ask(&pool, "POST", "/repositories/new/test", Some(body)).await;
+    assert_eq!(tried["success"], true, "{tried}");
+
     for name in ["demo", "second"] {
         let (status, made) = ask(&pool, "POST", "/repositories", Some(repository(name))).await;
         assert_eq!(status, 200, "{made}");
