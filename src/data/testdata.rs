@@ -121,7 +121,7 @@ pub(super) async fn run(query: &Value, range: Range) -> Outcome {
         "variables-query" => {
             let typed = text(query, "stringInput");
             let words = typed.split(',').map(str::trim).filter(|w| !w.is_empty());
-            let words = words.take(MAX_POINTS).map(|w| Some(w.to_owned())).collect();
+            let words: Vec<_> = words.take(MAX_POINTS).map(|w| Some(w.to_owned())).collect();
             Ok(vec![Frame::new(
                 "variables",
                 vec![

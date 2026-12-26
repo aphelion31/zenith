@@ -305,7 +305,7 @@ pub(super) fn raw(values: &Values, i: usize) -> Option<String> {
             .map(|v| v.to_string()),
         Values::Text(v) => v.get(i).cloned().flatten(),
         Values::Bool(v) => v.get(i).copied().flatten().map(|v| v.to_string()),
-        Values::Nested(v) => v.get(i).map(|v| v.to_string()),
+        Values::Json(v) | Values::Nested(v) => v.get(i).map(|v| v.to_string()),
     }
 }
 
@@ -720,6 +720,7 @@ pub fn draw(
                     Values::Time(_) => "time",
                     Values::Bool(_) => "flag",
                     Values::Nested(_) => "nested",
+                    Values::Json(_) => "text",
                     Values::Text(_) => "text",
                 },
                 missing: own.no_value.clone(),
