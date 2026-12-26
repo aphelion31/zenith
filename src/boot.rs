@@ -459,7 +459,7 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         "cspReportOnlyEnabled":false,"dashboardDefaultPreload":false,"dashboardPerformanceMetrics":[],
         "dateFormats":{"defaultTimezone":"browser","defaultWeekStart":"browser","fullDate":"YYYY-MM-DD HH:mm:ss","useBrowserLocale":false,
             "interval":{"day":"MM/DD","hour":"MM/DD HH:mm","millisecond":"HH:mm:ss.SSS","minute":"HH:mm","month":"YYYY-MM","second":"HH:mm:ss","year":"YYYY"}},
-        "defaultAllowRecordingRulesTargetAlertsUiToggle":false,
+        "defaultAllowRecordingRulesTargetAlertsUiToggle":true,
         "disableSanitizeHtml":false,"enableFrontendSandboxForPlugins":null,"exploreDefaultTimeOffset":"1h",
         "exploreHideLogsDownload":false,"expressionsEnabled":true,"externalUserMngAnalytics":false,
         "externalUserMngAnalyticsParams":"","externalUserMngInfo":"","externalUserMngLinkName":"",
@@ -564,6 +564,10 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
     }
     for (key, pointer) in [
         ("auth.azure_auth_enabled", "/azureAuthEnabled"),
+        (
+            "datasources.default_allow_recording_rules_target_alerts_ui_toggle",
+            "/defaultAllowRecordingRulesTargetAlertsUiToggle",
+        ),
         ("auth.sigv4_auth_enabled", "/sigV4AuthEnabled"),
         ("aws.assume_role_enabled", "/awsAssumeRoleEnabled"),
         ("recording_rules.enabled", "/unifiedAlerting/recordingRulesEnabled"),
@@ -583,6 +587,19 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
             .and_then(|v| v.parse::<bool>().ok())
         {
             *result.pointer_mut(pointer).unwrap() = value.into();
+        }
+    }
+    // What the form of a new SQL source starts with. The source keeps its own values after that.
+    for (key, field) in [
+        ("sql_datasources.max_open_conns_default", "maxOpenConns"),
+        ("sql_datasources.max_idle_conns_default", "maxIdleConns"),
+        ("sql_datasources.max_conn_lifetime_default", "connMaxLifetime"),
+    ] {
+        if let Some(value) = crate::platform::stored(pool, key)
+            .await
+            .and_then(|v| v.parse::<u32>().ok())
+        {
+            result["sqlConnectionLimits"][field] = value.into();
         }
     }
     if let Some(value) = crate::platform::stored(pool, "dashboards.panel_series_limit")
@@ -1294,6 +1311,39 @@ mod tests {
         let boot = call(&pool, "GET", "/bootdata", Some("user"), None).await.1;
         assert_eq!(boot["settings"]["secureSocksDSProxyEnabled"], true);
         assert_eq!(boot["settings"]["unifiedAlerting"]["stateHistory"]["backend"], "noop");
+    }
+
+    #[sqlx::test]
+    async fn the_form_of_a_new_source_starts_from_the_stored_defaults(pool: PgPool) {
+        let read = async || call(&pool, "GET", "/bootdata", Some("user"), None).await.1["settings"].clone();
+        let settings = read().await;
+        assert_eq!(settings["defaultAllowRecordingRulesTargetAlertsUiToggle"], true);
+        assert_eq!(
+            settings["sqlConnectionLimits"],
+            json!({"connMaxLifetime":14400,"maxIdleConns":100,"maxOpenConns":100})
+        );
+        for (key, value) in [
+            (
+                "datasources.default_allow_recording_rules_target_alerts_ui_toggle",
+                "false",
+            ),
+            ("sql_datasources.max_open_conns_default", "7"),
+            ("sql_datasources.max_idle_conns_default", "3"),
+            ("sql_datasources.max_conn_lifetime_default", "60"),
+        ] {
+            sqlx::query("INSERT INTO server_setting (key, value) VALUES ($1, $2)")
+                .bind(key)
+                .bind(value)
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        let settings = read().await;
+        assert_eq!(settings["defaultAllowRecordingRulesTargetAlertsUiToggle"], false);
+        assert_eq!(
+            settings["sqlConnectionLimits"],
+            json!({"connMaxLifetime":60,"maxIdleConns":3,"maxOpenConns":7})
+        );
     }
 
     #[sqlx::test]
