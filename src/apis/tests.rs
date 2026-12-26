@@ -96,6 +96,23 @@ async fn shared_folder_variables_follow_folder_access(pool: PgPool) {
         "spec":{"kind":"ConstantVariable","spec":{"name":"region","query":"west"}}});
     let created = ok(&pool, "POST", VARIABLES, input.clone()).await;
     assert_eq!(created["metadata"]["name"], "region--vars");
+    assert_eq!(created["metadata"]["labels"]["grafana.app/folder"], "vars");
+    let global = ok(
+        &pool,
+        "GET",
+        &format!("{VARIABLES}?labelSelector=%21grafana.app%2Ffolder"),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(global["items"], json!([]));
+    let scoped = ok(
+        &pool,
+        "GET",
+        &format!("{VARIABLES}?labelSelector=grafana.app%2Ffolder%3Dvars"),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(scoped["items"].as_array().unwrap().len(), 1);
     ok(&pool, "POST", "/api/folders/vars/permissions", json!({"items":[]})).await;
     assert_eq!(
         call(&pool, "GET", &format!("{VARIABLES}/region--vars"), Some("user"), None)

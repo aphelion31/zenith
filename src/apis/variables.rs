@@ -44,7 +44,7 @@ fn resource(row: &Row, org: i64) -> Value {
         annotations["grafana.app/folder"] = json!(folder);
     }
     json!({"apiVersion": API, "kind":"Variable", "metadata":{"name":name, "uid":row.uid,
-        "namespace":namespace(org), "resourceVersion":row.version.to_string(), "annotations":annotations},
+        "namespace":namespace(org), "resourceVersion":row.version.to_string(), "labels":annotations, "annotations":annotations},
         "spec":row.model.get("__zenith_v2").cloned().unwrap_or_else(|| schema_v2::variable_out(&row.model))})
 }
 
@@ -72,6 +72,8 @@ struct Paging {
     limit: Option<usize>,
     #[serde(rename = "continue")]
     next: Option<usize>,
+    #[serde(rename = "labelSelector")]
+    label: Option<String>,
 }
 async fn list(
     me: Session,
@@ -80,7 +82,16 @@ async fn list(
     Query(page): Query<Paging>,
 ) -> Result<Json<Value>, Error> {
     within(&me, &ns)?;
-    let all = rows(&pool, &me).await?;
+    let mut all = rows(&pool, &me).await?;
+    if let Some(selector) = page.label.as_deref() {
+        if selector == "!grafana.app/folder" {
+            all.retain(|row| row.folder.is_none());
+        } else if let Some(folder) = selector.strip_prefix("grafana.app/folder=") {
+            all.retain(|row| row.folder.as_deref() == Some(folder));
+        } else {
+            return Err(BAD);
+        }
+    }
     let offset = page.next.unwrap_or(0).min(all.len());
     let end = offset
         .saturating_add(page.limit.unwrap_or(500).clamp(1, 500))
