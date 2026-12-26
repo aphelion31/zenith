@@ -17,12 +17,6 @@ export function getZenithRoutes(): RouteDescriptor[] {
   );
   return [
     {
-      // Declared before upstream's catalogue, so it takes its place.
-      path: '/plugins',
-      roles: orgAdmin,
-      component: SafeDynamicImport(() => import(/* webpackChunkName: "ZenithPlugins" */ './plugins/PluginsPage')),
-    },
-    {
       path: '/reports',
       roles: orgAdmin,
       component: SafeDynamicImport(() => import(/* webpackChunkName: "ZenithReports" */ './reports/ReportsPage')),
