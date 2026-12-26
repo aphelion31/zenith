@@ -49,8 +49,8 @@ roles	Provision roles and team assignments from files	done	src/provision.rs::tea
 roles	Assign a role from the team page	done	src/access/roles.rs, test access::tests::custom_roles_are_assigned_to_users_teams_and_service_accounts; upstream Roles tab of a team, web/patches/0004-show-custom-roles.patch
 roles	Define silence and notification actions in custom roles	done	src/access/roles.rs::ACTIONS, test access::tests::a_custom_role_lets_a_viewer_manage_silences_and_nothing_more; page /admin/roles
 roles	Define alert rule actions in custom roles	todo	alert.rules:create/read/write/delete cannot be given by a custom role; the folder scope has to hold
-roles	Change the permissions of a built-in basic role	todo	butuh halaman di web/ and backend: src/access/roles.rs::writable rejects built-in roles; the role editor updates custom roles only.
-roles	Reset basic roles to their defaults	todo	butuh halaman di web/ and backend: src/access/roles.rs::writable prevents editing built-in roles; there is no reset handler.
+roles	Change the permissions of a built-in basic role	done	src/access/basic.rs, /admin/roles; actions can be taken away, more is given by a custom role; tests access::tests::an_action_taken_from_editors_stays_only_where_it_was_given, permission_matrix::a_route_is_closed_once_its_action_is_taken_from_the_role
+roles	Reset basic roles to their defaults	done	POST /api/access-control/roles/hard-reset (superadmin), /admin/roles; test access::tests::an_action_taken_from_editors_stays_only_where_it_was_given
 accounts	Create a service account	done	src/ui/admin.rs::add_account; test ui::admin::tests::a_token_is_shown_once_and_can_be_revoked
 accounts	Create a service account token	done	src/ui/admin.rs::edit_account; test ui::admin::tests::a_token_is_shown_once_and_can_be_revoked
 accounts	Show the token only once	done	src/ui/admin.rs::change_account; test ui::admin::tests::a_token_is_shown_once_and_can_be_revoked

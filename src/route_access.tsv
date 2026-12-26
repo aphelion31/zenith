@@ -16,6 +16,7 @@ POST	/api/plugins/{id}/uninstall	server	plugins:install
 GET	/api/access-control/roles	admin	roles:read
 POST	/api/access-control/roles	admin	roles:write
 DELETE	/api/access-control/roles/{uid}	admin	roles:delete
+POST	/api/access-control/roles/hard-reset	server	roles:write
 GET	/api/access-control/roles/{uid}	admin	roles:read
 PUT	/api/access-control/roles/{uid}	admin	roles:write
 GET	/api/access-control/roles/{uid}/assignments	admin	roles:read
