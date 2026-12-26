@@ -251,10 +251,56 @@ async fn user_storage_and_names_belong_to_the_caller(pool: PgPool) {
     ok(&pool, "POST", &format!("{base}/"), new.clone()).await;
     assert_eq!(call(&pool, "POST", base, ME, Some(new)).await.0, 409);
     let read = ok(&pool, "GET", &mine, Value::Null).await;
+    let original_version = read["metadata"]["resourceVersion"].clone();
+    let changed = ok(&pool, "PATCH", &mine, json!({"spec":{"data":{"a":"temporary"}}})).await;
+    let restored = ok(&pool, "PATCH", &mine, json!({"spec":{"data":{"a":"1"}}})).await;
+    assert_ne!(
+        changed["metadata"]["resourceVersion"],
+        restored["metadata"]["resourceVersion"]
+    );
+    assert_ne!(original_version, restored["metadata"]["resourceVersion"]);
+    assert_eq!(
+        call(
+            &pool,
+            "PATCH",
+            &mine,
+            ME,
+            Some(json!({"metadata":{"resourceVersion":original_version},"spec":{"data":{"a":"stale"}}}))
+        )
+        .await
+        .0,
+        409
+    );
+    let read = restored;
+    assert_eq!(
+        call(
+            &pool,
+            "PUT",
+            "/api/user/storage/explore",
+            ME,
+            Some(json!({"data":{"a":"1","b":"2"}}))
+        )
+        .await
+        .0,
+        200
+    );
+    assert_eq!(call(&pool, "PUT", &mine, ME, Some(json!({"metadata":{"name":format!("explore:{user}"),"resourceVersion":read["metadata"]["resourceVersion"]},"spec":{"data":{"a":"stale"}}}))).await.0, 409);
+    let read = ok(&pool, "GET", &mine, Value::Null).await;
+    let replacement = json!({ "metadata": { "name": format!("explore:{user}"), "resourceVersion": read["metadata"]["resourceVersion"] }, "spec": { "data": { "only": "new" } } });
+    let replaced = call(&pool, "PUT", &mine, ME, Some(replacement.clone())).await;
+    assert_eq!(replaced.0, 200);
+    assert_eq!(replaced.1["spec"]["data"], json!({"only":"new"}));
+    assert_eq!(call(&pool, "PUT", &mine, ME, Some(replacement.clone())).await.0, 409);
+    assert_eq!(call(&pool, "PUT", &mine, Some("user"), Some(replacement)).await.0, 404);
+    assert_eq!(
+        call(&pool, "GET", &mine, ME, None).await.1["spec"]["data"],
+        json!({"only":"new"})
+    );
+    let read = ok(&pool, "GET", &mine, Value::Null).await;
     let patch = json!({ "metadata": { "resourceVersion": read["metadata"]["resourceVersion"] },
                         "spec": { "data": { "a": null, "c": "3" } } });
     let after = ok(&pool, "PATCH", &mine, patch.clone()).await;
-    assert_eq!(after["spec"]["data"], json!({ "b": "2", "c": "3" }));
+    assert_eq!(after["spec"]["data"], json!({ "only": "new", "c": "3" }));
     assert_eq!(call(&pool, "PATCH", &mine, ME, Some(patch)).await.0, 409);
     let other = format!("{base}/explore:999");
     assert_eq!(call(&pool, "GET", &other, ME, None).await.0, 404);
@@ -277,7 +323,7 @@ async fn user_storage_and_names_belong_to_the_caller(pool: PgPool) {
     assert_eq!(call(&pool, "GET", &theirs, ME, None).await.0, 404);
     assert_eq!(
         call(&pool, "GET", &mine, ME, None).await.1["spec"]["data"],
-        json!({"b": "2", "c": "3"})
+        json!({"only": "new", "c": "3"})
     );
 
     let shown = format!("/apis/iam.grafana.app/v0alpha1/namespaces/default/display?key=user:{user}&key=user:999");
