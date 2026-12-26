@@ -39,6 +39,7 @@ use tokio::{
 use crate::{AppState, error::Error, session, session::Session};
 
 mod lines;
+pub mod relay;
 
 const DEFAULT_CONNECTIONS: usize = 100;
 const DEFAULT_QUEUE_BYTES: usize = 4 * 1024 * 1024;
@@ -59,13 +60,19 @@ struct Hub {
     events: broadcast::Sender<Event>,
     listening: Arc<OnceCell<()>>,
     open: Arc<AtomicUsize>,
+    /// Where pushed messages go instead, when servers share them through Redis or NATS.
+    relay: Option<mpsc::Sender<String>>,
 }
 
 pub fn router() -> Router<AppState> {
+    let events = broadcast::channel(256).0;
+    let relayed = events.clone();
+    let relay = relay::configured().map(|config| relay::start(config, move |body| deliver(&relayed, body)));
     let hub = Hub {
-        events: broadcast::channel(256).0,
+        events,
         listening: Arc::default(),
         open: Arc::default(),
+        relay,
     };
     Router::new()
         .route("/api/live/ws", get(connect))
