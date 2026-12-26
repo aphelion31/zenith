@@ -78,6 +78,10 @@ try {
 } catch (error) {
   await page.screenshot({ path: join(output, 'failure.png') });
   console.log(console_.slice(-40).join('\n'));
+  // Also as an annotation, which the run shows without its log.
+  const told = [error.message, page.url(), (await page.locator('body').innerText()).slice(0, 600),
+    ...console_.filter((line) => /error|warn|plugin/i.test(line)).slice(-12).map((line) => line.slice(0, 300))];
+  console.log(`::error::${told.join('\n').replaceAll('%', '%25').replaceAll('\n', '%0A')}`);
   throw error;
 } finally {
   await browser.close();
