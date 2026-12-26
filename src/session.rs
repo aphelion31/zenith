@@ -48,7 +48,6 @@ impl Session {
 
     /// Creates the account on first sight, as a Viewer of the first org unless the server settings
     /// say otherwise. A member removed later is not added again.
-    // ponytail: one small write per request, throttle last_seen_at if it shows up in a profile.
     async fn open(pool: &PgPool, who: Identity) -> Result<Self, Error> {
         let is_admin = who.role == Role::Superadmin;
         let email = who.email.trim().to_lowercase();
@@ -63,7 +62,7 @@ impl Session {
              SET name = excluded.name, is_admin = excluded.is_admin, last_seen_at = CASE
                WHEN account.last_seen_at > now() - coalesce(
                  (SELECT value::interval FROM server_setting WHERE key = 'users.last_seen_update_interval'),
-                 interval '0') THEN account.last_seen_at ELSE now() END
+                 interval '15 minutes') THEN account.last_seen_at ELSE now() END
              WHERE NOT account.is_disabled AND NOT account.is_service
              RETURNING id, current_org_id, xmax = 0",
         )

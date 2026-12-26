@@ -117,6 +117,28 @@ async fn service_accounts_are_managed_by_admins_of_their_org_only(pool: PgPool) 
 }
 
 #[sqlx::test]
+async fn last_seen_is_worded_as_upstream_words_it(pool: PgPool) {
+    viewer(&pool).await;
+    for (age, words) in [
+        ("0 seconds", "< 1 minute"),
+        ("1 minute", "1 minute"),
+        ("11 minutes", "11 minutes"),
+        ("2 hours", "2 hours"),
+        ("1 day", "1 day"),
+        ("70 days", "2 months"),
+        ("800 days", "2 years"),
+    ] {
+        sqlx::query("UPDATE account SET last_seen_at = now() - $1::interval WHERE email = 'user@example.com'")
+            .bind(age)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let listed = root(&pool, "GET", "/api/org/users?query=user@", Value::Null).await;
+        assert_eq!(listed[0]["lastSeenAtAge"], words, "{age}");
+    }
+}
+
+#[sqlx::test]
 async fn members_are_listed_changed_and_removed_by_admins_only(pool: PgPool) {
     let id = viewer(&pool).await;
     service_account(&pool, "Admin").await;
