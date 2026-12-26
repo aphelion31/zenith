@@ -101,6 +101,7 @@ pub(super) async fn create(
                 let push = Push {
                     message: new.message.clone(),
                     branch: new.branch.clone(),
+                    ..Push::default()
                 };
                 if let Err(error) = write(&pool, &me, id, uid, push).await {
                     done = Err(format!("{uid}: {error}"));

@@ -34,12 +34,13 @@ mod session;
 mod sso;
 mod stars;
 mod storage;
+mod tls;
 mod ui;
 mod user_storage;
 mod webapp;
 
 use anyhow::Context as _;
-use axum::{Json, Router, extract::FromRef, routing::get};
+use axum::{Json, Router, extract::FromRef, routing::get, serve::ListenerExt as _};
 use serde_json::{Value, json};
 use sqlx::{
     ConnectOptions as _, PgPool,
@@ -213,6 +214,9 @@ async fn main() -> anyhow::Result<()> {
         }
         _ => anyhow::bail!(platform::USAGE),
     }
+    // A certificate that cannot be read stops the start before anything else does.
+    let https = tls::acceptor(&settings)?;
+    live::relay::configure(&settings, env("ZENITH_LIVE_HA_ENGINE_PASSWORD"));
     let secret = Secret::new(&required("ZENITH_SSO_SECRET")?)?;
     let pool = connect(&settings).await?;
     if let Some(most) = platform::value(&settings, "database.max_idle_conn").and_then(|n| n.parse().ok()) {
@@ -235,6 +239,11 @@ async fn main() -> anyhow::Result<()> {
         secret: secret.clone(),
     });
     let router = router.merge(storage::router(images.as_deref()));
+    let router = match &images {
+        // A webhook draws the previews of a pull request into it.
+        Some(images) => router.layer(axum::Extension(images.clone())),
+        None => router,
+    };
     storage::sweep(images.clone());
     let router = platform::switches(router, &settings);
     let router = platform::compress(router, &settings);
@@ -287,9 +296,20 @@ async fn main() -> anyhow::Result<()> {
     tracing::info!(%bind, "zenith is listening");
     // Webhooks are rate limited by the address they come from.
     let service = router.into_make_service_with_connect_info::<std::net::SocketAddr>();
-    axum::serve(listener, service)
-        .with_graceful_shutdown(shutdown())
-        .await?;
+    match https {
+        // `tap_io` is what lets a listener of our own pass on the address of the caller.
+        Some(https) => {
+            let listener = tls::listen(listener, https)?.tap_io(|_| {});
+            axum::serve(listener, service)
+                .with_graceful_shutdown(shutdown())
+                .await?;
+        }
+        None => {
+            axum::serve(listener, service)
+                .with_graceful_shutdown(shutdown())
+                .await?;
+        }
+    }
     if let Some(alerts) = alerts {
         alerts.await?;
     }

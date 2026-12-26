@@ -829,6 +829,22 @@ mod tests {
     }
 
     #[sqlx::test]
+    async fn the_monitoring_kit_of_the_repository_applies(pool: PgPool) {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/monitoring").to_owned();
+        let settings = platform::read(|name| (name == "ZENITH_PATHS_PROVISIONING").then(|| path.clone())).unwrap();
+        platform::store(&pool, &settings).await.unwrap();
+        let secret = Secret::new(crate::sso::tests::SECRET).unwrap();
+        for kind in [Kind::DataSources, Kind::Dashboards, Kind::Alerting] {
+            assert_eq!(run(&pool, &secret, kind).await, Vec::<String>::new());
+        }
+        let board = root(&pool, "GET", "/api/dashboards/uid/zenith-server", Value::Null).await;
+        assert_eq!(board["meta"]["folderTitle"], "Zenith");
+        let group = "/api/v1/provisioning/folder/zenith-health/rule-groups/zenith-server";
+        let rules = root(&pool, "GET", group, Value::Null).await;
+        assert_eq!(rules["rules"].as_array().unwrap().len(), 3, "{rules}");
+    }
+
+    #[sqlx::test]
     async fn roles_of_files_are_applied_given_to_teams_and_removed(pool: PgPool) {
         let root_dir = folder(&pool, "access").await;
         std::fs::create_dir_all(root_dir.join("access-control")).unwrap();

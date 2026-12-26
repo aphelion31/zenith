@@ -262,6 +262,7 @@ async fn github() -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
                 Some("tarball/side") => side.into_response(),
                 Some("git/ref/heads/main") => reply(json!({ "object": { "sha": "abc" } })),
                 Some("git/refs") => reply(json!({})),
+                Some("rules/branches/main") => reply(json!([{ "type": "pull_request" }])),
                 Some("pulls") => reply(json!({ "html_url": "https://hub/pr/7" })),
                 Some("commits") => reply(json!([{ "commit": {
                     "message": "First line\n\nMore", "author": { "name": "Ada", "date": "2026-01-02T03:04:05Z" } } }])),
@@ -285,6 +286,14 @@ async fn a_github_repository_shows_documents_branches_history_and_deletes_by_pul
                           "github": { "url": url, "branch": "main", "path": "boards" },
                           "sync": { "enabled": false, "target": "folder" } } })
     };
+    // A branch that asks for pull requests takes no direct push, and only one is warned of.
+    let mut body = repository("demo");
+    let (_, tried) = ask(&pool, "POST", "/repositories/new/test", Some(body.clone())).await;
+    assert_eq!(tried["errors"][0]["field"], "spec.github.branch", "{tried}");
+    body["spec"]["workflows"] = json!(["branch"]);
+    let (_, tried) = ask(&pool, "POST", "/repositories/new/test", Some(body)).await;
+    assert_eq!(tried["success"], true, "{tried}");
+
     for name in ["demo", "second"] {
         let (status, made) = ask(&pool, "POST", "/repositories", Some(repository(name))).await;
         assert_eq!(status, 200, "{made}");
@@ -343,6 +352,24 @@ async fn a_github_repository_shows_documents_branches_history_and_deletes_by_pul
     assert_eq!(preview["ref"], "side", "{preview}");
     assert_eq!(preview["resource"]["dryRun"]["spec"]["title"], "Side", "{preview}");
 
+    // A branch is no way round the folder's list.
+    let (status, team) = call(&pool, "POST", "/api/teams", ADMIN, Some(json!({ "name": "others" }))).await;
+    assert_eq!(status, 200, "{team}");
+    let others = json!({ "items": [{ "teamId": team["teamId"], "permission": 2 }] });
+    let (status, set) = call(
+        &pool,
+        "POST",
+        "/api/folders/hub-team/permissions",
+        ADMIN,
+        Some(others.clone()),
+    )
+    .await;
+    assert_eq!(status, 200, "{set}");
+    let (status, set) = call(&pool, "POST", "/api/folders/demo/permissions", ADMIN, Some(others)).await;
+    assert_eq!(status, 200, "{set}");
+    let branch = format!("{BASE}/repositories/demo/files/team/a.json?ref=side");
+    assert_eq!(call(&pool, "GET", &branch, Some("user"), None).await.0, 403);
+
     let (_, history) = ask(&pool, "GET", "/repositories/demo/history/team/a.json", None).await;
     assert_eq!(history["items"][0]["message"], "First line", "{history}");
     assert_eq!(history["items"][0]["authors"][0]["name"], "Ada", "{history}");
@@ -365,4 +392,227 @@ async fn a_github_repository_shows_documents_branches_history_and_deletes_by_pul
         call(&pool, "GET", "/api/dashboards/uid/hub-a", ADMIN, None).await.0,
         200
     );
+}
+
+#[sqlx::test]
+async fn folder_permissions_say_who_reads_and_writes_repository_files(pool: PgPool) {
+    let root = std::env::temp_dir().join(format!("zenith-access-{}", std::process::id()));
+    std::fs::create_dir_all(root.join("repositories/boards")).unwrap();
+    std::fs::write(root.join("repositories/boards/a.json"), r#"{"uid":"a","title":"A"}"#).unwrap();
+    sqlx::query("INSERT INTO server_setting (key, value) VALUES ('paths.provisioning', $1)")
+        .bind(root.to_str().unwrap())
+        .execute(&pool)
+        .await
+        .unwrap();
+    let spec = json!({ "title": "Demo", "type": "local", "local": { "path": "boards" },
+                       "sync": { "enabled": false, "target": "folder" }, "workflows": ["write"] });
+    let new = json!({ "metadata": { "name": "demo" }, "spec": spec });
+    assert_eq!(ask(&pool, "POST", "/repositories", Some(new)).await.0, 200);
+    let save = json!({ "uid": "a", "title": "A" });
+    assert_eq!(
+        ask(&pool, "POST", "/repositories/demo/files/a.json", Some(save.clone()))
+            .await
+            .0,
+        200
+    );
+
+    let file = format!("{BASE}/repositories/demo/files/a.json");
+    let user =
+        async |method: &str, path: &str, body: Option<Value>| call(&pool, method, path, Some("user"), body).await.0;
+    // A Viewer reads the source of what they may view, and writes none of it.
+    assert_eq!(user("GET", &file, None).await, 200);
+    assert_eq!(user("PUT", &file, Some(save.clone())).await, 403);
+    assert_eq!(user("GET", &format!("{BASE}/repositories"), None).await, 403);
+    sqlx::query("UPDATE org_member SET role = 'Editor' WHERE account_id = (SELECT id FROM account WHERE email = 'user@example.com')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(user("PUT", &file, Some(save.clone())).await, 200);
+    // Folder metadata stays with Admins, as it places dashboards.
+    let metadata = format!("{BASE}/repositories/demo/files/_folder.json");
+    assert_eq!(user("PUT", &metadata, Some(json!({ "uid": "x" }))).await, 403);
+
+    // A list on the repository's folder closes its files to those it leaves out.
+    let only_view = json!({ "items": [{ "role": "Editor", "permission": 1 }] });
+    let (status, set) = call(&pool, "POST", "/api/folders/demo/permissions", ADMIN, Some(only_view)).await;
+    assert_eq!(status, 200, "{set}");
+    assert_eq!(user("GET", &file, None).await, 200);
+    assert_eq!(user("PUT", &file, Some(save.clone())).await, 403);
+    assert_eq!(user("DELETE", &file, None).await, 403);
+    // Left out of the list altogether, an Editor neither reads nor writes, on any branch.
+    let (status, team) = call(&pool, "POST", "/api/teams", ADMIN, Some(json!({ "name": "others" }))).await;
+    assert_eq!(status, 200, "{team}");
+    let others = json!({ "items": [{ "teamId": team["teamId"], "permission": 2 }] });
+    let (status, set) = call(&pool, "POST", "/api/folders/demo/permissions", ADMIN, Some(others)).await;
+    assert_eq!(status, 200, "{set}");
+    let branch = format!("{file}?ref=drop");
+    assert_eq!(user("GET", &file, None).await, 403);
+    assert_eq!(
+        user("GET", &format!("{BASE}/repositories/demo/history/a.json"), None).await,
+        403
+    );
+    assert_eq!(user("PUT", &file, Some(save.clone())).await, 403);
+    assert_eq!(user("PUT", &branch, Some(save.clone())).await, 403);
+    assert_eq!(user("DELETE", &file, None).await, 403);
+    assert_eq!(user("DELETE", &branch, None).await, 403);
+    let (_, listed) = call(
+        &pool,
+        "GET",
+        &format!("{BASE}/repositories/demo/files/"),
+        Some("user"),
+        None,
+    )
+    .await;
+    assert_eq!(listed["items"], json!([]), "{listed}");
+    assert!(root.join("repositories/boards/a.json").exists());
+
+    let edit = json!({ "items": [{ "role": "Editor", "permission": 2 }] });
+    let (status, set) = call(&pool, "POST", "/api/folders/demo/permissions", ADMIN, Some(edit)).await;
+    assert_eq!(status, 200, "{set}");
+
+    // Nor may a file take over a dashboard the writer may not edit.
+    let (status, made) = call(
+        &pool,
+        "POST",
+        "/api/dashboards/db",
+        ADMIN,
+        Some(json!({ "dashboard": { "uid": "closed", "title": "Closed" } })),
+    )
+    .await;
+    assert_eq!(status, 200, "{made}");
+    let (status, set) = call(
+        &pool,
+        "POST",
+        "/api/dashboards/uid/closed/permissions",
+        ADMIN,
+        Some(json!({ "items": [{ "role": "Editor", "permission": 1 }] })),
+    )
+    .await;
+    assert_eq!(status, 200, "{set}");
+    let other = format!("{BASE}/repositories/demo/files/b.json");
+    assert_eq!(
+        user("POST", &other, Some(json!({ "uid": "closed", "title": "Taken" }))).await,
+        403
+    );
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[sqlx::test]
+async fn a_migration_keeps_the_folders_and_their_uids(pool: PgPool) {
+    let root = std::env::temp_dir().join(format!("zenith-migrate-{}", std::process::id()));
+    let boards = root.join("repositories/boards");
+    std::fs::create_dir_all(&boards).unwrap();
+    sqlx::query("INSERT INTO server_setting (key, value) VALUES ('paths.provisioning', $1)")
+        .bind(root.to_str().unwrap())
+        .execute(&pool)
+        .await
+        .unwrap();
+    for (uid, title, parent) in [
+        ("outer", "Team / Ops", None),
+        ("inner", "Disks", Some("outer")),
+        // Cleaned for a directory, both are named like the others, up to the case.
+        ("slash", "A/B", None),
+        ("dash", "a-b", None),
+    ] {
+        let folder = json!({ "uid": uid, "title": title, "parentUid": parent });
+        let (status, made) = call(&pool, "POST", "/api/folders", ADMIN, Some(folder)).await;
+        assert_eq!(status, 200, "{made}");
+    }
+    let board = json!({ "dashboard": { "uid": "full", "title": "Full" }, "folderUid": "inner" });
+    let (status, made) = call(&pool, "POST", "/api/dashboards/db", ADMIN, Some(board)).await;
+    assert_eq!(status, 200, "{made}");
+    for (uid, folder) in [("in-slash", "slash"), ("in-dash", "dash")] {
+        let board = json!({ "dashboard": { "uid": uid, "title": uid }, "folderUid": folder });
+        let (status, made) = call(&pool, "POST", "/api/dashboards/db", ADMIN, Some(board)).await;
+        assert_eq!(status, 200, "{made}");
+    }
+
+    let spec = json!({ "title": "Demo", "type": "local", "local": { "path": "boards" },
+                       "sync": { "enabled": false, "target": "folderless" }, "workflows": ["write"] });
+    let new = json!({ "metadata": { "name": "demo" }, "spec": spec });
+    let (status, made) = ask(&pool, "POST", "/repositories", Some(new)).await;
+    assert_eq!(status, 200, "{made}");
+    let (status, job) = ask(
+        &pool,
+        "POST",
+        "/repositories/demo/jobs",
+        Some(json!({ "action": "migrate" })),
+    )
+    .await;
+    assert!(status < 300, "{job}");
+    let done = settled(&pool, job["metadata"]["uid"].as_str().unwrap()).await;
+    assert_eq!(done["status"]["state"], "success", "{done}");
+
+    let metadata = std::fs::read_to_string(boards.join("Team - Ops/Disks/_folder.json")).unwrap();
+    assert!(metadata.contains("\"inner\""), "{metadata}");
+    assert!(boards.join("Team - Ops/Disks/full.json").exists());
+    let (_, found) = call(&pool, "GET", "/api/dashboards/uid/full", ADMIN, None).await;
+    assert_eq!(found["meta"]["folderUid"], "inner", "{found}");
+    let (_, inner) = call(&pool, "GET", "/api/folders/inner", ADMIN, None).await;
+    assert_eq!(inner["parentUid"], "outer", "{inner}");
+    assert_eq!(inner["title"], "Disks", "{inner}");
+    for (uid, folder) in [("in-slash", "slash"), ("in-dash", "dash")] {
+        let (_, found) = call(&pool, "GET", &format!("/api/dashboards/uid/{uid}"), ADMIN, None).await;
+        assert_eq!(found["meta"]["folderUid"], folder, "{found}");
+    }
+    let mut directories: Vec<String> = std::fs::read_dir(&boards)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().to_lowercase())
+        .collect();
+    directories.sort();
+    directories.dedup();
+    assert_eq!(directories.len(), 3, "{directories:?}");
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[sqlx::test]
+async fn a_path_with_empty_or_dot_parts_reaches_no_file(pool: PgPool) {
+    let root = std::env::temp_dir().join(format!("zenith-dots-{}", std::process::id()));
+    let inner = root.join("repositories/boards/a/b");
+    std::fs::create_dir_all(&inner).unwrap();
+    let kept = r#"{"uid":"x","title":"Kept"}"#;
+    std::fs::write(inner.join("x.json"), kept).unwrap();
+    sqlx::query("INSERT INTO server_setting (key, value) VALUES ('paths.provisioning', $1)")
+        .bind(root.to_str().unwrap())
+        .execute(&pool)
+        .await
+        .unwrap();
+    let spec = json!({ "title": "Demo", "type": "local", "local": { "path": "boards" },
+                       "sync": { "enabled": false, "target": "folder" }, "workflows": ["write"] });
+    let new = json!({ "metadata": { "name": "demo" }, "spec": spec });
+    assert_eq!(ask(&pool, "POST", "/repositories", Some(new)).await.0, 200);
+    // The first call makes the account, which is then raised.
+    let files = format!("{BASE}/repositories/demo/files/");
+    call(&pool, "GET", &files, Some("user"), None).await;
+    sqlx::query("UPDATE org_member SET role = 'Editor' WHERE account_id = (SELECT id FROM account WHERE email = 'user@example.com')")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let save = json!({ "uid": "x", "title": "Taken" });
+    for path in [
+        "a/./b/x.json",
+        "a//b/x.json",
+        "a/%2E/b/x.json",
+        "a/%2E%2E/a/b/x.json",
+        "a%2F%2Fb/x.json",
+        "a%2F.%2Fb%2Fx.json",
+    ] {
+        for who in [ADMIN, Some("user")] {
+            for method in ["PUT", "DELETE"] {
+                let body = (method == "PUT").then(|| save.clone());
+                let (status, said) = call(&pool, method, &format!("{files}{path}"), who, body).await;
+                assert!(
+                    status == 400 || status == 403,
+                    "{who:?} {method} {path}: {status} {said}"
+                );
+                assert_eq!(
+                    std::fs::read_to_string(inner.join("x.json")).unwrap(),
+                    kept,
+                    "{method} {path}"
+                );
+            }
+        }
+    }
+    std::fs::remove_dir_all(root).unwrap();
 }

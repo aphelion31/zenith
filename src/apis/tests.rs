@@ -285,6 +285,41 @@ async fn user_storage_and_names_belong_to_the_caller(pool: PgPool) {
     assert_eq!(shown["display"].as_array().unwrap().len(), 1, "{shown}");
 }
 
+#[sqlx::test]
+async fn concurrent_storage_creates_and_patches_do_not_lose_data(pool: PgPool) {
+    let list = ok(
+        &pool,
+        "GET",
+        "/apis/preferences.grafana.app/v1/namespaces/default/preferences",
+        Value::Null,
+    )
+    .await;
+    let user = list["items"][1]["metadata"]["name"]
+        .as_str()
+        .unwrap()
+        .replace("user-", "");
+    let base = "/apis/userstorage.grafana.app/v0alpha1/namespaces/default/user-storage";
+    let name = format!("parallel:{user}");
+    let body = json!({"metadata":{"name":name},"spec":{"data":{}}});
+    let (a, b) = tokio::join!(
+        call(&pool, "POST", base, ME, Some(body.clone())),
+        call(&pool, "POST", base, ME, Some(body))
+    );
+    let mut statuses = [a.0, b.0];
+    statuses.sort();
+    assert_eq!(statuses, [201, 409]);
+    let path = format!("{base}/{name}");
+    let (a, b) = tokio::join!(
+        call(&pool, "PATCH", &path, ME, Some(json!({"spec":{"data":{"a":"1"}}}))),
+        call(&pool, "PATCH", &path, ME, Some(json!({"spec":{"data":{"b":"2"}}})))
+    );
+    assert_eq!((a.0, b.0), (200, 200));
+    assert_eq!(
+        ok(&pool, "GET", &path, Value::Null).await["spec"]["data"],
+        json!({"a":"1","b":"2"})
+    );
+}
+
 const TWO: &str = "/apis/dashboard.grafana.app/v2/namespaces/default/dashboards";
 
 /// Every version 2 example of the upstream source, taken from its conversion test data.
