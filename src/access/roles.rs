@@ -47,7 +47,7 @@ fn known(action: &str, scope: &str) -> bool {
             || scope == "*"
             || of(kind)
             || (kind == "dashboards" && of("folders"))
-            || (action.starts_with("alert.rules:") && of("folders"))
+            || ((action.starts_with("alert.rules:") || action.starts_with("alert.silences:")) && of("folders"))
             || (kind == "org" && of("users")))
 }
 
