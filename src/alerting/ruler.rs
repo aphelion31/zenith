@@ -87,7 +87,7 @@ async fn grafana_preview(
     let rule: super::rules::Rule = serde_json::from_value(Value::Object(definition)).map_err(|_| bad())?;
     super::rules::require_sources(&pool, &me, &rule).await?;
     let now = chrono::Utc::now();
-    let (seen, _) = super::evaluator::observe(&pool, me.org_id, &rule, now, super::evaluator::TIMEOUT).await;
+    let (seen, queries) = super::evaluator::observe(&pool, me.org_id, &rule, now, super::evaluator::TIMEOUT).await;
     let seen = seen.map_err(|error| Error::owned(StatusCode::BAD_REQUEST, error))?;
     let folder_title = sqlx::query_scalar::<_, String>("SELECT title FROM folder WHERE org_id = $1 AND uid = $2")
         .bind(me.org_id)
@@ -99,7 +99,8 @@ async fn grafana_preview(
         .into_iter()
         .filter(|(_, value)| value.is_some_and(|value| value != 0.0))
         .map(|(labels, _)| {
-            let (labels, annotations) = rule.texts(&folder_title, &labels, &json!({}));
+            let values = super::evaluator::about(&queries, &labels);
+            let (labels, annotations) = rule.texts(&folder_title, &labels, &json!(values));
             json!({ "labels": labels, "annotations": annotations, "startsAt": now, "endsAt": null, "generatorURL": "" })
         })
         .collect();
@@ -553,11 +554,11 @@ mod frontend_tests {
             "grafana_alert": {"uid":"N/A", "title":"Preview", "condition":"A", "no_data_state":"Alerting",
                 "data":[{"refId":"A", "datasourceUid":"x", "relativeTimeRange":{"from":600,"to":0},
                 "model":{"scenarioId":"csv_metric_values","stringInput":"1"}}]},
-            "for":"0s", "labels":{"team":"ops"}, "annotations":{}
+            "for":"0s", "labels":{"team":"ops"}, "annotations":{"summary":"value {{ $values.A.Value }}"}
         }});
         let (status, out) = call(&pool, "POST", "/api/v1/rule/test/grafana", admin, Some(payload)).await;
         assert_eq!(status, 200, "{out}");
-        assert!(out.is_array());
+        assert_eq!(out[0]["annotations"]["summary"], "value 1");
         let (status, saved) = call(&pool, "GET", "/api/v1/provisioning/alert-rules", admin, None).await;
         assert_eq!(status, 200);
         assert!(saved.as_array().unwrap().is_empty());

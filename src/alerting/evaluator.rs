@@ -544,7 +544,7 @@ fn latest(frames: &[Frame]) -> Series {
 }
 
 /// What each query said about one alert. A result without labels is about all of them.
-fn about(queries: &BTreeMap<String, Series>, labels: &Labels) -> BTreeMap<String, Value> {
+pub(super) fn about(queries: &BTreeMap<String, Series>, labels: &Labels) -> BTreeMap<String, Value> {
     let one = |(name, series): (&String, &Series)| {
         let (labels, value) = series
             .get_key_value(labels)
