@@ -11,7 +11,7 @@ use sqlx::PgPool;
 
 use super::alertmanager;
 use crate::{
-    alerting::{alertmanager_sync, policies, templates},
+    alerting::{alertmanager_sync, inhibitions, policies, templates},
     error::Error,
     session::Session,
 };
@@ -72,8 +72,10 @@ pub(crate) async fn summary(pool: &PgPool, org_id: i64) -> Result<Option<Value>,
         .collect();
     let mut config = json!({ "receivers": receivers, "time_intervals": timings });
     let tree = policies::load(pool, org_id).await?;
-    let mut inhibitions = Vec::new();
+    let mut held = Vec::new();
+    let mut picked_by = String::new();
     for (label, value) in routes(pool, org_id, &identifier).await? {
+        picked_by.clone_from(&label);
         let picked = tree.routes.iter().find(|route| {
             let first = route.object_matchers.first();
             first.is_some_and(|(of, _, wanted)| *of == label && *wanted == value)
@@ -81,26 +83,29 @@ pub(crate) async fn summary(pool: &PgPool, org_id: i64) -> Result<Option<Value>,
         if let Some(route) = picked {
             config["route"] = json!(route);
         }
-        let rules: Vec<Value> =
-            sqlx::query_scalar("SELECT spec FROM inhibition_rule WHERE org_id = $1 AND starts_with(name, $2)")
-                .bind(org_id)
-                .bind(format!("{value}/"))
-                .fetch_all(pool)
-                .await?;
-        inhibitions.extend(rules);
+        let rules: Vec<Value> = sqlx::query_scalar(
+            "SELECT spec FROM inhibition_rule WHERE org_id = $1 AND imported_from = $2 ORDER BY name",
+        )
+        .bind(org_id)
+        .bind(&value)
+        .fetch_all(pool)
+        .await?;
+        held.extend(rules);
     }
+    // The matcher that ties a rule to the imported policy was added by the import, not by the file.
     let side = |matchers: &Value| -> Vec<String> {
         matchers
             .as_array()
             .into_iter()
             .flatten()
+            .filter(|one| one["label"] != *picked_by)
             .map(|one| {
                 let text = |key: &str| one[key].as_str().unwrap_or_default();
                 format!("{}{}{}", text("label"), text("type"), json!(text("value")))
             })
             .collect()
     };
-    config["inhibit_rules"] = inhibitions
+    config["inhibit_rules"] = held
         .iter()
         .map(|rule| {
             json!({ "source_matchers": side(&rule["source_matchers"]),
@@ -149,6 +154,7 @@ pub(super) async fn revert(
     // The route goes first, so nothing sends to what is taken away after it.
     for (label, value) in &routes {
         alertmanager_sync::remove(&pool, &me, (label, value), &points, &timings).await?;
+        inhibitions::replace(&pool, me.org_id, value, &[]).await?;
     }
     for name in marked(&pool, me.org_id, identifier, "template").await? {
         let expected = Query(templates::Expected::default());

@@ -49,7 +49,7 @@ pub async fn set(pool: &PgPool, me: &Session, source: &str) -> Result<(), sqlx::
     .map(drop)
 }
 
-/// Takes away the imported policy, contact points and mute timings.
+/// Takes away the imported policy, contact points and mute timings, not the inhibition rules.
 pub(super) async fn remove(
     pool: &PgPool,
     me: &Session,
@@ -72,7 +72,6 @@ pub(super) async fn remove(
     for name in timings {
         mute_timings::remove(me.clone(), State(pool.clone()), Path(name.clone())).await?;
     }
-    crate::alerting::inhibitions::replace(pool, me.org_id, imported, &[]).await?;
     Ok(())
 }
 
@@ -109,6 +108,13 @@ async fn sync(pool: &PgPool, me: &Session, source: &str) -> Result<(), String> {
     };
     match done.await {
         Ok((points, timings, _)) => {
+            // The import swapped the rules of this source. Those of an earlier one go only now, so
+            // that a file which cannot be imported takes none away.
+            if imported != source {
+                crate::alerting::inhibitions::replace(pool, me.org_id, &imported, &[])
+                    .await
+                    .map_err(|error| error.to_string())?;
+            }
             sqlx::query(
                 "UPDATE alertmanager_sync SET config = $2, points = $3, timings = $4, imported = $5 WHERE org_id = $1",
             )
@@ -192,7 +198,7 @@ mod tests {
     async fn the_settings_follow_the_alertmanager(pool: PgPool) {
         let file = |name: &str| {
             format!(
-                "alertmanager_config: |\n  route: {{ receiver: {name} }}\n  receivers: [{{ name: {name}, webhook_configs: [{{ url: 'http://x.test' }}] }}]\n"
+                "alertmanager_config: |\n  route: {{ receiver: {name} }}\n  inhibit_rules: [{{ source_matchers: ['a=b'], target_matchers: ['c=d'] }}]\n  receivers: [{{ name: {name}, webhook_configs: [{{ url: 'http://x.test' }}] }}]\n"
             )
         };
         let stored = Arc::new(Mutex::new(file("first")));
@@ -244,5 +250,20 @@ mod tests {
             .await
             .unwrap();
         assert!(!kept.contains("x.test"), "{kept}");
+
+        // A file that cannot be imported leaves everything as it was, the inhibition rules too.
+        *stored.lock().unwrap() = "alertmanager_config: |\n  nonsense: 1\n".to_owned();
+        sqlx::query("UPDATE alertmanager_sync SET synced_at = NULL")
+            .execute(&pool)
+            .await
+            .unwrap();
+        tick(&pool).await.unwrap();
+        assert_ne!(read(&pool, org_id).await.unwrap().unwrap().1, "");
+        assert_eq!(names().await, ["second"]);
+        let rules: i64 = sqlx::query_scalar("SELECT count(*) FROM inhibition_rule")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(rules, 1);
     }
 }

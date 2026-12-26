@@ -190,6 +190,16 @@ fn receiver(receiver: &Value, global: &Map<String, Value>) -> Result<Vec<Value>,
             .iter()
             .find(|kind| kind.0 == key)
             .ok_or(refuse("A receiver has a kind of destination that cannot be imported"))?;
+        // Only a webhook takes a sign-in or TLS settings. Mail does not go over HTTP.
+        let global_http = global.get("http_config").and_then(Value::as_object);
+        if !matches!(kind, "webhook" | "email")
+            && global_http.is_some_and(|http| !http.is_empty())
+            && !list(configs)?.is_empty()
+        {
+            return Err(refuse(
+                "global.http_config cannot be carried to every destination, move it into the webhooks that use it",
+            ));
+        }
         for config in list(configs)? {
             let mut config = config.as_object().ok_or(UNREADABLE)?.clone();
             for (_, field, theirs) in DEFAULTS.iter().filter(|(of, ..)| *of == kind) {
@@ -441,6 +451,15 @@ async fn planned(me: &Session, pool: &PgPool, file: &str, label: &str, value: &s
         return Err(refuse("Name the label that picks the imported policy"));
     }
     let mut plan = read(file)?;
+    // As Grafana merges them: a rule only holds back the alerts the imported policy takes.
+    let scope = json!({ "label": label, "type": "=", "value": value });
+    for rule in &mut plan.inhibitions {
+        for side in ["source_matchers", "target_matchers"] {
+            if let Some(matchers) = rule[side].as_array_mut() {
+                matchers.push(scope.clone());
+            }
+        }
+    }
     let taken = async |sql: &'static str| -> Result<HashSet<String>, sqlx::Error> {
         let names: Vec<String> = sqlx::query_scalar(sql).bind(me.org_id).fetch_all(pool).await?;
         Ok(names.into_iter().collect())
