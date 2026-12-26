@@ -544,7 +544,7 @@ mod tests {
             200
         );
         let record = json!({"uid":"rec", "title":"Record", "folderUID":"open", "ruleGroup":"g",
-            "data":[{"refId":"A", "datasourceUid":"__expr__"}], "record":{"metric":"load:sum", "from":"A", "targetDatasourceUid":"target"}});
+            "data":[{"refId":"A", "datasourceUid":"__expr__"}, {"refId":"B", "datasourceUid":"target"}, {"refId":"C", "datasourceUid":"target"}], "record":{"metric":"load:sum", "from":"A", "targetDatasourceUid":"target"}});
         assert_eq!(
             call(&pool, "POST", "/api/v1/provisioning/alert-rules", admin, Some(record))
                 .await
@@ -557,6 +557,6 @@ mod tests {
         let (status, result) = call(&pool, "POST", &path, Some("user"), Some(query)).await;
         assert_eq!(status, 200, "{result}");
         assert_eq!(result["items"][0]["fields"]["metric"], "load:sum");
-        assert_eq!(result["items"][0]["fields"]["datasourceUIDs"], json!([]));
+        assert_eq!(result["items"][0]["fields"]["datasourceUIDs"], json!(["target"]));
     }
 }
