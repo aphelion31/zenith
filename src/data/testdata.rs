@@ -489,7 +489,12 @@ fn column(header: &str, cells: &[String], index: usize) -> Field {
     } else if filled().next().is_some() && filled().all(|c| truth(c).is_some()) {
         Values::Bool(cells.iter().map(|c| truth(c)).collect())
     } else {
-        Values::Text(cells.iter().map(|c| (!null(c)).then(|| c.clone())).collect())
+        Values::Text(
+            cells
+                .iter()
+                .map(|c| (!c.eq_ignore_ascii_case("null")).then(|| c.clone()))
+                .collect(),
+        )
     };
     let mut field = Field::new(name, values);
     field.labels = labels;
