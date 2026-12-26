@@ -207,7 +207,8 @@ mod tests {
             org_id: 1,
             org_role: "Viewer".into(),
         };
-        let first = super::create(&pool, &me, "new-a", &Default::default());
+        let data = Default::default();
+        let first = super::create(&pool, &me, "new-a", &data);
         let second = super::store(&pool, &me, "new-b", super::Kept::default());
         let (a, b) = tokio::join!(first, second);
         assert_ne!(a.is_ok(), b.is_ok());
