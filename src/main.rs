@@ -157,10 +157,28 @@ fn logging(settings: &platform::Settings) -> anyhow::Result<Box<dyn tracing::Sub
 async fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    // Answered from the binary and its files alone: no settings, no database.
+    match args.as_slice() {
+        ["version" | "--version" | "-v"] => {
+            println!("{}", platform::version());
+            return Ok(());
+        }
+        ["plugins"] => {
+            println!("{}", boot::plugin_list());
+            return Ok(());
+        }
+        _ => {}
+    }
     let env = |name: &str| std::env::var(name).ok();
     let settings = platform::read(env)?;
     logging(&settings)?.init();
     data::configure(&settings);
+    let filled = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
+    // Before anything reads or writes credentials.
+    let secret_key = match filled("ZENITH_KEY_PROVIDER") {
+        Some(_) => Some(data::unseal_key(&filled).await.map_err(anyhow::Error::msg)?),
+        None => None,
+    };
     match args.as_slice() {
         [] | ["serve"] => {}
         ["migrate"] => return migrate(&connect(&settings).await?, &settings).await,
@@ -168,8 +186,25 @@ async fn main() -> anyhow::Result<()> {
             println!("{}", platform::command(&connect(&settings).await?, &args).await?);
             return Ok(());
         }
+        ["rotate-data-key"] => {
+            // A new secret key under the same key of the key service.
+            let current = secret_key.context("ZENITH_KEY_PROVIDER is not set")?;
+            let mut random = [0_u8; 32];
+            getrandom::fill(&mut random)?;
+            let next = hex::encode(random);
+            // Wrapped before anything changes, and printed first so that it cannot be lost.
+            let wrapped = data::wrapping::wrap(&filled, &next).await.map_err(anyhow::Error::msg)?;
+            println!("ZENITH_KEY_WRAPPED={wrapped}");
+            let count = data::rotate_key(&connect(&settings).await?, &current, &next).await?;
+            println!("Encrypted {count} stored credentials with the new key, now set ZENITH_KEY_WRAPPED to it");
+            return Ok(());
+        }
         ["rotate-key"] => {
-            let (current, next) = (required("ZENITH_SECRET_KEY")?, required("ZENITH_NEW_SECRET_KEY")?);
+            let current = match secret_key {
+                Some(key) => key,
+                None => required("ZENITH_SECRET_KEY")?,
+            };
+            let next = required("ZENITH_NEW_SECRET_KEY")?;
             let count = data::rotate_key(&connect(&settings).await?, &current, &next).await?;
             println!(
                 "Encrypted {count} data sources and contact points with the new key, now set ZENITH_SECRET_KEY to it"
@@ -226,6 +261,7 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(provision::watch(pool.clone(), secret.clone()));
     tokio::spawn(git_sync::run(pool.clone()));
     tokio::spawn(secure::run(pool.clone()));
+    access::leaks::start(&pool, &settings);
     let (notes, kept) = (pool.clone(), settings.clone());
     tokio::spawn(async move {
         let mut clock = tokio::time::interval(std::time::Duration::from_secs(600));

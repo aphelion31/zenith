@@ -19,7 +19,7 @@ use axum::{
     body::Bytes,
     extract::{
         Path, Query, State,
-        ws::{Message, WebSocket, WebSocketUpgrade},
+        ws::{Message, WebSocket, WebSocketUpgrade, rejection::WebSocketUpgradeRejection},
     },
     http::{HeaderMap, StatusCode, header},
     response::Response,
@@ -69,13 +69,29 @@ pub fn router() -> Router<AppState> {
     };
     Router::new()
         .route("/api/live/ws", get(connect))
-        .route("/api/live/push/{stream}", post(push))
+        .route("/api/live/push/{stream}", post(push).get(push_socket))
         .route("/api/live/publish", post(publish))
         .route("/api/live/list", get(listed))
         .layer(Extension(hub))
 }
 
 impl Hub {
+    /// One of the allowed connections and the largest message it may send.
+    async fn admit(&self, pool: &PgPool) -> Result<(Slot, usize), Error> {
+        let limit = number(pool, "live.max_connections", DEFAULT_CONNECTIONS).await?;
+        if limit == 0 {
+            return Err(Error::new(StatusCode::NOT_FOUND, "Live is switched off"));
+        }
+        let slot = Slot(self.open.clone());
+        if self.open.fetch_add(1, Ordering::SeqCst) >= limit {
+            return Err(Error::new(StatusCode::TOO_MANY_REQUESTS, "Too many live connections"));
+        }
+        Ok((
+            slot,
+            number(pool, "live.message_size_limit", DEFAULT_MESSAGE_BYTES).await?,
+        ))
+    }
+
     /// Starts relaying database notifications, once, on a connection of its own.
     async fn listen(&self, pool: &PgPool) -> Result<(), Error> {
         self.listening
@@ -120,6 +136,22 @@ struct Viewer {
 }
 
 impl Viewer {
+    fn new(pool: PgPool, me: Session, headers: &HeaderMap) -> Self {
+        // The session already accepted the token, this only remembers which one it was.
+        let token = headers
+            .get(header::AUTHORIZATION)
+            .and_then(|value| value.to_str().ok()?.split_once(' '))
+            .filter(|(scheme, _)| scheme.eq_ignore_ascii_case("bearer"))
+            .map(|(_, token)| session::token_hash(token.trim()));
+        Self {
+            pool,
+            org_id: me.org_id,
+            account_id: me.account_id,
+            is_admin: me.is_admin,
+            token,
+        }
+    }
+
     /// The org role the viewer has now, or nothing once they may no longer be here.
     async fn role(&self) -> Option<String> {
         sqlx::query_scalar(
@@ -192,29 +224,9 @@ async fn connect(
     headers: HeaderMap,
     upgrade: WebSocketUpgrade,
 ) -> Result<Response, Error> {
-    let limit = number(&pool, "live.max_connections", DEFAULT_CONNECTIONS).await?;
-    if limit == 0 {
-        return Err(Error::new(StatusCode::NOT_FOUND, "Live is switched off"));
-    }
-    let slot = Slot(hub.open.clone());
-    if hub.open.fetch_add(1, Ordering::SeqCst) >= limit {
-        return Err(Error::new(StatusCode::TOO_MANY_REQUESTS, "Too many live connections"));
-    }
-    let bytes = number(&pool, "live.message_size_limit", DEFAULT_MESSAGE_BYTES).await?;
+    let (slot, bytes) = hub.admit(&pool).await?;
     hub.listen(&pool).await?;
-    // The session already accepted the token, this only remembers which one it was.
-    let token = headers
-        .get(header::AUTHORIZATION)
-        .and_then(|value| value.to_str().ok()?.split_once(' '))
-        .filter(|(scheme, _)| scheme.eq_ignore_ascii_case("bearer"))
-        .map(|(_, token)| session::token_hash(token.trim()));
-    let viewer = Viewer {
-        pool,
-        org_id: me.org_id,
-        account_id: me.account_id,
-        is_admin: me.is_admin,
-        token,
-    };
+    let viewer = Viewer::new(pool, me, &headers);
     let queue = number(&viewer.pool, "live.client_queue_max_size", DEFAULT_QUEUE_BYTES).await?;
     let events = hub.events.subscribe();
     Ok(upgrade
@@ -536,27 +548,74 @@ async fn push(
     if body.len() > number(&pool, "live.message_size_limit", DEFAULT_MESSAGE_BYTES).await? {
         return Err(Error::new(StatusCode::PAYLOAD_TOO_LARGE, "Message too large"));
     }
-    let wide = match asked.get("gf_live_frame_format").map(String::as_str) {
-        None | Some("" | "labels_column") => false,
-        Some("wide") => true,
-        Some(_) => return Err(Error::new(StatusCode::BAD_REQUEST, "Unsupported frame format")),
-    };
-    let data = serde_json::from_slice(&body).unwrap_or_else(|_| Value::from(String::from_utf8_lossy(&body)));
-    let now = chrono::Utc::now().timestamp_millis();
-    let frames = data.as_str().and_then(|text| lines::frames(text, now, wide));
-    let whole = (format!("stream/{stream}"), data);
-    let measured = frames.into_iter().flatten();
-    let measured = measured.map(|(name, frame)| (format!("stream/{stream}/{name}"), frame));
-    for (channel, data) in std::iter::once(whole).chain(measured) {
-        remember(me.org_id, &channel, &data);
-        // Nobody listening is not an error.
-        let _ = hub.events.send(Event {
-            org_id: me.org_id,
-            channel,
-            data,
-        });
-    }
+    hub.publish_body(me.org_id, &stream, wide_frames(&asked)?, &body);
     Ok(Json(json!({ "message": "Published" })))
+}
+
+fn wide_frames(asked: &HashMap<String, String>) -> Result<bool, Error> {
+    match asked.get("gf_live_frame_format").map(String::as_str) {
+        None | Some("" | "labels_column") => Ok(false),
+        Some("wide") => Ok(true),
+        Some(_) => Err(Error::new(StatusCode::BAD_REQUEST, "Unsupported frame format")),
+    }
+}
+
+/// The same push over a socket, one body to a message, the way Telegraf's websocket output sends.
+async fn push_socket(
+    me: Session,
+    State(pool): State<PgPool>,
+    Extension(hub): Extension<Hub>,
+    Path(stream): Path<String>,
+    Query(asked): Query<HashMap<String, String>>,
+    headers: HeaderMap,
+    upgrade: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
+) -> Result<Response, Error> {
+    me.require_editor()?;
+    if !valid_stream(&stream) {
+        return Err(Error::new(
+            StatusCode::BAD_REQUEST,
+            "A stream name is 1 to 64 letters, digits, - or _",
+        ));
+    }
+    // Asked after the role, so that a plain request is told who may, not how.
+    let upgrade = upgrade.map_err(|refused| Error::new(refused.status(), "A WebSocket is expected"))?;
+    let wide = wide_frames(&asked)?;
+    let (slot, bytes) = hub.admit(&pool).await?;
+    let viewer = Viewer::new(pool, me, &headers);
+    Ok(upgrade
+        .max_message_size(bytes)
+        .on_upgrade(move |mut socket| async move {
+            let _slot = slot;
+            while let Some(Ok(message)) = socket.recv().await {
+                let body = match &message {
+                    Message::Text(text) => text.as_bytes(),
+                    Message::Binary(body) => body,
+                    Message::Close(_) => break,
+                    _ => continue,
+                };
+                // The right to write is asked again, a socket outlives a role or a token.
+                if !matches!(viewer.role().await.as_deref(), Some("Editor" | "Admin")) {
+                    break;
+                }
+                hub.publish_body(viewer.org_id, &stream, wide, body);
+            }
+        }))
+}
+
+impl Hub {
+    fn publish_body(&self, org_id: i64, stream: &str, wide: bool, body: &[u8]) {
+        let data = serde_json::from_slice(body).unwrap_or_else(|_| Value::from(String::from_utf8_lossy(body)));
+        let now = chrono::Utc::now().timestamp_millis();
+        let frames = data.as_str().and_then(|text| lines::frames(text, now, wide));
+        let whole = (format!("stream/{stream}"), data);
+        let measured = frames.into_iter().flatten();
+        let measured = measured.map(|(name, frame)| (format!("stream/{stream}/{name}"), frame));
+        for (channel, data) in std::iter::once(whole).chain(measured) {
+            remember(org_id, &channel, &data);
+            // Nobody listening is not an error.
+            let _ = self.events.send(Event { org_id, channel, data });
+        }
+    }
 }
 
 #[cfg(test)]
@@ -789,6 +848,36 @@ mod tests {
         socket.send(tungstenite::Message::text(later)).await.unwrap();
         let joined = reply(&mut socket).await;
         assert_eq!(joined["subscribe"]["data"]["schema"]["name"], "other", "{joined}");
+    }
+
+    #[sqlx::test]
+    async fn line_protocol_is_taken_over_a_socket_from_editors_only(pool: PgPool) {
+        use tungstenite::client::IntoClientRequest as _;
+        viewer(&pool).await;
+        let server = Server::start(&pool).await;
+        let push = |role: &str, origin: Option<&'static str>| {
+            let url = format!("ws://{}/api/live/push/socket", server.address);
+            let mut request = url.into_client_request().unwrap();
+            request.headers_mut().insert(sso::HEADER, ticket(role).parse().unwrap());
+            if let Some(origin) = origin {
+                request.headers_mut().insert("origin", origin.parse().unwrap());
+            }
+            connect_async(request)
+        };
+        assert!(push("user", None).await.is_err());
+        assert!(push("superadmin", Some("https://elsewhere.example")).await.is_err());
+        let mut socket = push("superadmin", None).await.unwrap().0;
+        let line = tungstenite::Message::text("load one=0.5 1000000000");
+        socket.send(line).await.unwrap();
+        let mut frames = Vec::new();
+        for _ in 0..100 {
+            frames = recent(1, "stream/socket/load");
+            if !frames.is_empty() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert_eq!(frames[0].1["data"]["values"], json!([[""], [1000], [0.5]]));
     }
 
     #[sqlx::test]

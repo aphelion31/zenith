@@ -352,6 +352,24 @@ async fn a_github_repository_shows_documents_branches_history_and_deletes_by_pul
     assert_eq!(preview["ref"], "side", "{preview}");
     assert_eq!(preview["resource"]["dryRun"]["spec"]["title"], "Side", "{preview}");
 
+    // A branch is no way round the folder's list.
+    let (status, team) = call(&pool, "POST", "/api/teams", ADMIN, Some(json!({ "name": "others" }))).await;
+    assert_eq!(status, 200, "{team}");
+    let others = json!({ "items": [{ "teamId": team["teamId"], "permission": 2 }] });
+    let (status, set) = call(
+        &pool,
+        "POST",
+        "/api/folders/hub-team/permissions",
+        ADMIN,
+        Some(others.clone()),
+    )
+    .await;
+    assert_eq!(status, 200, "{set}");
+    let (status, set) = call(&pool, "POST", "/api/folders/demo/permissions", ADMIN, Some(others)).await;
+    assert_eq!(status, 200, "{set}");
+    let branch = format!("{BASE}/repositories/demo/files/team/a.json?ref=side");
+    assert_eq!(call(&pool, "GET", &branch, Some("user"), None).await.0, 403);
+
     let (_, history) = ask(&pool, "GET", "/repositories/demo/history/team/a.json", None).await;
     assert_eq!(history["items"][0]["message"], "First line", "{history}");
     assert_eq!(history["items"][0]["authors"][0]["name"], "Ada", "{history}");
@@ -421,6 +439,33 @@ async fn folder_permissions_say_who_reads_and_writes_repository_files(pool: PgPo
     assert_eq!(user("GET", &file, None).await, 200);
     assert_eq!(user("PUT", &file, Some(save.clone())).await, 403);
     assert_eq!(user("DELETE", &file, None).await, 403);
+    // Left out of the list altogether, an Editor neither reads nor writes, on any branch.
+    let (status, team) = call(&pool, "POST", "/api/teams", ADMIN, Some(json!({ "name": "others" }))).await;
+    assert_eq!(status, 200, "{team}");
+    let others = json!({ "items": [{ "teamId": team["teamId"], "permission": 2 }] });
+    let (status, set) = call(&pool, "POST", "/api/folders/demo/permissions", ADMIN, Some(others)).await;
+    assert_eq!(status, 200, "{set}");
+    let branch = format!("{file}?ref=drop");
+    assert_eq!(user("GET", &file, None).await, 403);
+    assert_eq!(
+        user("GET", &format!("{BASE}/repositories/demo/history/a.json"), None).await,
+        403
+    );
+    assert_eq!(user("PUT", &file, Some(save.clone())).await, 403);
+    assert_eq!(user("PUT", &branch, Some(save.clone())).await, 403);
+    assert_eq!(user("DELETE", &file, None).await, 403);
+    assert_eq!(user("DELETE", &branch, None).await, 403);
+    let (_, listed) = call(
+        &pool,
+        "GET",
+        &format!("{BASE}/repositories/demo/files/"),
+        Some("user"),
+        None,
+    )
+    .await;
+    assert_eq!(listed["items"], json!([]), "{listed}");
+    assert!(root.join("repositories/boards/a.json").exists());
+
     let edit = json!({ "items": [{ "role": "Editor", "permission": 2 }] });
     let (status, set) = call(&pool, "POST", "/api/folders/demo/permissions", ADMIN, Some(edit)).await;
     assert_eq!(status, 200, "{set}");
