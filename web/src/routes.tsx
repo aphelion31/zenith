@@ -31,6 +31,11 @@ export function getZenithRoutes(): RouteDescriptor[] {
       ),
     },
     {
+      path: '/admin/roles',
+      roles: orgAdmin,
+      component: SafeDynamicImport(() => import(/* webpackChunkName: "ZenithRoles" */ './roles/RolesPage')),
+    },
+    {
       path: '/admin/secrets',
       roles: orgAdmin,
       component: SafeDynamicImport(() => import(/* webpackChunkName: "ZenithSecrets" */ './secrets/SecretsPage')),
