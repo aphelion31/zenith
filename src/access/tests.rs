@@ -1484,6 +1484,11 @@ async fn deleting_a_group_and_replacing_one_ask_for_their_own_actions(pool: PgPo
     let save = "/api/ruler/grafana/api/v1/rules/b";
     let body = json!({ "name": "g", "interval": "1m", "rules": [] });
     assert_eq!(status(&pool, "POST", save, USER, body).await, 403);
+    // The rules were made through provisioning, which locks them against the ruler.
+    sqlx::query("DELETE FROM alert_provenance")
+        .execute(&pool)
+        .await
+        .unwrap();
     let group = "/api/ruler/grafana/api/v1/rules/b/g";
     assert_eq!(status(&pool, "DELETE", group, USER, Value::Null).await, 202);
 }

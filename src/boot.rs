@@ -159,22 +159,31 @@ pub(crate) fn builtin_plugin_ids() -> Vec<String> {
     ids.map(str::to_owned).collect()
 }
 
-async fn plugins(_me: Session, Query(query): Query<std::collections::HashMap<String, String>>) -> Json<Value> {
+async fn plugins(
+    me: Session,
+    State(pool): State<PgPool>,
+    Query(query): Query<std::collections::HashMap<String, String>>,
+) -> Result<Json<Value>, Error> {
     let kind = query.get("type").map(String::as_str).unwrap_or_default();
-    Json(json!(
-        installed_plugins()
-            .into_iter()
-            .filter(|p| kind.is_empty() || p["type"] == kind)
-            .collect::<Vec<_>>()
-    ))
+    let mut all = installed_plugins();
+    all.extend(crate::plugins::catalog::installed(&pool, &crate::plugins::policy(), me.org_id).await?);
+    all.retain(|p| kind.is_empty() || p["type"] == kind);
+    Ok(Json(all.into()))
 }
 
-async fn plugin_settings(_me: Session, Path(id): Path<String>) -> Result<Json<Value>, Error> {
-    installed_plugins()
-        .into_iter()
-        .find(|plugin| plugin["id"] == id)
+async fn plugin_settings(
+    me: Session,
+    State(pool): State<PgPool>,
+    Extension(key): Extension<Key>,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, Error> {
+    if let Some(plugin) = installed_plugins().into_iter().find(|plugin| plugin["id"] == id) {
+        return Ok(Json(plugin));
+    }
+    let policy = crate::plugins::policy();
+    crate::plugins::catalog::settings(&pool, &policy, me.org_id, &id, &key)
+        .await
         .map(Json)
-        .ok_or(Error::new(axum::http::StatusCode::NOT_FOUND, "Plugin not found"))
 }
 
 fn base_path(value: &str) -> &str {
@@ -358,7 +367,13 @@ pub(crate) async fn grafana_pages(State(state): State<AppState>, request: Reques
 
 async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error> {
     let Json(sources) = data::list(me.clone(), State(pool.clone()), Extension(key.clone())).await?;
-    let plugins = installed_plugins();
+    let mut plugins = installed_plugins();
+    plugins.extend(crate::plugins::catalog::installed(pool, &crate::plugins::policy(), me.org_id).await?);
+    let apps: Map<String, Value> = plugins
+        .iter()
+        .filter(|p| p["type"] == "app" && p["enabled"] == true)
+        .filter_map(|p| Some((p["id"].as_str()?.to_owned(), crate::plugins::catalog::app_config(p))))
+        .collect();
     let mut datasources = Map::new();
     let mut default = String::new();
     for source in sources.as_array().into_iter().flatten() {
@@ -420,7 +435,7 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
     let mut result = json!({
         "appSubUrl":prefix, "defaultDatasourceManageAlertsUiToggle":manage.as_deref() != Some("false"), "appUrl":format!("{prefix}/"), "windowTitlePrefix":"Zenith - ",
         "buildInfo":{"version":env!("CARGO_PKG_VERSION"),"versionString":env!("CARGO_PKG_VERSION"),"commit":"","commitShort":"","buildstamp":0,"env":"production","edition":"Open Source","latestVersion":"","hasUpdate":false,"hideVersion":false},
-        "datasources":datasources,"defaultDatasource":default,"panels":plugins.into_iter().filter(|p| p["type"] == "panel").filter_map(|p| Some((p["id"].as_str()?.to_owned(),p))).collect::<Map<String,Value>>(),"apps":{},"auth":{"basicAuthStrongPasswordPolicy":false,"disableLogin":true,"disableSignoutMenu":true},"oauth":{},
+        "datasources":datasources,"defaultDatasource":default,"panels":plugins.into_iter().filter(|p| p["type"] == "panel").filter_map(|p| Some((p["id"].as_str()?.to_owned(),p))).collect::<Map<String,Value>>(),"apps":apps,"auth":{"basicAuthStrongPasswordPolicy":false,"disableLogin":true,"disableSignoutMenu":true},"oauth":{},
         "featureToggles":feature_toggles(),"unifiedAlertingEnabled":true,"unifiedAlerting":{"minInterval":"10s"},"licenseInfo":{"edition":"Open Source","enabledFeatures":{},"expiry":0,"licenseUrl":"","stateInfo":""},"exploreEnabled":true,"queryHistoryEnabled":true,
         "profileEnabled":true,"newsFeedEnabled":false,"helpEnabled":false,"pluginAdminEnabled":false,
         "pluginCatalogURL":"","pluginsCDNBaseURL":"","feedbackLinksEnabled":false,"liveEnabled":false,
@@ -753,6 +768,11 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
             "gf-glue",
             "/datasources/correlations"
         )]);
+        if superadmin {
+            let mut children = vec![node("plugins", "Plugins", "plug", "/plugins")];
+            children.extend(plugin_data["children"].as_array().cloned().unwrap_or_default());
+            plugin_data["children"] = children.into();
+        }
         let mut sections = vec![general, plugin_data, access];
         if superadmin {
             sections.push(node(
@@ -863,8 +883,23 @@ pub(crate) async fn bootdata(me: Session, State(pool): State<PgPool>) -> Result<
         "timezone":setting("timezone","browser"),"weekStart":setting("weekStart","monday"),
         "language":locale,"locale":locale,"gravatarUrl":avatar,"permissions":permissions,"analytics":{},"authenticatedBy":"Orbit"});
     let settings = settings(&pool, &me, &key).await?;
+    let installed = crate::plugins::catalog::installed(&pool, &crate::plugins::policy(), me.org_id).await?;
     let prefix = settings["appSubUrl"].as_str().unwrap_or_default();
-    let nav = navigation(prefix, &me.org_role, me.is_admin, &me.name, org_name);
+    let mut nav = navigation(prefix, &me.org_role, me.is_admin, &me.name, org_name);
+    // An app an org turned on gets its entry, which also gives its pages their route.
+    let apps = settings["apps"].as_object().into_iter().flatten();
+    for (id, _) in apps {
+        let name = installed
+            .iter()
+            .find(|plugin| plugin["id"] == id.as_str())
+            .and_then(|plugin| plugin["name"].as_str())
+            .unwrap_or(id);
+        let entry = json!({ "id": format!("plugin-page-{id}"), "text": name, "icon": "apps",
+            "url": format!("{prefix}/a/{id}"), "pluginId": id });
+        if let Some(nav) = nav.as_array_mut() {
+            nav.push(entry);
+        }
+    }
     let assets = assets(prefix)?;
     Ok(Json(
         json!({"user":user,"settings":settings,"navTree":nav,"assets":assets}),
