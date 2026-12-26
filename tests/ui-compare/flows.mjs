@@ -1,6 +1,5 @@
 // Runs the same user flows on the reference and on Zenith, each checked through the API.
-// A flow that passes on the reference and fails on Zenith fails the run. A flow that
-// also fails on the reference has a wrong script, and the report says so.
+// Any failed flow fails the run. One that also fails on the reference has a wrong script.
 import { chromium } from 'playwright';
 import { mkdir, writeFile, appendFile } from 'node:fs/promises';
 
@@ -208,4 +207,5 @@ const report = ['| Flow | Reference | Zenith |', '| --- | --- | --- |',
 await writeFile(`${output}/flows.json`, JSON.stringify(results, null, 2));
 await writeFile(`${output}/flows.md`, report);
 if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, report);
-if (results.some((r) => r.outcome[0] === 'pass' && r.outcome[1] !== 'pass')) process.exitCode = 1;
+// A failure on the reference is a broken script, which proves nothing about Zenith.
+if (results.some((r) => r.outcome.some((outcome) => outcome !== 'pass'))) process.exitCode = 1;
