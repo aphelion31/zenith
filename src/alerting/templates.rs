@@ -745,7 +745,7 @@ pub async fn save(
     Path(name): Path<String>,
     Json(new): Json<Content>,
 ) -> Result<(StatusCode, Json<Value>), Error> {
-    me.require_editor()?;
+    crate::access::editor_or(&me, &pool, "alert.notifications:write").await?;
     if name.trim().is_empty() || parse(&new.template, &mut HashMap::new()).is_err() {
         return Err(Error::new(StatusCode::BAD_REQUEST, "The template cannot be parsed"));
     }
@@ -800,7 +800,7 @@ pub async fn remove(
     Path(name): Path<String>,
     Query(expected): Query<Expected>,
 ) -> Result<StatusCode, Error> {
-    me.require_editor()?;
+    crate::access::editor_or(&me, &pool, "alert.notifications:write").await?;
     if !expected.version.is_empty() {
         let old = body_of(&pool, me.org_id, &name).await?.ok_or(NOT_FOUND)?;
         if view(&name, &old)["version"] != expected.version {

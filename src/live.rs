@@ -40,6 +40,7 @@ use crate::{AppState, error::Error, session, session::Session};
 
 mod lines;
 mod plugin;
+pub mod relay;
 
 const DEFAULT_CONNECTIONS: usize = 100;
 const DEFAULT_QUEUE_BYTES: usize = 4 * 1024 * 1024;
@@ -60,13 +61,19 @@ struct Hub {
     events: broadcast::Sender<Event>,
     listening: Arc<OnceCell<()>>,
     open: Arc<AtomicUsize>,
+    /// Where pushed messages go instead, when servers share them through Redis or NATS.
+    relay: Option<mpsc::Sender<String>>,
 }
 
 pub fn router() -> Router<AppState> {
+    let events = broadcast::channel(256).0;
+    let relayed = events.clone();
+    let relay = relay::configured().map(|config| relay::start(config, move |body| deliver(&relayed, body)));
     let hub = Hub {
-        events: broadcast::channel(256).0,
+        events,
         listening: Arc::default(),
         open: Arc::default(),
+        relay,
     };
     Router::new()
         .route("/api/live/ws", get(connect))
@@ -623,6 +630,26 @@ async fn push_socket(
         }))
 }
 
+/// Keeps a pushed message and hands it to the sockets of this server.
+fn hand_out(events: &broadcast::Sender<Event>, event: Event) {
+    remember(event.org_id, &event.channel, &event.data);
+    // Nobody listening is not an error.
+    let _ = events.send(event);
+}
+
+/// A message another server, or this one, put on the relay.
+fn deliver(events: &broadcast::Sender<Event>, body: &[u8]) {
+    let Ok(mut message) = serde_json::from_slice::<Value>(body) else {
+        return;
+    };
+    let data = message["data"].take();
+    let (Some(org_id), Some(channel)) = (message["org"].as_i64(), message["channel"].as_str()) else {
+        return;
+    };
+    let channel = channel.to_owned();
+    hand_out(events, Event { org_id, channel, data });
+}
+
 impl Hub {
     fn publish_body(&self, org_id: i64, stream: &str, wide: bool, body: &[u8]) {
         let data = serde_json::from_slice(body).unwrap_or_else(|_| Value::from(String::from_utf8_lossy(body)));
@@ -632,9 +659,15 @@ impl Hub {
         let measured = frames.into_iter().flatten();
         let measured = measured.map(|(name, frame)| (format!("stream/{stream}/{name}"), frame));
         for (channel, data) in std::iter::once(whole).chain(measured) {
-            remember(org_id, &channel, &data);
-            // Nobody listening is not an error.
-            let _ = self.events.send(Event { org_id, channel, data });
+            // Every server, this one too, gets it back from the engine.
+            if let Some(relay) = &self.relay {
+                let message = json!({ "org": org_id, "channel": channel, "data": data });
+                if relay.try_send(message.to_string()).is_err() {
+                    tracing::warn!("a live message was dropped, the relay is behind");
+                }
+                continue;
+            }
+            hand_out(&self.events, Event { org_id, channel, data });
         }
     }
 }

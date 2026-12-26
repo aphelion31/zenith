@@ -208,6 +208,23 @@
       "add-object": "Tambah objek",
       "no-objects": "Belum ada objek",
       "version": "Versi"
+    },
+    "roles": {
+      "about": "Peran kustom menambah hak bagi pengguna, akun layanan, dan tim.",
+      "add": "Tambah peran",
+      "assign": "Tetapkan",
+      "custom": "Peran kustom",
+      "description": "Deskripsi",
+      "display-name": "Nama tampilan",
+      "failed": "Peran tidak dapat dimuat",
+      "holders": "Pemegang peran ini",
+      "lines": "Izin, satu per baris: aksi lalu cakupan",
+      "name": "Nama",
+      "none": "Belum ada peran kustom",
+      "permissions": "Izin",
+      "service-accounts": "Akun layanan",
+      "teams": "Tim",
+      "users": "Pengguna"
     }
   }
 }
