@@ -52,6 +52,7 @@ POST	/api/admin/provisioning/access-control/reload	server	provisioning:reload
 POST	/api/admin/provisioning/alerting/reload	server	provisioning:reload
 POST	/api/admin/provisioning/dashboards/reload	server	provisioning:reload
 POST	/api/admin/provisioning/datasources/reload	server	provisioning:reload
+POST	/api/admin/provisioning/plugins/reload	server	provisioning:reload
 GET	/api/admin/settings	server	settings:read
 GET	/api/admin/stats	server	server.stats:read
 POST	/api/admin/users	server	users:create
