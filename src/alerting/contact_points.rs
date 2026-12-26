@@ -1,5 +1,7 @@
 //! Contact points over the provisioning API. Credentials are sealed at rest and never sent back.
 
+use std::collections::BTreeMap;
+
 use axum::{
     Json, Router,
     extract::{Path, Query, State},
@@ -10,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use sqlx::PgPool;
 
-use super::send;
+use super::{notification::Notification, send};
 use crate::{
     AppState,
     data::{Key, Secrets},
@@ -382,6 +384,229 @@ pub async fn remove(me: Session, State(pool): State<PgPool>, Path(uid): Path<Str
         .execute(&pool)
         .await?;
     Ok(StatusCode::ACCEPTED)
+}
+
+/// The integrations of every receiver by name, as the pages of the frontend read them: a credential
+/// is left out of `settings` and only named in `secureFields`.
+pub async fn receivers(pool: &PgPool, org_id: i64) -> Result<BTreeMap<String, Vec<Value>>, Error> {
+    let key = Key::from_env();
+    let mut found: BTreeMap<String, Vec<Value>> = BTreeMap::new();
+    for row in rows(pool, org_id).await? {
+        let mut settings = row.settings.as_object().cloned().unwrap_or_default();
+        let secrets = row.secrets(&key, org_id)?.into_keys();
+        let mut secure = Map::new();
+        for name in secrets.filter(|name| !name.ends_with(crate::secure::MARK)) {
+            // The catalogue of the frontend nests OAuth 2 as the public API does.
+            let name = match name.starts_with("oauth2.") {
+                true => format!("http_config.{name}"),
+                false => name,
+            };
+            secure.insert(name, json!(true));
+        }
+        // Whatever is a credential today stays out, however it was stored.
+        for name in send::secret_settings(&row.kind) {
+            settings.remove(*name);
+        }
+        if let Some(oauth) = settings.remove("oauth2") {
+            settings.insert("http_config".into(), json!({ "oauth2": oauth }));
+        }
+        found.entry(row.name).or_default().push(json!({
+            "uid": row.uid, "type": row.kind, "version": "v1", "disableResolveMessage": row.disable_resolve,
+            "settings": settings, "secureFields": secure,
+        }));
+    }
+    Ok(found)
+}
+
+/// One integration of a receiver as the frontend writes it.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Integration {
+    #[serde(default)]
+    uid: String,
+    #[serde(rename = "type")]
+    kind: String,
+    #[serde(default)]
+    settings: Map<String, Value>,
+    /// The stored credentials to keep.
+    #[serde(default)]
+    secure_fields: BTreeMap<String, bool>,
+    #[serde(default)]
+    disable_resolve_message: bool,
+}
+
+impl Integration {
+    fn point(self, uid: String, name: &str) -> ContactPoint {
+        let mut settings = self.settings;
+        for (field, kept) in self.secure_fields {
+            if kept {
+                settings.entry(field).or_insert_with(|| json!(REDACTED));
+            }
+        }
+        ContactPoint {
+            uid,
+            name: name.to_owned(),
+            kind: self.kind,
+            settings,
+            disable_resolve_message: self.disable_resolve_message,
+        }
+    }
+}
+
+/// The plain settings and credentials to store or send with, given what is stored already.
+async fn prepare(
+    me: &Session,
+    pool: &PgPool,
+    old: Option<&Row>,
+    point: &ContactPoint,
+) -> Result<(Map<String, Value>, Secrets), Error> {
+    allowed(pool, &point.kind).await?;
+    let same = old.filter(|old| old.kind == point.kind);
+    let stored = match same {
+        Some(old) => old.secrets(&Key::from_env(), me.org_id)?,
+        None => Secrets::new(),
+    };
+    let old_plain = old
+        .and_then(|old| old.settings.as_object().cloned())
+        .unwrap_or_default();
+    let (plain, mut secrets) = split(point, &old_plain, &stored)?;
+    crate::secure::refer(pool, me, &stored, &mut secrets).await?;
+    Ok((plain, secrets))
+}
+
+/// Whether a policy or a rule sends to this name.
+async fn routed(pool: &PgPool, org_id: i64, name: &str) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM notification_policy WHERE org_id = $1 AND jsonb_path_exists(
+                 tree, '$.**.receiver ? (@ == $name)', jsonb_build_object('name', $2::text)))
+             OR EXISTS (SELECT 1 FROM policy_tree WHERE org_id = $1 AND jsonb_path_exists(
+                 tree, '$.**.receiver ? (@ == $name)', jsonb_build_object('name', $2::text)))
+             OR EXISTS (SELECT 1 FROM alert_rule WHERE org_id = $1
+                 AND spec -> 'notification_settings' ->> 'receiver' = $2)",
+    )
+    .bind(org_id)
+    .bind(name)
+    .fetch_one(pool)
+    .await
+}
+
+/// Creates the receiver `title`, or replaces the one called `old`, all integrations at once. A new
+/// title is followed by the policies and rules that send to the old one.
+pub async fn save_receiver(
+    me: &Session,
+    pool: &PgPool,
+    old: Option<&str>,
+    title: &str,
+    integrations: Vec<Integration>,
+) -> Result<(), Error> {
+    me.require_editor()?;
+    let all = rows(pool, me.org_id).await?;
+    let before: Vec<&Row> = all.iter().filter(|row| Some(row.name.as_str()) == old).collect();
+    if old.is_some() && before.is_empty() {
+        return Err(NOT_FOUND);
+    }
+    if old != Some(title) && all.iter().any(|row| row.name == title) {
+        return Err(Error::new(StatusCode::CONFLICT, "A contact point of this name exists"));
+    }
+    if integrations.is_empty() {
+        return Err(Error::new(
+            StatusCode::BAD_REQUEST,
+            "A contact point needs an integration",
+        ));
+    }
+    let mut made = Vec::new();
+    for one in integrations {
+        let was = before.iter().find(|row| row.uid == one.uid).copied();
+        // An unknown uid is not taken over, it could be that of another receiver.
+        let uid = match was {
+            Some(row) => row.uid.clone(),
+            None => {
+                sqlx::query_scalar("SELECT replace(gen_random_uuid()::text, '-', '')")
+                    .fetch_one(pool)
+                    .await?
+            }
+        };
+        let point = one.point(uid, title);
+        let (plain, secrets) = prepare(me, pool, was, &point).await?;
+        let sealed = Key::from_env().seal(&owner(me.org_id, &point.uid), &secrets)?;
+        made.push((point, plain, sealed));
+    }
+
+    let mut tx = pool.begin().await?;
+    sqlx::query("DELETE FROM contact_point WHERE org_id = $1 AND name = $2")
+        .bind(me.org_id)
+        .bind(old)
+        .execute(&mut *tx)
+        .await?;
+    for (point, plain, sealed) in made {
+        sqlx::query(
+            "INSERT INTO contact_point (org_id, uid, name, kind, settings, secrets, disable_resolve)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)",
+        )
+        .bind(me.org_id)
+        .bind(&point.uid)
+        .bind(title)
+        .bind(&point.kind)
+        .bind(Value::Object(plain))
+        .bind(sealed)
+        .bind(point.disable_resolve_message)
+        .execute(&mut *tx)
+        .await?;
+    }
+    if let Some(old) = old.filter(|old| *old != title) {
+        super::policies::rewrite(&mut tx, me.org_id, |policy| {
+            if policy.receiver == old {
+                policy.receiver = title.to_owned();
+            }
+        })
+        .await?;
+        sqlx::query(
+            "UPDATE alert_rule SET spec = jsonb_set(spec, '{notification_settings,receiver}', to_jsonb($3::text))
+             WHERE org_id = $1 AND spec -> 'notification_settings' ->> 'receiver' = $2",
+        )
+        .bind(me.org_id)
+        .bind(old)
+        .bind(title)
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
+pub async fn remove_receiver(me: &Session, pool: &PgPool, title: &str) -> Result<(), Error> {
+    me.require_editor()?;
+    if routed(pool, me.org_id, title).await? {
+        return Err(IN_USE);
+    }
+    sqlx::query("DELETE FROM contact_point WHERE org_id = $1 AND name = $2")
+        .bind(me.org_id)
+        .bind(title)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// Sends one test alert through an integration that may not be saved yet. The outer error refuses
+/// the request, the inner one is why it did not arrive.
+pub async fn try_out(
+    me: &Session,
+    pool: &PgPool,
+    receiver: &str,
+    integration: Integration,
+    note: &Notification,
+) -> Result<Result<(), String>, Error> {
+    me.require_editor()?;
+    let was = find(pool, me.org_id, &integration.uid).await.ok();
+    let uid = was.as_ref().map(|row| row.uid.clone()).unwrap_or_default();
+    let point = integration.point(uid, receiver);
+    let (mut settings, secrets) = prepare(me, pool, was.as_ref(), &point).await?;
+    for (name, value) in secrets {
+        if !name.ends_with(crate::secure::MARK) {
+            settings.insert(name, Value::String(value));
+        }
+    }
+    Ok(send::attempt(pool, me.org_id, &point.kind, &settings, note).await)
 }
 
 /// Makes a contact point with one webhook, for tests that need a name to send to.

@@ -1,6 +1,10 @@
 # Every /api route and the least a caller needs for it: open (no session), member (any role of
 # the org), editor, admin (of the org) or server (superadmin). The fourth column is the body that
 # is sent, where an empty object would be refused before the handler asks who calls.
+GET	/api/alert-notifiers	member
+GET	/api/alertmanager/grafana/config/api/v1/alerts	member
+GET	/api/alertmanager/grafana/config/api/v1/receivers	member
+POST	/api/alertmanager/grafana/config/api/v1/templates/test	editor	{"name":"a","template":"x"}
 GET	/api/frontend/settings	member
 GET	/api/plugins	member
 GET	/api/plugins/{id}/settings	member
@@ -174,10 +178,6 @@ GET	/api/git-connections	admin
 POST	/api/git-connections	admin
 DELETE	/api/git-connections/{name}	admin
 GET	/api/git-connections/{name}/authorize	admin
-GET	/api/git-sync	admin
-POST	/api/git-sync	admin
-DELETE	/api/git-sync/{id}	admin
-PUT	/api/git-sync/{id}	admin
 GET	/api/git-sync/{id}/jobs	admin
 POST	/api/git-sync/{id}/jobs	admin
 GET	/api/git-sync/{id}/webhook	open
@@ -274,6 +274,14 @@ DELETE	/api/reports/{id}	admin
 GET	/api/reports/{id}	admin
 PUT	/api/reports/{id}	admin
 GET	/api/ruler/{uid}/api/v1/rules	member
+GET	/api/ruler/grafana/api/v1/rule/{uid}	member
+POST	/api/v1/rule/test/grafana	editor	{}
+GET	/api/ruler/grafana/api/v1/rule/{uid}/versions	member
+GET	/api/ruler/grafana/api/v1/rules	member
+GET	/api/ruler/grafana/api/v1/rules/{namespace}	member
+POST	/api/ruler/grafana/api/v1/rules/{namespace}	editor	{"name":"g","interval":"1m","rules":[]}
+GET	/api/ruler/grafana/api/v1/rules/{namespace}/{group}	member
+DELETE	/api/ruler/grafana/api/v1/rules/{namespace}/{group}	editor
 DELETE	/api/ruler/{uid}/api/v1/rules/{namespace}	editor
 GET	/api/ruler/{uid}/api/v1/rules/{namespace}	member
 POST	/api/ruler/{uid}/api/v1/rules/{namespace}	editor	{"name":"g","rules":[{"alert":"a","expr":"up"}]}

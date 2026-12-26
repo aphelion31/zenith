@@ -1,5 +1,5 @@
 //! What every page of the frontend asks for besides its own data: feature flags, app manifests,
-//! stars, provisioning settings and quota usage.
+//! stars and quota usage.
 //! Dependencies: dashboards::search (stars), session. Main functions: the handlers of `super::router`.
 
 use axum::{
@@ -13,23 +13,20 @@ use sqlx::PgPool;
 use super::{BAD, within};
 use crate::{dashboards::search, error::Error, session::Session};
 
-/// OpenFeature's bulk answer. The boot data switches no feature on, so there is no flag to name.
+/// OpenFeature's bulk answer uses the same defaults as frontend settings.
 pub(super) async fn flags(_me: Session) -> Json<Value> {
-    Json(json!({ "flags": [] }))
+    let flags: Vec<Value> = crate::boot::feature_toggles()
+        .as_object()
+        .unwrap()
+        .iter()
+        .map(|(key, value)| json!({"key": key, "value": value, "reason": "STATIC"}))
+        .collect();
+    Json(json!({ "flags": flags }))
 }
 
 /// Zenith runs no app platform apps.
 pub(super) async fn manifests(_me: Session) -> Json<Value> {
     Json(json!({ "items": [] }))
-}
-
-/// Dashboards are not provisioned from repositories through these addresses.
-pub(super) async fn provisioning(me: Session, Path(namespace): Path<String>) -> Result<Json<Value>, Error> {
-    within(&me, &namespace)?;
-    Ok(Json(
-        json!({ "apiVersion": "provisioning.grafana.app/v0alpha1", "kind": "RepositoryViewList",
-        "metadata": {}, "items": [] }),
-    ))
 }
 
 #[derive(Deserialize)]

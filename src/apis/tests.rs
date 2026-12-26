@@ -317,10 +317,13 @@ async fn folders_are_resources_and_search_lists_them_with_dashboards(pool: PgPoo
 #[sqlx::test]
 async fn every_page_finds_what_it_asks_for_on_the_side(pool: PgPool) {
     let asked = json!({ "context": { "targetingKey": "default", "namespace": "default" } });
-    assert_eq!(
-        ok(&pool, "POST", "/ofrep/v1/evaluate/flags", asked).await["flags"],
-        json!([])
-    );
+    let flags = ok(&pool, "POST", "/ofrep/v1/evaluate/flags", asked).await;
+    let flags = flags["flags"].as_array().unwrap();
+    let defaults = crate::boot::feature_toggles();
+    assert_eq!(flags.len(), defaults.as_object().unwrap().len());
+    for flag in flags {
+        assert_eq!(flag["value"], defaults[flag["key"].as_str().unwrap()]);
+    }
     let found = ok(&pool, "GET", "/apis/discovery/v1alpha2/manifests", Value::Null).await;
     assert_eq!(found["items"], json!([]));
     let settings = "/apis/provisioning.grafana.app/v0alpha1/namespaces/default/settings";

@@ -95,11 +95,42 @@ pub async fn restore(pool: &PgPool, me: &Session, id: i64) -> Result<(), Error> 
 
 async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
     me.require_org_admin()?;
-    let found = saved(&pool, me.org_id).await?;
-    let found = found
-        .into_iter()
-        .map(|one| json!({ "id": one.id, "last_applied": one.saved_at }));
+    let found: Vec<(i64, DateTime<Utc>, Value)> = sqlx::query_as(
+        "SELECT id, saved_at, config FROM alert_configuration_history WHERE org_id = $1 ORDER BY id DESC",
+    )
+    .bind(me.org_id)
+    .fetch_all(&pool)
+    .await?;
+    let found = found.into_iter().map(|(id, at, config)| shown(id, at, &config));
     Ok(Json(found.collect()))
+}
+
+/// A saved state as the frontend compares two of them. Only named fields are copied, so the sealed
+/// credentials of the state stay where they are.
+fn shown(id: i64, at: DateTime<Utc>, config: &Value) -> Value {
+    let rows = |key: &str| config[key].as_array().cloned().unwrap_or_default();
+    let receivers: Vec<Value> = rows("contact_points")
+        .iter()
+        .map(|one| {
+            json!({ "name": one["name"], "grafana_managed_receiver_configs": [{
+                "uid": one["uid"], "name": one["name"], "type": one["kind"],
+                "disableResolveMessage": one["disable_resolve"], "settings": one["settings"] }] })
+        })
+        .collect();
+    let timings: Vec<Value> = rows("mute_timings")
+        .iter()
+        .map(|one| json!({ "name": one["name"], "time_intervals": one["intervals"] }))
+        .collect();
+    let files: serde_json::Map<String, Value> = rows("templates")
+        .iter()
+        .filter_map(|one| Some((one["name"].as_str()?.to_owned(), one["body"].clone())))
+        .collect();
+    json!({
+        "id": id, "last_applied": at, "template_files": files,
+        "alertmanager_config": {
+            "route": config["policy"][0]["tree"], "receivers": receivers, "mute_time_intervals": timings,
+        },
+    })
 }
 
 async fn activate(
