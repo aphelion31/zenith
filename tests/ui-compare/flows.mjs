@@ -79,7 +79,7 @@ const flows = {
     await page.getByRole('button', { name: /Add( a)? permission/i }).click();
     await page.getByRole('combobox', { name: 'Role to add new permission to' }).first().click();
     await page.getByRole('option', { name: 'Team' }).click();
-    await page.getByPlaceholder('Select a team').click();
+    await page.getByTestId('teamPicker').click();
     await page.getByText('Flow team', { exact: true }).last().click();
     await button(page, 'Save').click();
     await until(async () => (await json(page, '/api/access-control/folders/compare-folder'))
