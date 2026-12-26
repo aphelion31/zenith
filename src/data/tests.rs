@@ -1094,6 +1094,19 @@ async fn a_trace_is_looked_up_within_a_time_when_its_source_says_so(pool: PgPool
 }
 
 #[sqlx::test]
+async fn query_meta_identifies_each_requester(pool: PgPool) {
+    let uid = create(&pool, json!({ "name": "Sample", "type": "testdata" })).await;
+    for role in ["user", "superadmin"] {
+        let body = json!({ "from": "1700000000000", "to": "1700000060000", "queries": [{
+            "refId": "A", "datasource": { "uid": uid }, "scenarioId": "query_meta"
+        }] });
+        let (status, out) = call(&pool, "POST", "/api/ds/query", Some(role), Some(body)).await;
+        assert_eq!(status, 200, "{out}");
+        assert_eq!(values(&out, "A"), json!([["username"], ["Ops"]]));
+    }
+}
+
+#[sqlx::test]
 async fn jaeger_and_zipkin_traces(pool: PgPool) {
     let (url, seen) = stub(
         json!({ "data": [{ "traceID": "ab", "processes": { "p1": { "serviceName": "api" } },
