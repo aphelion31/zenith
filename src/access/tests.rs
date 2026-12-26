@@ -1352,3 +1352,38 @@ async fn what_is_not_about_a_taken_action_stays_open_outside_the_api(pool: PgPoo
     let code = status(&pool, "GET", picture, USER, Value::Null).await;
     assert!(code == 403 || code == 404, "{code}");
 }
+
+#[sqlx::test]
+async fn a_permission_on_one_contact_point_changes_that_one_only(pool: PgPool) {
+    let id = viewer(&pool).await;
+    let point = |uid: &str, name: &str| json!({ "uid": uid, "name": name, "type": "webhook", "settings": { "url": "http://127.0.0.1:1" } });
+    let points = "/api/v1/provisioning/contact-points";
+    for name in ["ops", "dev"] {
+        assert_eq!(status(&pool, "POST", points, ROOT, point(name, name)).await, 202);
+    }
+    let ops = "/api/v1/provisioning/contact-points/ops";
+    let dev = "/api/v1/provisioning/contact-points/dev";
+    assert_eq!(status(&pool, "PUT", ops, USER, point("ops", "ops")).await, 403);
+
+    // `ops` in the base64 of the resource name.
+    let permissions = "/api/access-control/receivers/b3Bz";
+    let give = json!({ "permissions": [{ "userId": id, "permission": "Edit" }] });
+    assert_eq!(status(&pool, "POST", permissions, USER, give.clone()).await, 403);
+    root(&pool, "POST", permissions, give).await;
+
+    assert_eq!(status(&pool, "PUT", ops, USER, point("ops", "ops")).await, 202);
+    assert_eq!(status(&pool, "PUT", dev, USER, point("dev", "dev")).await, 403);
+    assert_eq!(status(&pool, "DELETE", dev, USER, Value::Null).await, 403);
+    // No renaming into another one, nor a new one.
+    assert_eq!(status(&pool, "PUT", ops, USER, point("ops", "dev")).await, 403);
+    assert_eq!(status(&pool, "POST", points, USER, point("new", "new")).await, 403);
+    // Editing is not saying who else may.
+    let more = json!({ "permissions": [{ "builtInRole": "Viewer", "permission": "Edit" }] });
+    assert_eq!(status(&pool, "POST", permissions, USER, more).await, 403);
+
+    // A contact point made again under the name starts without them.
+    let gone = status(&pool, "DELETE", ops, ROOT, Value::Null).await;
+    assert!(gone < 300, "{gone}");
+    assert_eq!(status(&pool, "POST", points, ROOT, point("ops", "ops")).await, 202);
+    assert_eq!(status(&pool, "PUT", ops, USER, point("ops", "ops")).await, 403);
+}

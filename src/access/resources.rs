@@ -6,6 +6,7 @@ use axum::{
     extract::{Path, State},
     routing::{get, post},
 };
+use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -216,7 +217,7 @@ async fn own(pool: &PgPool, me: &Session, target: &Target) -> Result<Option<Vec<
             .fetch_all(pool)
             .await?,
         ),
-        Kind::DataSources | Kind::ServiceAccounts => {
+        Kind::DataSources | Kind::ServiceAccounts | Kind::Receivers => {
             let rows: Vec<Grant> = sqlx::query_as(
                 "SELECT permission, builtin, team_id, account_id AS user_id FROM resource_acl
                  WHERE org_id = $1 AND kind = $2 AND resource_id = $3",
@@ -439,7 +440,7 @@ async fn apply(pool: &PgPool, me: &Session, target: Target, changes: Vec<Change>
                     .await?;
             }
         }
-        Kind::DataSources | Kind::ServiceAccounts => {
+        Kind::DataSources | Kind::ServiceAccounts | Kind::Receivers => {
             sqlx::query("DELETE FROM resource_acl WHERE org_id = $1 AND kind = $2 AND resource_id = $3")
                 .bind(me.org_id)
                 .bind(kind.name())
@@ -448,7 +449,7 @@ async fn apply(pool: &PgPool, me: &Session, target: Target, changes: Vec<Change>
                 .await?;
             // An entry for the Admin role changes nothing but keeps an emptied list from
             // falling back to the defaults.
-            if list.is_empty() && kind == Kind::DataSources {
+            if list.is_empty() && matches!(kind, Kind::DataSources | Kind::Receivers) {
                 list.push(Grant::role("Admin", 4));
             }
             for grant in &list {

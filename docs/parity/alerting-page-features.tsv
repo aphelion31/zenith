@@ -98,7 +98,7 @@ setup	Coordinate alert evaluations through Redis	todo	src/alerting/evaluator.rs:
 setup	Coordinate alert evaluations through Memberlist	todo	src/alerting/evaluator.rs::start claims evaluations through PostgreSQL; no Memberlist coordinator exists.
 setup	Enable single-node alert evaluation mode	todo	src/alerting/evaluator.rs::start claims individual rules using PostgreSQL; it has no single-node election mode.
 setup	Assign folder-scoped silence permissions	todo	src/alerting/silences.rs::save requires an organization role; it does not accept folder-scoped silence grants.
-setup	Assign per-contact-point notification permissions	todo	src/alerting/contact_points.rs::create checks organization role; it does not apply per-contact-point grants.
+setup	Assign per-contact-point notification permissions	done	src/access/resources.rs (receivers), src/alerting/contact_points.rs::level; test access::tests::a_permission_on_one_contact_point_changes_that_one_only
 evaluation	Evaluate each alert series independently	done	src/alerting/evaluator.rs::advance; test alerting::evaluator::tests::every_series_has_its_own_state
 evaluation	Apply a recovery threshold before resolving	done	src/alerting/evaluator.rs::advance; test alerting::evaluator::tests::a_firing_series_recovers_only_past_the_recovery_threshold
 evaluation	Record an evaluated result as a metric	done	src/alerting/evaluator.rs::record; test alerting::evaluator::tests::a_recording_rule_stores_its_result_as_a_metric
