@@ -138,6 +138,8 @@ pub struct Rule {
     pub annotations: BTreeMap<String, String>,
     #[serde(default)]
     pub is_paused: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metadata: Option<Value>,
     /// A contact point of the rule's own, used instead of the policies.
     #[serde(default, rename = "notification_settings", skip_serializing_if = "Option::is_none")]
     pub notification_settings: Option<notify::Policy>,
