@@ -949,6 +949,28 @@ mod tests {
         assert_eq!(changed, [host("a")]);
     }
 
+    #[sqlx::test]
+    async fn unreduced_time_series_condition_is_an_evaluation_error(pool: PgPool) {
+        let source = call(
+            &pool,
+            "POST",
+            "/api/datasources",
+            ADMIN,
+            Some(json!({"name":"Test", "type":"testdata", "access":"proxy"})),
+        )
+        .await
+        .1;
+        let uid = source["datasource"]["uid"].as_str().unwrap();
+        let rule: Rule = serde_json::from_value(json!({
+            "uid":"direct", "folderUID":"infra", "ruleGroup":"g", "title":"Direct", "condition":"A",
+            "data":[{"refId":"A", "datasourceUid":uid, "relativeTimeRange":{"from":600,"to":0},
+                "model":{"scenarioId":"csv_metric_values", "stringInput":"1,5"}}]
+        }))
+        .unwrap();
+        let (seen, _) = observe(&pool, 1, &rule, Utc::now(), TIMEOUT).await;
+        assert!(seen.unwrap_err().contains("looks like time series data"));
+    }
+
     #[test]
     fn a_series_that_disappears_resolves_after_two_evaluations() {
         let firing = advance(&BTreeMap::new(), &seen(&[("a", 1.0), ("b", 0.0)]), &POLICY, 10);
