@@ -262,6 +262,24 @@ mod tests {
     }
 
     #[sqlx::test]
+    async fn the_policy_tree_carries_what_its_page_searches_by(pool: PgPool) {
+        let point = json!({ "uid": "a", "name": "ops", "type": "webhook",
+            "settings": { "url": "http://127.0.0.1:9/x" } });
+        let (status, body) = call(&pool, "POST", "/api/v1/provisioning/contact-points", ADMIN, Some(point)).await;
+        assert_eq!(status, 202, "{body}");
+        let tree = json!({ "receiver": "ops",
+            "routes": [{ "receiver": "ops", "object_matchers": [["team", "=", "db"]] }] });
+        let (status, body) = call(&pool, "PUT", "/api/v1/provisioning/policies", ADMIN, Some(tree)).await;
+        assert_eq!(status, 202, "{body}");
+        // The page filters by matcher and contact point over the whole tree.
+        let (status, found) = call(&pool, "GET", CONFIG, Some("user"), None).await;
+        assert_eq!(status, 200, "{found}");
+        let route = &found["alertmanager_config"]["route"]["routes"][0];
+        assert_eq!(route["receiver"], "ops", "{found}");
+        assert_eq!(route["object_matchers"], json!([["team", "=", "db"]]), "{found}");
+    }
+
+    #[sqlx::test]
     async fn the_pages_read_contact_points_without_their_secrets(pool: PgPool) {
         let point = json!({ "uid": "a", "name": "ops", "type": "webhook",
             "settings": { "url": "http://127.0.0.1:9/x", "username": "u", "password": "hunter2" } });

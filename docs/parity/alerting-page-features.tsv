@@ -59,8 +59,8 @@ policies	Continue matching sibling policies	done	src/alerting/routing.rs::Route:
 policies	Group notifications and configure wait and repeat intervals	done	src/alerting/notifier.rs::plan; test alerting::notifier::tests::a_group_waits_then_tells_changes_repeats_and_the_end
 policies	Retry a failed notification	done	src/alerting/notifier.rs::send; test alerting::notifier::tests::a_failed_message_is_tried_again_later
 policies	Send directly to a rule-specific contact point	done	src/alerting/notifier.rs::plan; test alerting::notifier::tests::a_rule_with_its_own_contact_point_skips_the_policies
-policies	Search notification policies	todo	src/ui/alerting/policies.rs::listing renders the tree; it does not accept a policy search term.
-policies	Suppress dependent alerts with inhibition rules	todo	src/alerting/notifier.rs::plan checks silences and timings, but has no source-target inhibition evaluation.
+policies	Search notification policies	done	The policies page filters the tree by matcher and contact point; test alerting::frontend::tests::the_policy_tree_carries_what_its_page_searches_by
+policies	Suppress dependent alerts with inhibition rules	done	src/alerting/inhibitions.rs::apply; test alerting::notifier::tests::an_inhibited_alert_is_not_told_while_its_source_fires
 contacts	Create a contact point with protected credentials	done	src/ui/alerting/contacts.rs::submit; test ui::alerting::tests::contact_points_have_typed_fields_and_never_show_credentials
 contacts	Edit a contact point without exposing its secret	done	src/ui/alerting/contacts.rs::submit; test ui::alerting::tests::contact_points_have_typed_fields_and_never_show_credentials
 contacts	Delete a contact point	done	src/ui/alerting/contacts.rs::delete; test ui::alerting::tests::contact_points_have_typed_fields_and_never_show_credentials
@@ -79,7 +79,7 @@ templates	Create a notification template	done	src/ui/alerting/messages.rs::save;
 templates	List notification templates	done	src/ui/alerting/messages.rs::list; test ui::alerting::tests::templates_are_written_listed_and_removed
 templates	Delete a notification template	done	src/ui/alerting/messages.rs::delete; test ui::alerting::tests::templates_are_written_listed_and_removed
 templates	Render notification templates with labels and conditionals	done	src/alerting/templates.rs::render; test alerting::templates::tests::the_template_language_covers_what_exported_files_use
-templates	Preview a notification template using sample alerts	todo	src/ui/alerting/messages.rs::form and ::save edit text only; neither accepts sample alerts or renders a preview.
+templates	Preview a notification template using sample alerts	done	src/alerting/frontend.rs::preview; test alerting::frontend::tests::a_template_can_be_previewed
 import	Import an alert rule file as paused rules	done	src/ui/alerting/import.rs::import; test ui::alerting::tests::a_rule_file_is_imported_paused_and_mistakes_keep_what_was_typed
 import	Import data-source rules into folders	done	src/ui/alerting/import.rs::import; test ui::alerting::tests::rules_of_a_data_source_are_imported_into_a_folder_per_file
 import	Import Alertmanager receivers, routes and mute times	done	src/ui/alerting/import.rs::alertmanager; test ui::alerting::tests::an_alertmanager_configuration_is_added_next_to_what_exists
