@@ -56,7 +56,7 @@ mod variables;
 
 pub use dashboards::{default_source, panels as board_panels, queries as panel_queries};
 pub(crate) use image::parse as parse_svg;
-pub use image::{Wanted, render as render_image};
+pub use image::{Wanted, render as render_image, render_board};
 pub(crate) use variables::{adhoc as matcher, resolve as resolve_variables};
 
 use std::{

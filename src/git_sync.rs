@@ -10,6 +10,7 @@ use crate::data::egress::Outgoing as _;
 pub(crate) mod connections;
 mod hosts;
 mod jobs;
+mod preview;
 mod provisioning;
 mod sign;
 mod smart;
@@ -18,7 +19,7 @@ mod tree;
 use std::{
     collections::{BTreeMap, HashMap},
     io::Read as _,
-    sync::{LazyLock, Mutex},
+    sync::{Arc, LazyLock, Mutex},
     time::{Duration, Instant},
 };
 
@@ -43,6 +44,7 @@ use crate::{
     provision,
     session::Session,
     sso::Secret,
+    storage::Storage,
 };
 
 const MAX_ARCHIVE: usize = 20 << 20;
@@ -1130,6 +1132,7 @@ async fn hook(
     State(secret): State<Secret>,
     peer: Option<Extension<ConnectInfo<std::net::SocketAddr>>>,
     Path(id): Path<i64>,
+    images: Option<Extension<Arc<Storage>>>,
     headers: HeaderMap,
     body: Bytes,
 ) -> Result<StatusCode, Error> {
@@ -1153,12 +1156,49 @@ async fn hook(
     let mut mac = <Hmac<Sha256>>::new_from_slice(webhook_secret(&secret, id).as_bytes()).map_err(|_| wrong())?;
     mac.update(&body);
     mac.verify_slice(&signed.ok_or_else(wrong)?).map_err(|_| wrong())?;
+    if headers
+        .get("x-github-event")
+        .is_some_and(|event| event == "pull_request")
+    {
+        if let Some(Extension(images)) = images {
+            picture(pool, images, id, &body).await?;
+        }
+        return Ok(StatusCode::ACCEPTED);
+    }
     // The scheduler takes what is due, so a burst of pushes is one read.
     sqlx::query("UPDATE git_sync SET next_run = now() WHERE id = $1")
         .bind(id)
         .execute(&pool)
         .await?;
     Ok(StatusCode::ACCEPTED)
+}
+
+/// Draws a pull request's dashboards after the host has its answer, when the repository asks.
+async fn picture(pool: PgPool, images: Arc<Storage>, id: i64, body: &[u8]) -> Result<(), Error> {
+    let found: Option<Repository> = sqlx::query_as(&format!(
+        "SELECT {COLUMNS} FROM git_sync WHERE id = $1 AND kind = 'github'
+             AND spec->'github'->>'generateDashboardPreviews' = 'true'"
+    ))
+    .bind(id)
+    .fetch_optional(&pool)
+    .await?;
+    let Some(sync) = found else {
+        return Ok(());
+    };
+    let body = serde_json::from_slice(body).unwrap_or(Value::Null);
+    let Some((number, head)) = preview::asked(&body, &sync.branch) else {
+        return Ok(());
+    };
+    tokio::spawn(async move {
+        let done = async {
+            let token = token(&pool, &sync).await?;
+            preview::post(&pool, images, &sync, &token, number, &head).await
+        };
+        if let Err(problem) = done.await {
+            tracing::warn!(%problem, "posting previews on a pull request");
+        }
+    });
+    Ok(())
 }
 
 #[cfg(test)]
@@ -1800,9 +1840,17 @@ mod tests {
             headers.insert("x-hub-signature-256", signature.parse().unwrap());
             headers.insert("x-real-ip", from.parse().unwrap());
             let state = (State(pool.clone()), State(secret.clone()));
-            hook(state.0, state.1, None, Path(id), headers, Bytes::from_static(b"{}"))
-                .await
-                .unwrap_or_else(|error| error.status())
+            hook(
+                state.0,
+                state.1,
+                None,
+                Path(id),
+                None,
+                headers,
+                Bytes::from_static(b"{}"),
+            )
+            .await
+            .unwrap_or_else(|error| error.status())
         };
         assert_eq!(push("sha256=00", "10.0.0.1").await, StatusCode::UNAUTHORIZED);
         assert_eq!(push(&good, "10.0.0.2").await, StatusCode::ACCEPTED);

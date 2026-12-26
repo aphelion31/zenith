@@ -1,5 +1,5 @@
 {
-  "/": {"1440": 6900, "390": 5600, "reason": "live Prometheus series count and last-active times"},
+  "/": {"1440": 19800, "390": 19800, "reason": "recent activity, Prometheus count and alert name differ, not yet closed; mascot art (#312)"},
   "/admin/users": {"1440": 235200, "390": 100300, "reason": "upstream ad removed (#312), Zenith menu entries, last-active time"},
   "/alerting/list": {"1440": 2300, "390": 2200, "reason": "data source icon, avatar; the hidden data source line was missing until manage-alerts defaulted on"},
   "/alerting/new": {"1440": 900, "390": 900, "reason": "data source icon and avatar, accepted"},

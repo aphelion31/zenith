@@ -284,9 +284,17 @@ fn start_html(boot: &Value) -> String {
         .map(|path| format!("<script type=\"module\" src=\"{path}\"></script>"))
         .collect::<String>();
     format!(
-        "<!doctype html><html lang=\"{language}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Zenith</title><base href=\"{prefix}/\"><link rel=\"icon\" href=\"{prefix}/static/zenith-mark.svg\">{links}<link rel=\"stylesheet\" href=\"{theme_path}\"></head><body class=\"theme-{theme}\"><div id=\"reactRoot\"></div><script id=\"zenith-boot\" type=\"application/json\">{json}</script><script src=\"{prefix}/static/grafana-boot.js\"></script>{scripts}</body></html>"
+        "<!doctype html><html lang=\"{language}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Zenith</title><base href=\"{prefix}/\"><link rel=\"icon\" href=\"{prefix}/static/zenith-mark.svg\">{links}<link rel=\"stylesheet\" href=\"{theme_path}\"><style>{LOADER_CSS}</style></head><body class=\"theme-{theme}\"><div id=\"reactRoot\">{LOADER}</div><script id=\"zenith-boot\" type=\"application/json\">{json}</script><script src=\"{prefix}/static/grafana-boot.js\"></script>{scripts}</body></html>"
     )
 }
+
+/// Shown until the frontend draws over it, the same mark as the other Orbit tools.
+const LOADER: &str = concat!(
+    "<div class=\"orbit-loader\" role=\"status\" aria-label=\"Loading Orbit Zenith\"><div class=\"orbit-loader-badge\">",
+    "<div class=\"orbit-loader-ring\"></div><img src=\"static/zenith-mark.svg\" alt=\"\" width=\"24\" height=\"24\" class=\"orbit-loader-logo\">",
+    "</div><span class=\"orbit-loader-label\">Orbit · Zenith</span></div>"
+);
+const LOADER_CSS: &str = include_str!("../static/loader.css");
 
 /// Only HTML navigations switch to Grafana; existing APIs, form posts, and assets remain intact.
 pub(crate) async fn grafana_pages(State(state): State<AppState>, request: Request, next: Next) -> Response {
@@ -506,10 +514,21 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         result["unifiedAlerting"]["alertStateHistoryBackend"] = "noop".into();
         result["unifiedAlerting"]["stateHistory"]["backend"] = "noop".into();
     }
+    result["secureSocksDSProxyEnabled"] = (crate::platform::stored(pool, "secure_socks_datasource_proxy.enabled")
+        .await
+        .as_deref()
+        == Some("true")
+        && crate::platform::stored(pool, "secure_socks_datasource_proxy.show_ui")
+            .await
+            .as_deref()
+            != Some("false"))
+    .into();
     if let Some(providers) = crate::platform::stored(pool, "aws.allowed_auth_providers").await {
         result["awsAllowedAuthProviders"] = providers.split(',').map(str::trim).collect::<Vec<_>>().into();
     }
     for (key, pointer) in [
+        ("auth.azure_auth_enabled", "/azureAuthEnabled"),
+        ("auth.sigv4_auth_enabled", "/sigV4AuthEnabled"),
         ("aws.assume_role_enabled", "/awsAssumeRoleEnabled"),
         ("recording_rules.enabled", "/unifiedAlerting/recordingRulesEnabled"),
         ("date_formats.use_browser_locale", "/dateFormats/useBrowserLocale"),
@@ -986,6 +1005,8 @@ mod tests {
         assert!(html.contains("\\u003c/script\\u003e"));
         assert!(!html.contains("</script><script>alert"));
         assert!(html.contains("/tools/zenith/static/grafana-boot.js"));
+        assert!(html.contains("<div id=\"reactRoot\"><div class=\"orbit-loader\""));
+        assert!(html.contains("@keyframes orbitSpin"));
         assert!(html.contains("<script type=\"module\" src=\"/tools/zenith/public/build/app.js\"></script>"));
     }
 
@@ -1127,6 +1148,10 @@ mod tests {
     #[sqlx::test]
     async fn frontend_settings_follow_stored_server_settings(pool: PgPool) {
         for (key, value) in [
+            ("auth.azure_auth_enabled", "true"),
+            ("auth.sigv4_auth_enabled", "true"),
+            ("secure_socks_datasource_proxy.enabled", "true"),
+            ("secure_socks_datasource_proxy.show_ui", "false"),
             ("aws.allowed_auth_providers", "default, keys"),
             ("aws.assume_role_enabled", "false"),
             ("dashboards.panel_series_limit", "42"),
@@ -1154,6 +1179,9 @@ mod tests {
         }
         for who in ["user", "superadmin"] {
             let settings = call(&pool, "GET", "/bootdata", Some(who), None).await.1["settings"].clone();
+            assert_eq!(settings["azureAuthEnabled"], true);
+            assert_eq!(settings["sigV4AuthEnabled"], true);
+            assert_eq!(settings["secureSocksDSProxyEnabled"], false);
             assert_eq!(settings["awsAllowedAuthProviders"], json!(["default", "keys"]));
             assert_eq!(settings["awsAssumeRoleEnabled"], false);
             assert_eq!(settings["panelSeriesLimit"], 42);
@@ -1182,7 +1210,14 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
+        sqlx::query("UPDATE server_setting SET value = $1 WHERE key = $2")
+            .bind("true")
+            .bind("secure_socks_datasource_proxy.show_ui")
+            .execute(&pool)
+            .await
+            .unwrap();
         let boot = call(&pool, "GET", "/bootdata", Some("user"), None).await.1;
+        assert_eq!(boot["settings"]["secureSocksDSProxyEnabled"], true);
         assert_eq!(boot["settings"]["unifiedAlerting"]["stateHistory"]["backend"], "noop");
     }
 
