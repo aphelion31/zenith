@@ -438,6 +438,64 @@ mod frontend_tests {
     }
 
     #[sqlx::test]
+    async fn grafana_save_rejects_rule_from_folder_without_edit_access(pool: PgPool) {
+        let admin = Some("superadmin");
+        let user = Some("user");
+        for (uid, title) in [("open", "Open"), ("closed", "Closed")] {
+            assert_eq!(
+                call(
+                    &pool,
+                    "POST",
+                    "/api/folders",
+                    admin,
+                    Some(json!({"uid": uid, "title": title}))
+                )
+                .await
+                .0,
+                200
+            );
+        }
+        let permissions = json!({"items": [{"role": "Viewer", "permission": 2}]});
+        assert_eq!(
+            call(&pool, "POST", "/api/folders/open/permissions", admin, Some(permissions))
+                .await
+                .0,
+            200
+        );
+        let rule = json!({"uid":"other", "title":"Other", "folderUID":"closed", "ruleGroup":"original", "condition":"A", "for":"0s", "data":[{"refId":"A"}]});
+        assert_eq!(
+            call(&pool, "POST", "/api/v1/provisioning/alert-rules", admin, Some(rule))
+                .await
+                .0,
+            201
+        );
+        sqlx::query("DELETE FROM alert_provenance WHERE org_id = $1 AND kind = $2 AND key = $3")
+            .bind(1_i64)
+            .bind("rule")
+            .bind("other")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let payload = json!({"name":"target", "interval":"1m", "rules":[{"grafana_alert":{"uid":"other", "title":"Taken", "condition":"A", "data":[{"refId":"A"}]}, "for":"0s"}]});
+        assert_eq!(
+            call(
+                &pool,
+                "POST",
+                "/api/ruler/grafana/api/v1/rules/open",
+                user,
+                Some(payload)
+            )
+            .await
+            .0,
+            403
+        );
+        let (status, original) = call(&pool, "GET", "/api/v1/provisioning/alert-rules/other", admin, None).await;
+        assert_eq!(status, 200);
+        assert_eq!(original["folderUID"], "closed");
+        assert_eq!(original["title"], "Other");
+    }
+
+    #[sqlx::test]
     async fn grafana_group_name_can_contain_slash(pool: PgPool) {
         let admin = Some("superadmin");
         assert_eq!(
