@@ -324,7 +324,7 @@ pub async fn save_named(
     Path(name): Path<String>,
     Json(policy): Json<Policy>,
 ) -> Result<(StatusCode, Json<Policy>), Error> {
-    me.require_editor()?;
+    crate::access::editor_or(&me, &pool, "alert.notifications:write").await?;
     let policy = policy.modern();
     if name.trim() != name || name.is_empty() || name.len() > 190 || name.contains('/') {
         return Err(Error::new(
@@ -353,7 +353,7 @@ pub async fn remove_named(
     State(pool): State<PgPool>,
     Path(name): Path<String>,
 ) -> Result<StatusCode, Error> {
-    me.require_editor()?;
+    crate::access::editor_or(&me, &pool, "alert.notifications:write").await?;
     let used: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM alert_rule WHERE org_id = $1
              AND spec -> 'notification_settings' ->> 'policy' = $2)",
@@ -394,7 +394,7 @@ pub async fn save(
     State(pool): State<PgPool>,
     Json(policy): Json<Policy>,
 ) -> Result<(StatusCode, Json<Policy>), Error> {
-    me.require_editor()?;
+    crate::access::editor_or(&me, &pool, "alert.notifications:write").await?;
     let policy = policy.modern();
     policy
         .compile()
@@ -412,7 +412,7 @@ pub async fn save(
 }
 
 pub async fn reset(me: Session, State(pool): State<PgPool>) -> Result<(StatusCode, Json<Policy>), Error> {
-    me.require_editor()?;
+    crate::access::editor_or(&me, &pool, "alert.notifications:write").await?;
     sqlx::query("DELETE FROM notification_policy WHERE org_id = $1")
         .bind(me.org_id)
         .execute(&pool)
