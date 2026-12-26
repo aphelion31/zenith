@@ -7,6 +7,7 @@
 pub(crate) mod catalog;
 mod files;
 mod package;
+pub(crate) mod proxy;
 mod signature;
 #[cfg(test)]
 mod tests;
@@ -86,6 +87,14 @@ pub fn router() -> Router<AppState> {
         .route("/api/plugins/{id}/uninstall", post(remove))
         .route("/api/plugins/{id}/settings", post(catalog::change))
         .route("/public/plugins/{id}/{*file}", get(files::serve))
+        .route(
+            "/api/plugin-proxy/{id}/{*path}",
+            get(proxy::app)
+                .post(proxy::app)
+                .put(proxy::app)
+                .patch(proxy::app)
+                .delete(proxy::app),
+        )
         .layer(Extension(policy()))
         .layer(Extension(Key::from_env()))
 }
