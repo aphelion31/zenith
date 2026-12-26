@@ -169,10 +169,11 @@ mod tests {
                 .await
                 .unwrap();
         }
-        let rule = json!({ "title": "Load", "folderUID": "infra", "ruleGroup": "g", "condition": "A",
+        let rule = json!({ "title": "Load", "folderUID": "infra", "ruleGroup": "g", "condition": "B",
             "for": "0", "noDataState": "OK", "execErrState": "Error", "data": [{ "refId": "A",
                 "datasourceUid": "test", "relativeTimeRange": { "from": 60, "to": 0 },
-                "model": { "scenarioId": "csv_metric_values", "stringInput": "5" } }] });
+                "model": { "scenarioId": "csv_metric_values", "stringInput": "5" } },
+                { "refId": "B", "datasourceUid": "__expr__", "model": { "type": "reduce", "expression": "A", "reducer": "last" } }] });
         let rules = "/api/v1/provisioning/alert-rules";
         assert_eq!(call(&pool, "POST", rules, ADMIN, Some(rule)).await.0, 201);
         let contact = json!({ "name": "hook", "type": "webhook", "settings": { "url": format!("{url}/hook") } });
@@ -219,10 +220,11 @@ mod tests {
             "jsonData": { "implementation": "mimir", "handleGrafanaManagedAlerts": true } });
         call(&pool, "POST", "/api/datasources", ADMIN, Some(am)).await;
         let rule = |value: &str| {
-            json!({ "uid": "load", "title": "Load", "folderUID": "infra", "ruleGroup": "g", "condition": "A",
+            json!({ "uid": "load", "title": "Load", "folderUID": "infra", "ruleGroup": "g", "condition": "B",
                 "for": "0", "noDataState": "OK", "execErrState": "Error", "data": [{ "refId": "A",
                     "datasourceUid": "test", "relativeTimeRange": { "from": 60, "to": 0 },
-                    "model": { "scenarioId": "csv_metric_values", "stringInput": value } }] })
+                    "model": { "scenarioId": "csv_metric_values", "stringInput": value } },
+                    { "refId": "B", "datasourceUid": "__expr__", "model": { "type": "reduce", "expression": "A", "reducer": "last" } }] })
         };
         let rules = "/api/v1/provisioning/alert-rules";
         assert_eq!(call(&pool, "POST", rules, ADMIN, Some(rule("5"))).await.0, 201);
