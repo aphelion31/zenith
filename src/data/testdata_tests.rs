@@ -103,3 +103,16 @@ async fn walks_keep_their_bounds_and_labels() {
     };
     assert!(values.iter().flatten().all(|v| (4.0..=6.0).contains(v)));
 }
+
+#[sqlx::test]
+async fn the_query_editor_gets_its_list_of_scenarios(pool: sqlx::PgPool) {
+    use crate::tests::call;
+
+    let new = serde_json::json!({ "name": "Sample", "uid": "sample", "type": "testdata" });
+    let (status, _) = call(&pool, "POST", "/api/datasources", Some("superadmin"), Some(new)).await;
+    assert_eq!(status, 200);
+    let path = "/api/datasources/uid/sample/resources/scenarios";
+    let (status, found) = call(&pool, "GET", path, Some("superadmin"), None).await;
+    assert_eq!(status, 200, "{found}");
+    assert_eq!(found[0]["id"], "random_walk");
+}

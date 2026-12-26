@@ -566,7 +566,8 @@ async fn correlations_link_data_sources_of_one_org(pool: PgPool) {
     assert_eq!(changed["result"]["label"], "Spans");
     assert_eq!(changed["result"]["config"]["field"], "message");
     for path in [all.as_str(), "/api/datasources/correlations"] {
-        let list = call(&pool, "GET", path, ADMIN, None).await.1;
+        let found = call(&pool, "GET", path, ADMIN, None).await.1;
+        let list = found.get("correlations").unwrap_or(&found);
         assert_eq!(list[0]["uid"], json!(uid), "{path}");
     }
     let remove = format!("/api/datasources/uid/{logs}/correlations/{uid}");
@@ -583,7 +584,8 @@ async fn correlations_link_data_sources_of_one_org(pool: PgPool) {
         assert_eq!(call(&pool, method, path, ADMIN, body).await.0, 404, "{method} {path}");
     }
     let list = call(&pool, "GET", "/api/datasources/correlations", ADMIN, None).await.1;
-    assert_eq!(list, json!([]));
+    assert_eq!(list["correlations"], json!([]));
+    assert_eq!(list["totalCount"], 0);
     let main = "/api/user/using/1";
     assert_eq!(call(&pool, "POST", main, ADMIN, None).await.0, 200);
     assert_eq!(call(&pool, "DELETE", &remove, ADMIN, None).await.0, 200);
