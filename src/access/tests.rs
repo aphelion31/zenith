@@ -1173,5 +1173,9 @@ async fn a_custom_role_lets_a_viewer_manage_silences_and_nothing_more(pool: PgPo
         made["silenceID"].as_str().unwrap()
     );
     assert_eq!(status(&pool, "DELETE", &one, USER, Value::Null).await, 403);
+    let basic = "/api/access-control/roles/basic_viewer";
+    let (code, said) = call(&pool, "PUT", basic, ROOT, Some(json!({ "name": "basic:viewer" }))).await;
+    assert_eq!(code, 400, "{said}");
+    assert!(said["message"].as_str().unwrap().contains("basic role"), "{said}");
     assert_eq!(status(&pool, "POST", points, USER, point).await, 403);
 }
