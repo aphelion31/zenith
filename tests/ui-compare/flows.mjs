@@ -129,6 +129,18 @@ async function timeEditor(page) {
   const { profile } = await session.send('Profiler.stop');
   const side = servers.indexOf(new URL(page.url()).origin);
   await writeFile(`${output}/editor-${side}.cpuprofile`, JSON.stringify(profile));
+  // The source of the three functions that took longest, the build being minified.
+  const nodes = new Map(profile.nodes.map((node) => [node.id, node.callFrame]));
+  const spent = new Map();
+  profile.samples.forEach((id, i) => spent.set(id, (spent.get(id) ?? 0) + profile.timeDeltas[i]));
+  const hot = [];
+  for (const [id, time] of [...spent].filter(([id]) => nodes.get(id).url).sort((a, b) => b[1] - a[1]).slice(0, 3)) {
+    const { url, functionName, lineNumber, columnNumber } = nodes.get(id);
+    const source = (await (await page.request.get(url)).text()).split('\n')[lineNumber] ?? '';
+    hot.push(`${Math.round(time / 1000)} ms ${functionName} ${url}:${lineNumber}:${columnNumber}`);
+    hot.push(source.slice(Math.max(0, columnNumber - 1500), columnNumber + 1500));
+  }
+  await writeFile(`${output}/editor-${side}-hot.txt`, hot.join('\n'));
   timings.push(`${side === 0 ? 'Reference' : 'Zenith'}: ${runs.join('; ')}`);
 }
 
