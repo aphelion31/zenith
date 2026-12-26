@@ -140,6 +140,18 @@ fn installed_plugins() -> Vec<Value> {
         .collect()
 }
 
+/// The plugins built in, one to a line: id, type and name, for `zenith plugins`.
+pub fn plugin_list() -> String {
+    let lines: Vec<String> = installed_plugins()
+        .iter()
+        .map(|plugin| {
+            let field = |key| plugin[key].as_str().unwrap_or_default();
+            format!("{}\t{}\t{}", field("id"), field("type"), field("name"))
+        })
+        .collect();
+    lines.join("\n")
+}
+
 async fn plugins(_me: Session, Query(query): Query<std::collections::HashMap<String, String>>) -> Json<Value> {
     let kind = query.get("type").map(String::as_str).unwrap_or_default();
     Json(json!(
@@ -888,6 +900,16 @@ mod tests {
                 "role {role}, server admin {admin}"
             );
         }
+    }
+
+    #[test]
+    fn the_command_line_lists_a_plugin_to_a_line() {
+        let list = plugin_list();
+        assert!(
+            list.lines().any(|line| line.starts_with("timeseries\tpanel\t")),
+            "{list}"
+        );
+        assert!(list.lines().all(|line| line.split('\t').count() == 3), "{list}");
     }
 
     #[test]
