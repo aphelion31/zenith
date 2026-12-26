@@ -118,7 +118,7 @@ pub async fn list(
     let rows: Vec<Row> = sqlx::query_as(
         "WITH seen AS (
              SELECT r.uid FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
-             WHERE r.org_id = $1 AND access_level(NULL, f.id, $2, $3) > 0
+             WHERE r.org_id = $1 AND may_rules(f.id, $2, $3, 'alert.rules:read')
          )
          SELECT h.at, h.receiver, h.status, a.alerts, h.error
          FROM notification_history h

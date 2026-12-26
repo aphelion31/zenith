@@ -51,7 +51,7 @@ pub async fn provision(pool: &PgPool, org_id: i64, name: &str, entry: &serde_jso
     );
     sqlx::query(
         "INSERT INTO inhibition_rule (org_id, name, spec) VALUES ($1, $2, $3)
-         ON CONFLICT (org_id, name) DO UPDATE SET spec = excluded.spec",
+         ON CONFLICT (org_id, name) DO UPDATE SET spec = excluded.spec, imported_from = NULL",
     )
     .bind(org_id)
     .bind(name)
@@ -59,6 +59,37 @@ pub async fn provision(pool: &PgPool, org_id: i64, name: &str, entry: &serde_jso
     .execute(pool)
     .await?;
     Ok(())
+}
+
+/// Puts `rules` in place of those an earlier import under `source` brought. No rules removes them.
+pub async fn replace(pool: &PgPool, org_id: i64, source: &str, rules: &[serde_json::Value]) -> Result<(), sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("DELETE FROM inhibition_rule WHERE org_id = $1 AND imported_from = $2")
+        .bind(org_id)
+        .bind(source)
+        .execute(&mut *tx)
+        .await?;
+    let mut n = 0;
+    for rule in rules {
+        // A name a file already uses is skipped.
+        loop {
+            let added = sqlx::query(
+                "INSERT INTO inhibition_rule (org_id, name, spec, imported_from) VALUES ($1, $2, $3, $4)
+                 ON CONFLICT (org_id, name) DO NOTHING",
+            )
+            .bind(org_id)
+            .bind(format!("{source}/{n}"))
+            .bind(rule)
+            .bind(source)
+            .execute(&mut *tx)
+            .await?;
+            n += 1;
+            if added.rows_affected() == 1 {
+                break;
+            }
+        }
+    }
+    tx.commit().await
 }
 
 /// Notes on each alert the rules that hold it back. An alert matching both sides of a rule does not

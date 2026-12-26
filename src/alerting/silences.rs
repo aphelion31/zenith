@@ -160,7 +160,7 @@ async fn detail(pool: &PgPool, me: &Session, row: &Silence, asked: &Extras) -> R
         // Only of a rule in a folder the caller may see.
         let found: Option<(String, String)> = sqlx::query_as(
             "SELECT r.title, r.folder_uid FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
-             WHERE r.org_id = $1 AND r.uid = $2 AND access_level(NULL, f.id, $3, $4) > 0",
+             WHERE r.org_id = $1 AND r.uid = $2 AND may_rules(f.id, $3, $4, 'alert.rules:read')",
         )
         .bind(me.org_id)
         .bind(&rule.value)
