@@ -692,6 +692,12 @@ mod tests {
         };
         let one = |status: &str, error: &str| ("ops".to_owned(), status.to_owned(), error.to_owned());
         assert_eq!(kept().await, [one("firing", "down"), one("firing", "")]);
+        let labels: Option<serde_json::Value> =
+            sqlx::query_scalar("SELECT group_labels FROM notification_history ORDER BY at LIMIT 1")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert!(labels.unwrap().is_object());
 
         let history = "/api/v1/notifications/history";
         let (status, all) = call(&pool, "GET", history, ADMIN, None).await;

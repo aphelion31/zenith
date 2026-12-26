@@ -36,8 +36,8 @@ pub async fn record(
     error: &str,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "INSERT INTO notification_history (org_id, at, receiver, integration, status, alerts, error)
-         SELECT $1, $2, $3, $4, $5, $6, $7 FROM contact_point
+        "INSERT INTO notification_history (org_id, at, receiver, integration, status, alerts, error, group_labels)
+         SELECT $1, $2, $3, $4, $5, $6, $7, $8 FROM contact_point
          WHERE org_id = $1 AND uid = $4 AND NOT (disable_resolve AND $5 = 'resolved')
          AND NOT EXISTS (SELECT 1 FROM server_setting
              WHERE key = 'unified_alerting.notification_history.enabled' AND value = 'false')",
@@ -53,6 +53,7 @@ pub async fn record(
     })
     .bind(sqlx::types::Json(&note.alerts))
     .bind(error)
+    .bind(sqlx::types::Json(&note.group_labels))
     .execute(pool)
     .await?;
     sqlx::query("DELETE FROM notification_history WHERE at < $1 - interval '30 days'")
