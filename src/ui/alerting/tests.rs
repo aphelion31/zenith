@@ -761,8 +761,31 @@ async fn sent_notifications_are_listed_only_for_folders_one_may_see(pool: PgPool
     )
     .await;
     assert_eq!(bad.0, 400);
+    let grouped = crate::tests::call(
+        &pool,
+        "POST",
+        listing,
+        ADMIN,
+        Some(json!({"type":"counts", "groupBy":{"receiver":true,"outcome":true}})),
+    )
+    .await;
+    assert_eq!(grouped.0, 200);
+    assert_eq!(grouped.1["counts"][0]["receiver"], "ops");
+    assert_eq!(grouped.1["counts"][0]["outcome"], "error");
+    assert_eq!(grouped.1["counts"][0]["count"], 1);
     let counts = crate::tests::call(&pool, "POST", listing, ADMIN, Some(json!({"type":"counts"}))).await;
     assert_eq!(counts.1["counts"][0]["count"], 1);
+    let many = sqlx::query("INSERT INTO notification_history (org_id, at, receiver, integration, status, alerts, error) SELECT h.org_id, h.at, h.receiver, h.integration, h.status, h.alerts, h.error FROM notification_history h CROSS JOIN generate_series(1, 10001) WHERE h.id = $1")
+        .bind(id).execute(&pool).await.unwrap();
+    assert_eq!(many.rows_affected(), 10001);
+    let total = crate::tests::call(&pool, "POST", listing, ADMIN, Some(json!({"type":"counts"}))).await;
+    assert_eq!(total.0, 200);
+    assert_eq!(total.1["counts"][0]["count"], 10002);
+    sqlx::query("DELETE FROM notification_history WHERE id <> $1")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
     let visible = crate::tests::call(&pool, "POST", listing, Some("user"), Some(json!({}))).await;
     assert_eq!(visible.0, 200);
     assert_eq!(visible.1["entries"].as_array().unwrap().len(), 1);
