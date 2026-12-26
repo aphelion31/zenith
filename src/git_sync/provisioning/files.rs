@@ -404,12 +404,11 @@ async fn resources(me: Session, State(pool): State<PgPool>, Path((namespace, nam
     .await?;
     let mut items = Vec::new();
     for (group, resource, uid, title, path, folder) in rows {
-        // A folder is kept by its path below what is read, a dashboard by its path in the repository.
-        let (file, path) = if resource == "folders" {
-            (full(&found, &format!("{path}/{}", tree::METADATA))?, path)
+        // Both are kept by their path below what is read, as files are asked for.
+        let file = if resource == "folders" {
+            full(&found, &format!("{path}/{}", tree::METADATA))?
         } else {
-            let shown = below(&found, &path).to_owned();
-            (path, shown)
+            full(&found, &path)?
         };
         let hash = files.get(&file).map(|bytes| hash(bytes)).unwrap_or_default();
         items.push(
