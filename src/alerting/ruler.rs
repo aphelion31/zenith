@@ -239,6 +239,9 @@ async fn grafana_save(
         {
             super::provenance::unlocked(&pool, me.org_id, "rule", uid).await?;
         }
+        if definition.get("missing_series_evals_to_resolve") == Some(&json!(0)) {
+            definition.remove("missing_series_evals_to_resolve");
+        }
         for (from, to) in [
             ("no_data_state", "noDataState"),
             ("exec_err_state", "execErrState"),
@@ -452,6 +455,50 @@ mod frontend_tests {
                 .0,
             404
         );
+    }
+
+    #[sqlx::test]
+    async fn frontend_renames_rule_with_reset_missing_series(pool: PgPool) {
+        let admin = Some("superadmin");
+        assert_eq!(
+            call(
+                &pool,
+                "POST",
+                "/api/folders",
+                admin,
+                Some(json!({"uid":"infra", "title":"Infra"}))
+            )
+            .await
+            .0,
+            200
+        );
+        let original = json!({"uid":"r", "title":"Old", "folderUID":"infra", "ruleGroup":"g", "condition":"A", "data":[{"refId":"A"}]});
+        assert_eq!(
+            call(&pool, "POST", "/api/v1/provisioning/alert-rules", admin, Some(original))
+                .await
+                .0,
+            201
+        );
+        sqlx::query("DELETE FROM alert_provenance WHERE org_id = $1 AND kind = $2 AND key = $3")
+            .bind(1_i64)
+            .bind("rule")
+            .bind("r")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let payload = json!({"name":"g", "interval":"60s", "rules":[{"grafana_alert":{"uid":"r", "title":"New", "condition":"A", "data":[{"refId":"A"}], "no_data_state":"NoData", "exec_err_state":"Error", "is_paused":false, "missing_series_evals_to_resolve":0}, "for":"0s", "keep_firing_for":"0s", "annotations":{}, "labels":{}}]});
+        let (status, body) = call(
+            &pool,
+            "POST",
+            "/api/ruler/grafana/api/v1/rules/infra?subtype=cortex",
+            admin,
+            Some(payload),
+        )
+        .await;
+        assert_eq!(status, 202, "{body}");
+        let (_, rule) = call(&pool, "GET", "/api/v1/provisioning/alert-rules/r", admin, None).await;
+        assert_eq!(rule["title"], "New");
+        assert!(rule.get("missingSeriesEvalsToResolve").is_none());
     }
 
     #[sqlx::test]
