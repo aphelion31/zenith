@@ -63,6 +63,7 @@ fn actions(kind: &str) -> [(i32, &'static [&'static str]); 3] {
                 "teams:delete",
                 "teams.permissions:read",
                 "teams.permissions:write",
+                "teams.roles:read",
             ],
         ),
         "serviceaccounts" => (
