@@ -457,6 +457,12 @@ mod tests {
             200
         );
         let path = "/apis/rules.alerting.grafana.app/v0alpha1/namespaces/default/searchAlertRules";
+        let default_query = json!({"apiVersion":"search.grafana.app/v0alpha1", "kind":"SearchQuery", "fields":[], "sort":[{"field":"name", "direction":"desc"}]});
+        let (code, defaults) = call(&pool, "POST", path, Some("user"), Some(default_query)).await;
+        assert_eq!(code, 200, "{defaults}");
+        assert_eq!(defaults["items"][0]["resource"]["name"], "b");
+        assert_eq!(defaults["items"][0]["fields"]["title"], "Beta");
+        assert_eq!(defaults["items"][0]["fields"]["folder"], "open");
         let query = json!({"apiVersion":"search.grafana.app/v0alpha1", "kind":"SearchQuery", "fields":["title","folder","labels","interval"],"limit":1,"sort":[{"field":"title","direction":"asc"}],
             "where":{"filter":{"field":"labels","operator":"In","values":["team=ops"]}}});
         let (status, first) = call(&pool, "POST", path, Some("user"), Some(query.clone())).await;
