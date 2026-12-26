@@ -327,17 +327,15 @@ pub async fn rules(me: Session, Shared(pool): Shared<PgPool>, Params(params): Pa
                             let labels = serde_json::from_value::<Labels>(alert["labels"].clone()).unwrap_or_default();
                             instance_matchers.iter().all(|matcher| matcher.accepts(&labels))
                         });
-                        for alert in alerts.iter() {
-                            if let Some(state) = alert["state"].as_str() {
-                                *filtered_totals.entry(state.to_lowercase()).or_default() += 1;
-                            }
+                    }
+                    for alert in alerts.iter() {
+                        if let Some(state) = alert["state"].as_str() {
+                            *filtered_totals.entry(state.to_lowercase()).or_default() += 1;
                         }
                     }
                     alerts.truncate(alert_limit);
                 }
-                if !instance_matchers.is_empty() {
-                    value["totalsFiltered"] = json!(filtered_totals);
-                }
+                value["totalsFiltered"] = json!(filtered_totals);
                 value
             })
             .collect();
@@ -661,6 +659,25 @@ mod tests {
         assert_eq!(rules[0]["name"], "Disk full");
         let found = get(&pool, &format!("{RULES}?datasource_uid=absent"), USER).await;
         assert!(found["data"]["groups"].as_array().unwrap().is_empty());
+    }
+
+    #[sqlx::test]
+    async fn panel_counts_pending_instances_without_matchers(pool: PgPool) {
+        setup(&pool).await;
+        sqlx::query("UPDATE alert_instance SET state = $1 WHERE rule_uid = $2 AND labels ->> 'host' = $3")
+            .bind(json!({"state": "Pending", "since": 1_798_092_000}))
+            .bind("full")
+            .bind("a")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let found = get(&pool, &format!("{RULES}?limit_alerts=0"), USER).await;
+        let rule = &found["data"]["groups"][0]["rules"][0];
+        assert_eq!(rule["state"], "pending");
+        assert_eq!(rule["totalsFiltered"]["pending"], 1);
+        assert_eq!(rule["alerts"], json!([]));
+        let found = get(&pool, RULES, USER).await;
+        assert_eq!(found["data"]["groups"][0]["rules"][0]["alerts"][0]["state"], "Pending");
     }
 
     #[sqlx::test]
