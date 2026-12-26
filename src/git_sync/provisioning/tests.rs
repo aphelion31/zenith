@@ -442,3 +442,49 @@ async fn folder_permissions_say_who_reads_and_writes_repository_files(pool: PgPo
     );
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[sqlx::test]
+async fn a_migration_keeps_the_folders_and_their_uids(pool: PgPool) {
+    let root = std::env::temp_dir().join(format!("zenith-migrate-{}", std::process::id()));
+    let boards = root.join("repositories/boards");
+    std::fs::create_dir_all(&boards).unwrap();
+    sqlx::query("INSERT INTO server_setting (key, value) VALUES ('paths.provisioning', $1)")
+        .bind(root.to_str().unwrap())
+        .execute(&pool)
+        .await
+        .unwrap();
+    for (uid, title, parent) in [("outer", "Team / Ops", None), ("inner", "Disks", Some("outer"))] {
+        let folder = json!({ "uid": uid, "title": title, "parentUid": parent });
+        let (status, made) = call(&pool, "POST", "/api/folders", ADMIN, Some(folder)).await;
+        assert_eq!(status, 200, "{made}");
+    }
+    let board = json!({ "dashboard": { "uid": "full", "title": "Full" }, "folderUid": "inner" });
+    let (status, made) = call(&pool, "POST", "/api/dashboards/db", ADMIN, Some(board)).await;
+    assert_eq!(status, 200, "{made}");
+
+    let spec = json!({ "title": "Demo", "type": "local", "local": { "path": "boards" },
+                       "sync": { "enabled": false, "target": "folderless" }, "workflows": ["write"] });
+    let new = json!({ "metadata": { "name": "demo" }, "spec": spec });
+    let (status, made) = ask(&pool, "POST", "/repositories", Some(new)).await;
+    assert_eq!(status, 200, "{made}");
+    let (status, job) = ask(
+        &pool,
+        "POST",
+        "/repositories/demo/jobs",
+        Some(json!({ "action": "migrate" })),
+    )
+    .await;
+    assert!(status < 300, "{job}");
+    let done = settled(&pool, job["metadata"]["uid"].as_str().unwrap()).await;
+    assert_eq!(done["status"]["state"], "success", "{done}");
+
+    let metadata = std::fs::read_to_string(boards.join("Team - Ops/Disks/_folder.json")).unwrap();
+    assert!(metadata.contains("\"inner\""), "{metadata}");
+    assert!(boards.join("Team - Ops/Disks/full.json").exists());
+    let (_, found) = call(&pool, "GET", "/api/dashboards/uid/full", ADMIN, None).await;
+    assert_eq!(found["meta"]["folderUid"], "inner", "{found}");
+    let (_, inner) = call(&pool, "GET", "/api/folders/inner", ADMIN, None).await;
+    assert_eq!(inner["parentUid"], "outer", "{inner}");
+    assert_eq!(inner["title"], "Disks", "{inner}");
+    std::fs::remove_dir_all(root).unwrap();
+}

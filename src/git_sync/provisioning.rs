@@ -3,7 +3,7 @@
 //! Dependencies: git_sync, table git_sync.
 //! Main functions: router. Side effects: adds, changes, reads and removes repositories.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use axum::{
     Json, Router,
@@ -15,7 +15,10 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::{COLUMNS, New, Push, Repository, bad, check, contents, jobs, limits, owner, prune, switched_on, write};
+use super::{
+    COLUMNS, New, Push, Repository, bad, check, contents, jobs, limits, owner, prune, put_file, switched_on, tree,
+    write,
+};
 use crate::{
     AppState, apis,
     data::{Key, Secrets},
@@ -523,6 +526,76 @@ struct Export {
     resources: Vec<Value>,
 }
 
+/// Writes the metadata files of the folders a dashboard is in, so that they keep their uids, and
+/// answers with its directory and each folder on the way with its own.
+async fn folders_of(
+    pool: &PgPool,
+    me: &Session,
+    found: &Repository,
+    uid: &str,
+    message: &str,
+    branch: Option<&str>,
+    written: &mut HashSet<String>,
+) -> Result<(String, Vec<(String, String)>), String> {
+    let database = |_| "The database did not answer".to_owned();
+    // The outermost first, without the folder the repository itself reads into.
+    let chain: Vec<(String, String)> = sqlx::query_as(
+        "WITH RECURSIVE up AS (
+             SELECT f.*, 1 AS depth FROM dashboard d JOIN folder f ON f.id = d.folder_id
+                 WHERE d.org_id = $1 AND d.uid = $2
+             UNION ALL SELECT f.*, up.depth + 1 FROM folder f JOIN up ON f.id = up.parent_id WHERE up.depth < 20)
+         SELECT uid, title FROM up
+         WHERE uid NOT IN (SELECT coalesce(name, '') FROM git_sync WHERE org_id = $1) ORDER BY depth DESC",
+    )
+    .bind(me.org_id)
+    .bind(uid)
+    .fetch_all(pool)
+    .await
+    .map_err(database)?;
+    let (mut directory, mut passed) = (String::new(), Vec::new());
+    for (folder, title) in chain {
+        let mut name: String = title
+            .chars()
+            .map(|c| {
+                if c.is_alphanumeric() || " -_".contains(c) {
+                    c
+                } else {
+                    '-'
+                }
+            })
+            .collect();
+        name = name.trim().to_owned();
+        // Folders may share a title, their directories may not.
+        let taken: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM folder f JOIN folder other ON other.org_id = f.org_id
+                 AND other.parent_id IS NOT DISTINCT FROM f.parent_id AND other.id <> f.id AND other.title = f.title
+                 WHERE f.org_id = $1 AND f.uid = $2)",
+        )
+        .bind(me.org_id)
+        .bind(&folder)
+        .fetch_one(pool)
+        .await
+        .map_err(database)?;
+        if name.is_empty() || taken {
+            name = format!("{name}-{folder}");
+        }
+        directory = format!("{directory}{name}");
+        if written.insert(folder.clone()) {
+            let file = match found.path.as_str() {
+                "" => format!("{directory}/{}", tree::METADATA),
+                below => format!("{below}/{directory}/{}", tree::METADATA),
+            };
+            let content = format!("{:#}\n", tree::resource(&folder, &title));
+            put_file(pool, found, &file, Some(&content), message, branch)
+                .await
+                .map_err(|error| error.to_string())?;
+        }
+        passed.push((folder, directory.clone()));
+        directory.push('/');
+    }
+    Ok((directory, passed))
+}
+
 /// Writes dashboards no repository holds into this one, all of them or the named ones.
 async fn export(
     pool: &PgPool,
@@ -550,10 +623,17 @@ async fn export(
     .await
     .map_err(database)?;
     // ponytail: one commit and one read of the repository each. Batch them when an export is slow.
+    let mut folders = HashSet::new();
     for uid in &uids {
+        let message = match asked.message.trim() {
+            "" => format!("Add dashboard {uid}"),
+            message => message.to_owned(),
+        };
+        let (directory, passed) = folders_of(pool, me, found, uid, &message, branch, &mut folders).await?;
         let push = Push {
             message: asked.message.clone(),
             branch: branch.map(str::to_owned),
+            directory,
         };
         let written = write(pool, me, found.id, uid, push)
             .await
@@ -571,6 +651,17 @@ async fn export(
             .execute(pool)
             .await
             .map_err(database)?;
+            for (folder, directory) in passed {
+                sqlx::query(
+                    "INSERT INTO git_sync_folder (sync_id, uid, path) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
+                )
+                .bind(found.id)
+                .bind(folder)
+                .bind(directory)
+                .execute(pool)
+                .await
+                .map_err(database)?;
+            }
         }
     }
     Ok(format!("Pushed {} dashboards", uids.len()))

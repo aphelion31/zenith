@@ -946,8 +946,8 @@ pub async fn write(pool: &PgPool, me: &Session, id: i64, uid: &str, new: Push) -
     let path = match existing.iter().find(|(_, bytes)| of_this(bytes)) {
         Some((name, _)) => name.clone(),
         None if !hosts::inside(uid) => return Err(bad("This uid cannot name a file")),
-        None if sync.path.is_empty() => format!("{uid}.json"),
-        None => format!("{}/{uid}.json", sync.path),
+        None if sync.path.is_empty() => format!("{}{uid}.json", new.directory),
+        None => format!("{}/{}{uid}.json", sync.path, new.directory),
     };
     let message = match new.message.trim() {
         "" => format!("Update dashboard {uid}"),
@@ -962,6 +962,9 @@ pub async fn write(pool: &PgPool, me: &Session, id: i64, uid: &str, new: Push) -
 pub struct Push {
     message: String,
     branch: Option<String>,
+    /// Where a new file goes below what is read, ending in `/`. Only a migration says.
+    #[serde(skip)]
+    directory: String,
 }
 
 pub fn router() -> Router<AppState> {
@@ -1235,6 +1238,7 @@ mod tests {
         let change = Push {
             message: "Retitle".into(),
             branch: Some("retitle".into()),
+            ..Push::default()
         };
         let written = write(&pool, &me, id, "from-hub", change).await.unwrap();
         assert_eq!(
@@ -1392,6 +1396,7 @@ mod tests {
             let change = Push {
                 message: "Offer".into(),
                 branch: Some(format!("offer/{kind}")),
+                ..Push::default()
             };
             let written = write(&pool, &me, id, "one", change).await.unwrap();
             assert_eq!(written["pullRequest"], request);
@@ -1457,6 +1462,7 @@ mod tests {
         let branch = Push {
             message: "Side".into(),
             branch: Some("side/change".into()),
+            ..Push::default()
         };
         sqlx::query("UPDATE dashboard SET data = jsonb_set(data, '{title}', '\"side\"') WHERE uid = 'two'")
             .execute(&pool)
