@@ -506,6 +506,11 @@ mod tests {
             200
         );
         let path = "/apis/rules.alerting.grafana.app/v0alpha1/namespaces/default/searchAlertRules";
+        let filtered = json!({"apiVersion":"search.grafana.app/v0alpha1", "kind":"SearchQuery", "where":{"and":[{"filter":{"field":"name", "operator":"In", "values":["b"]}}, {"filter":{"field":"type", "operator":"In", "values":["alertrule"]}}]}});
+        let (code, filtered) = call(&pool, "POST", path, Some("user"), Some(filtered)).await;
+        assert_eq!(code, 200, "{filtered}");
+        assert_eq!(filtered["metadata"]["totalHits"], 1);
+        assert_eq!(filtered["items"][0]["resource"]["name"], "b");
         let default_query = json!({"apiVersion":"search.grafana.app/v0alpha1", "kind":"SearchQuery", "fields":[], "sort":[{"field":"name", "direction":"desc"}]});
         let (code, defaults) = call(&pool, "POST", path, Some("user"), Some(default_query)).await;
         assert_eq!(code, 200, "{defaults}");
