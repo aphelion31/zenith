@@ -645,6 +645,21 @@ async fn sent_notifications_are_listed_only_for_folders_one_may_see(pool: PgPool
     .await
     .unwrap();
 
+    let historian = "/apis/historian.alerting.grafana.app/v0alpha1/namespaces/default/notifications/queryalerts";
+    let id: i64 = sqlx::query_scalar("SELECT id FROM notification_history LIMIT 1")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let request = json!({"uuid":id.to_string()});
+    assert_eq!(
+        crate::tests::call(&pool, "POST", historian, None, Some(request.clone()))
+            .await
+            .0,
+        401
+    );
+    let admin = crate::tests::call(&pool, "POST", historian, ADMIN, Some(request.clone())).await;
+    assert_eq!(admin.0, 200);
+    assert_eq!(admin.1["alerts"].as_array().unwrap().len(), 1);
     let (_, _, html) = send(&pool, "superadmin", "/alerting/notifications", None).await;
     assert!(
         html.contains("Disk &#60;full&#62;") && html.contains("refused by 10.0.0.1"),
@@ -655,6 +670,9 @@ async fn sent_notifications_are_listed_only_for_folders_one_may_see(pool: PgPool
 
     let permissions = "/api/folders/infra/permissions";
     api(&pool, "POST", permissions, json!({ "items": [] })).await;
+    let hidden = crate::tests::call(&pool, "POST", historian, Some("user"), Some(request)).await;
+    assert_eq!(hidden.0, 200);
+    assert_eq!(hidden.1["alerts"], json!([]));
     let (_, _, html) = send(&pool, "user", "/alerting/notifications", None).await;
     assert!(
         html.contains("Nothing was sent") && !html.contains("10.0.0.1"),

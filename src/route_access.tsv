@@ -423,3 +423,4 @@ PATCH	/apis/dashboard.grafana.app/v2beta1/namespaces/{namespace}/variables/{name
 DELETE	/apis/dashboard.grafana.app/v2beta1/namespaces/{namespace}/variables/{name}	member
 GET	/apis/rules.alerting.grafana.app/v0alpha1/namespaces/{namespace}/{kind}/{uid}	member
 GET	/api/ruler/grafana/api/v1/export/rules	member
+POST	/apis/historian.alerting.grafana.app/v0alpha1/namespaces/{namespace}/notifications/queryalerts	member	{"uuid":"1"}
