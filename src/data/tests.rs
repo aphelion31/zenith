@@ -1431,6 +1431,30 @@ async fn limited<T>(change: impl FnOnce(&mut super::Limits), work: impl Future<O
 }
 
 #[sqlx::test]
+async fn denied_hosts_and_listed_headers_apply_to_data_sources(pool: PgPool) {
+    let (url, seen) = stub(json!({ "status": "success", "data": { "resultType": "matrix", "result": [] } })).await;
+    let uid = create(
+        &pool,
+        json!({ "name": "P", "type": "prometheus", "url": url, "jsonData": { "httpHeaderName1": "X-Scope-OrgID" },
+                "secureJsonData": { "httpHeaderValue1": "tenant-7" } }),
+    )
+    .await;
+    let asked = || {
+        query(
+            &pool,
+            json!([{ "refId": "A", "datasource": { "uid": uid }, "expr": "up" }]),
+        )
+    };
+    let (status, out) = limited(|l| l.drop_headers = "x-scope-orgid".into(), asked()).await;
+    assert_eq!(status, 200, "{out}");
+    assert!(said(&seen).contains("tenant= "));
+    let (status, out) = limited(|l| l.deny_hosts = "127.0.0.1".into(), asked()).await;
+    assert_eq!(status, 400, "{out}");
+    assert!(out.to_string().contains("blocked"), "{out}");
+    assert_eq!(said(&seen), "");
+}
+
+#[sqlx::test]
 async fn server_limits_apply_to_queries(pool: PgPool) {
     let (url, seen) = stub(
         json!({ "status": "success", "data": { "resultType": "vector", "result": [

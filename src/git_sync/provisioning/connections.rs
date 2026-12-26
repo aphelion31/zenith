@@ -3,6 +3,7 @@
 //! Dependencies: git_sync (connections, app), table git_connection.
 //! Main functions: router. Side effects: keeps and removes connections, calls Git hosts.
 
+use crate::data::egress::Outgoing as _;
 use axum::{
     Json, Router,
     extract::{Path, Query, State},
@@ -391,7 +392,7 @@ async fn repositories(me: Session, State(pool): State<PgPool>, Path((namespace, 
         .header("accept", "application/vnd.github+json")
         .header("user-agent", "zenith")
         .bearer_auth(token)
-        .send()
+        .send_cleaned()
         .await
         .map_err(|_| refused())?
         .json()

@@ -1,5 +1,6 @@
 //! Watching the server: Prometheus metrics, one log line per request and optional OTLP traces.
 
+use crate::data::egress::Outgoing as _;
 use std::{
     cell::RefCell,
     collections::BTreeMap,
@@ -212,7 +213,7 @@ async fn follow_sampling(url: String, share: Arc<AtomicU64>) {
             .get(&url)
             .query(&[("service", "zenith")])
             .timeout(FLUSH)
-            .send()
+            .send_cleaned()
             .await;
         let answer = match answer.and_then(reqwest::Response::error_for_status) {
             Ok(answer) => answer.json::<Value>().await,
@@ -687,7 +688,7 @@ async fn export(sink: Sink, mut spans: mpsc::Receiver<Value>) {
                         .timeout(FLUSH)
                         .header(header::CONTENT_TYPE, "application/json")
                         .body(body.to_string())
-                        .send()
+                        .send_cleaned()
                         .await;
                     if let Err(error) = sent.and_then(reqwest::Response::error_for_status) {
                         tracing::warn!(%error, "traces were not accepted");

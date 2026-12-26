@@ -3,6 +3,7 @@
 //! Dependencies: data (guarded HTTP client, the key that seals), table secret_keeper.
 //! Main functions: add, list, test, remove, read, write, erase, rotate. Side effects: calls the store.
 
+use crate::data::egress::Outgoing as _;
 use axum::{
     Json,
     extract::{Path, State},
@@ -56,7 +57,7 @@ impl Vault {
         if let Some(body) = body {
             request = request.json(&body);
         }
-        let response = request.send().await.map_err(|_| unanswered())?;
+        let response = request.send_cleaned().await.map_err(|_| unanswered())?;
         if !response.status().is_success() {
             tracing::warn!(status = %response.status(), "Vault refused");
             return Err(unanswered());

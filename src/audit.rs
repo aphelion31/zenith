@@ -4,6 +4,7 @@
 //! Dependencies: data (who asks, the guarded client). Main functions: start, record. Side effects:
 //! appends to `auditing.file.path` and pushes to the Loki at `auditing.loki.url`.
 
+use crate::data::egress::Outgoing as _;
 use std::{
     path::PathBuf,
     sync::OnceLock,
@@ -97,7 +98,10 @@ async fn push(url: &str, tenant: Option<&str>, records: &[Value], lines: Vec<Str
     if let Some(tenant) = tenant {
         request = request.header("x-scope-orgid", tenant);
     }
-    let answer = request.send().await.map_err(|error| error.without_url().to_string())?;
+    let answer = request
+        .send_cleaned()
+        .await
+        .map_err(|error| error.without_url().to_string())?;
     match answer.status().is_success() {
         true => Ok(()),
         false => Err(format!("Loki answered {}", answer.status())),
