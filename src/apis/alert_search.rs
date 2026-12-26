@@ -205,6 +205,7 @@ async fn search(
             "annotations":serde_json::to_string(&rule.annotations).map_err(|_| BAD)?,
             "datasourceUIDs":datasource_uids,
             "dashboardUID":rule.annotations.get("__dashboardUid__"), "panelID":rule.annotations.get("__panelId__")});
+        data["name"] = json!(rule.uid);
         data["type"] = json!(if recording { "recordingrule" } else { "alertrule" });
         if rules::seconds(&rule.pending).is_some_and(|seconds| seconds > 0) {
             data["for"] = json!(rule.pending);
@@ -370,6 +371,9 @@ fn matches_where(node: &Value, data: &Value, depth: usize) -> Result<bool, Error
         }
         let field = filter.get("field").and_then(Value::as_str).ok_or(BAD)?;
         if ![
+            "name",
+            "type",
+            "notificationType",
             "folder",
             "datasourceUIDs",
             "labels",
@@ -392,7 +396,23 @@ fn matches_where(node: &Value, data: &Value, depth: usize) -> Result<bool, Error
             return Err(BAD);
         }
         let values = filter.get("values").and_then(Value::as_array).ok_or(BAD)?;
-        if values.is_empty() || values.iter().any(|v| !v.is_string()) || (field == "labels" && values.len() != 1) {
+        if values.is_empty()
+            || values.iter().any(|v| !v.is_string())
+            || ([
+                "labels",
+                "type",
+                "paused",
+                "dashboardUID",
+                "panelID",
+                "receiver",
+                "notificationType",
+                "routingTree",
+                "metric",
+                "targetDatasourceUID",
+            ]
+            .contains(&field)
+                && values.len() != 1)
+        {
             return Err(BAD);
         }
         let value = &data[field];
