@@ -452,6 +452,10 @@ async fn loki_and_prometheus_resources_reach_their_api(pool: PgPool) {
     let (status, out) = call(&pool, "POST", &path, Some("user"), None).await;
     assert_eq!(status, 403, "{out}");
     assert_eq!(said(&seen), "");
+    let path = format!("/api/datasources/uid/{prom}/resources/api/v1/status/tsdb");
+    let (status, out) = call(&pool, "GET", &path, ADMIN, None).await;
+    assert_eq!(status, 403, "{out}");
+    assert_eq!(said(&seen), "");
 }
 
 #[sqlx::test]

@@ -462,6 +462,10 @@ pub fn filled(ids: &Value, made: &[(&str, &str, String)], path: &str) -> String 
             let Some(name) = part.strip_prefix('{').and_then(|p| p.strip_suffix('}')) else {
                 return part.to_owned();
             };
+            // A data source passes on only the resources its plugin offers.
+            if name == "*path" && path.contains("/resources/") {
+                return "api/v1/rules".to_owned();
+            }
             if let Some((.., id)) = made
                 .iter()
                 .find(|(starts, of, _)| path.starts_with(starts) && *of == name)
