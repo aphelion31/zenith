@@ -1,0 +1,15 @@
+diff --git a/public/app/features/alerting/unified/settings/import/stagedConfig.ts b/public/app/features/alerting/unified/settings/import/stagedConfig.ts
+--- a/public/app/features/alerting/unified/settings/import/stagedConfig.ts
++++ b/public/app/features/alerting/unified/settings/import/stagedConfig.ts
+@@ -112,6 +112,11 @@
+  * Names are returned positionally so callers can pair them with the staged resources they render.
+  */
+ export function resolveMergedNames(staged: string[], live: string[], identifier: string): string[] {
++  // Changed by Zenith: a staged import is already part of the live config, under its final names.
++  if (staged.every((name) => live.includes(name))) {
++    return staged;
++  }
++
+   // Who owns each name: -1 for the live config, otherwise the index of the staged resource holding it.
+   const owner = new Map<string, number>();
+   live.forEach((name) => owner.set(name, -1));

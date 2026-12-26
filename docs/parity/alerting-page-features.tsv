@@ -85,7 +85,7 @@ import	Automatically synchronize Alertmanager configuration	done	src/alerting/al
 import	Promote an imported configuration to editable resources	done	src/alerting/convert.rs::promote; test alerting::convert::tests::an_imported_alertmanager_file_is_read_only_until_promoted
 import	Import Alertmanager inhibition rules	done	src/alerting/convert/alertmanager.rs::inhibition; test alerting::convert::tests::an_alertmanager_file_brings_its_templates_rules_and_defaults
 import	Import conflicting receiver names without overwriting	done	src/alerting/convert/alertmanager.rs::free; test ui::alerting::tests::an_alertmanager_configuration_is_added_next_to_what_exists
-import	Review or revert a complete staged import	todo	src/alerting/convert.rs::promote removes provenance, but there is no staged-import review or whole-import revert page.
+import	Review or revert a complete staged import	done	src/alerting/convert/staged.rs, test a_staged_import_is_shown_and_reverted
 export	Download an unsaved rule as YAML	done	src/ui/alerting/rule.rs::submit; test ui::alerting::tests::an_unsaved_rule_is_downloaded_and_not_stored
 export	Open links to alerting export files	done	src/ui/alerting/../alerting.rs; test ui::alerting::tests::the_export_page_links_every_file
 setup	Write alert state history to Loki	done	src/alerting/loki.rs::push; test alerting::loki::tests::changes_of_state_go_to_loki_and_are_read_from_the_primary

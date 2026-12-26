@@ -426,3 +426,56 @@ templates: ["*.tmpl"]
         .unwrap();
     assert_eq!(rules, ["old/0"]);
 }
+
+#[sqlx::test]
+async fn a_staged_import_is_shown_and_reverted(pool: PgPool) {
+    const CONFIG: &str = "/api/alertmanager/grafana/config/api/v1/alerts";
+    let admin = Some("superadmin");
+    let file = json!({
+        "alertmanager_config": "route: { receiver: hook }\nreceivers: [{ name: hook, webhook_configs: [{ url: 'http://secret.test/key' }] }]\ninhibit_rules: [{ source_matchers: ['a=b'], target_matchers: ['c=d'] }]\n",
+        "template_files": { "greeting": "{{ define \"g\" }}hi{{ end }}" },
+    });
+    let ask = async |method: &str, headers: &[(&str, &str)], body: String| {
+        let mut all = vec![
+            ("content-type", "application/json"),
+            ("x-grafana-alerting-config-identifier", "old"),
+        ];
+        all.extend_from_slice(headers);
+        send(&pool, method, "/api/convert/api/v1/alerts", &all, &body).await
+    };
+    let (status, found) = ask("POST", &[], file.to_string()).await;
+    assert_eq!(status, 202, "{found}");
+
+    let (_, config) = call(&pool, "GET", CONFIG, admin, None).await;
+    let staged = &config["extra_config"][0];
+    assert_eq!(staged["identifier"], "old", "{config}");
+    let summary = staged["alertmanager_config"].as_str().unwrap();
+    assert!(
+        summary.contains("webhook_configs") && !summary.contains("secret.test"),
+        "{summary}"
+    );
+    assert!(staged["template_files"]["greeting"].is_string(), "{staged}");
+    // The preview of a promote sends the summary back.
+    let again = json!({ "alertmanager_config": summary, "template_files": staged["template_files"] });
+    let preview = [
+        ("x-grafana-alerting-dry-run", "true"),
+        ("x-grafana-alerting-promote", "true"),
+    ];
+    let (status, found) = ask("POST", &preview, again.to_string()).await;
+    assert_eq!(status, 202, "{found}");
+
+    let (status, found) = ask("DELETE", &[], String::new()).await;
+    assert_eq!(status, 202, "{found}");
+    let (_, config) = call(&pool, "GET", CONFIG, admin, None).await;
+    assert_eq!(config["extra_config"], json!([]));
+    assert!(
+        !config.to_string().contains("hook") && config["template_files"]["greeting"].is_null(),
+        "{config}"
+    );
+    let left: i64 =
+        sqlx::query_scalar("SELECT (SELECT count(*) FROM inhibition_rule) + (SELECT count(*) FROM alert_provenance)")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(left, 0);
+}

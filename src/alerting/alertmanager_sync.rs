@@ -50,10 +50,10 @@ pub async fn set(pool: &PgPool, me: &Session, source: &str) -> Result<(), sqlx::
 }
 
 /// Takes away the imported policy, contact points and mute timings.
-async fn remove(
+pub(super) async fn remove(
     pool: &PgPool,
     me: &Session,
-    imported: &str,
+    (label, imported): (&str, &str),
     points: &[String],
     timings: &[String],
 ) -> Result<(), Error> {
@@ -61,7 +61,7 @@ async fn remove(
     let before = tree.routes.len();
     tree.routes.retain(|route| {
         let first = route.object_matchers.first();
-        first.is_none_or(|(label, _, value)| label != LABEL || value != imported)
+        first.is_none_or(|(of, _, value)| of != label || value != imported)
     });
     if tree.routes.len() != before {
         let _ = policies::save(me.clone(), State(pool.clone()), Json(tree)).await?;
@@ -104,11 +104,11 @@ async fn sync(pool: &PgPool, me: &Session, source: &str) -> Result<(), String> {
         .first()
         .map(|state| state.id);
     let done = async {
-        remove(pool, me, &imported, &points, &timings).await?;
+        remove(pool, me, (LABEL, &imported), &points, &timings).await?;
         convert::alertmanager::import(me.clone(), pool.clone(), file, LABEL, source).await
     };
     match done.await {
-        Ok((points, timings)) => {
+        Ok((points, timings, _)) => {
             sqlx::query(
                 "UPDATE alertmanager_sync SET config = $2, points = $3, timings = $4, imported = $5 WHERE org_id = $1",
             )
