@@ -44,6 +44,7 @@ RUN apk add --no-cache ca-certificates tzdata
 COPY --from=build /out/zenith /usr/local/bin/zenith
 COPY --from=fonts /fonts /usr/share/zenith/fonts
 ENV ZENITH_FONTS=/usr/share/zenith/fonts
+ENV ZENITH_UI=grafana
 COPY --from=web /work/frontend /usr/share/zenith/frontend
 ENV ZENITH_FRONTEND=/usr/share/zenith/frontend
 # A volume mounted here takes this owner, so the server can store pictures in it.
