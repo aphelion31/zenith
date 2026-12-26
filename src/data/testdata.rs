@@ -75,7 +75,7 @@ pub(super) async fn run(query: &Value, range: Range) -> Outcome {
         "random_walk_table" => Ok(vec![walk_table(query, range)]),
         "csv_metric_values" => {
             let values = numbers(&text(query, "stringInput"))?;
-            Ok(vec![series(query, spread_times(range, values.len()), values)])
+            Ok(vec![named(query, 0, spread_times(range, values.len()), values)])
         }
         "server_error_500" => {
             let typed = text(query, "stringInput");
@@ -83,7 +83,7 @@ pub(super) async fn run(query: &Value, range: Range) -> Outcome {
                 return Err("Test data: internal server error".into());
             }
             let values = numbers(&typed)?;
-            Ok(vec![series(query, spread_times(range, values.len()), values)])
+            Ok(vec![named(query, 0, spread_times(range, values.len()), values)])
         }
         "slow_query" => {
             tokio::time::sleep(wait(&text(query, "stringInput"))?).await;
@@ -94,11 +94,7 @@ pub(super) async fn run(query: &Value, range: Range) -> Outcome {
             vec![Some(range.from - 3_600_000)],
             vec![Some(10.0)],
         )]),
-        "steps" => {
-            let count = points(query);
-            let values = (1..=count).map(|i| Some(i as f64)).collect();
-            Ok(vec![series(query, spread_times(range, count), values)])
-        }
+        "steps" => Ok(vec![steps(query, range)]),
         "manual_entry" => Ok(vec![manual(query)?]),
         "csv_content" => Ok(vec![csv_frame(&text(query, "csvContent"))?]),
         "csv_file" => {
@@ -125,10 +121,13 @@ pub(super) async fn run(query: &Value, range: Range) -> Outcome {
         "variables-query" => {
             let typed = text(query, "stringInput");
             let words = typed.split(',').map(str::trim).filter(|w| !w.is_empty());
-            let words = words.take(MAX_POINTS).map(|w| Some(w.to_owned())).collect();
+            let words: Vec<_> = words.take(MAX_POINTS).map(|w| Some(w.to_owned())).collect();
             Ok(vec![Frame::new(
                 "variables",
-                vec![Field::new("text", Values::Text(words))],
+                vec![
+                    Field::new("value", Values::Text(words.clone())),
+                    Field::new("text", Values::Text(words)),
+                ],
             )])
         }
         "error_with_source" => {
@@ -229,11 +228,19 @@ fn frame_name(query: &Value, index: usize) -> String {
     }
 }
 
+/// `Time` and `Value` columns in a frame that carries the name of the series.
 fn series(query: &Value, times: Vec<Option<i64>>, values: Vec<Option<f64>>) -> Frame {
-    let mut value = Field::new("value", Values::Number(values));
+    let mut value = Field::new("Value", Values::Number(values));
     value.labels = labels(&text(query, "labels"), 0);
-    let fields = vec![Field::new("time", Values::Time(times)), value];
+    let fields = vec![Field::new("Time", Values::Time(times)), value];
     Frame::new(frame_name(query, 0), fields)
+}
+
+/// A walk or typed values: the value column itself is named after the series.
+fn named(query: &Value, index: usize, times: Vec<Option<i64>>, values: Vec<Option<f64>>) -> Frame {
+    let mut value = Field::new(frame_name(query, index), Values::Number(values));
+    value.labels = labels(&text(query, "labels"), index);
+    Frame::new("", vec![Field::new("time", Values::Time(times)), value])
 }
 
 fn numbers(typed: &str) -> Result<Vec<Option<f64>>, String> {
@@ -271,17 +278,31 @@ fn walks(query: &Value, range: Range) -> Vec<Frame> {
     let many = self::count(query, "/seriesCount", 1, MAX_SERIES).max(1);
     let each = count.min(MAX_POINTS * 2 / many).max(1);
     (0..many)
-        .map(|index| {
-            let mut value = Field::new("value", Values::Number(walk(query, each)));
-            value.labels = labels(&text(query, "labels"), index);
-            // Several series need something to tell them apart.
-            if many > 1 && value.labels.is_empty() {
-                value.labels.insert("series".into(), index.to_string());
-            }
-            let time = Field::new("time", Values::Time(spread_times(range, each)));
-            Frame::new(frame_name(query, index), vec![time, value])
-        })
+        .map(|index| named(query, index, spread_times(range, each), walk(query, each)))
         .collect()
+}
+
+/// One step further every second through the written list, with a flag for each step.
+fn steps(query: &Value, range: Range) -> Frame {
+    let written = query["csvContent"].as_str().unwrap_or("a\n,b\nc\n");
+    let lines = written.lines().map(str::trim).filter(|l| !l.is_empty());
+    let steps: Vec<&str> = lines.take(MAX_COLUMNS).collect();
+    let at = (range.to / 1000).rem_euclid(steps.len().max(1) as i64) as usize;
+    let alias = text(query, "alias");
+    let name = if alias.is_empty() { "step" } else { &alias };
+    let current = steps.get(at).map(|s| (*s).to_owned());
+    let mut fields = vec![
+        Field::new("time", Values::Time(vec![Some(range.to)])),
+        Field::new("index", Values::Number(vec![Some(at as f64)])),
+        Field::new(name, Values::Text(vec![current])),
+    ];
+    fields.extend(
+        steps
+            .iter()
+            .enumerate()
+            .map(|(i, step)| Field::new(format!("{name}-{step}"), Values::Bool(vec![Some(i <= at)]))),
+    );
+    Frame::new("", fields)
 }
 
 /// The named live channels, as walks with the pace and shape of each.
@@ -297,28 +318,35 @@ fn live(query: &Value, range: Range) -> Vec<Frame> {
     if channel.contains("flakey") {
         plain["dropPercent"] = json!(20);
     }
-    if channel.contains("labeled") {
+    let labeled = channel.contains("labeled");
+    if labeled {
         plain["labels"] = json!("hello=world");
     }
-    paced(&plain, range, step)
+    let (times, values) = paced(&plain, range, step);
+    let beside = |by: f64| Values::Number(values.iter().map(|v| v.map(|v| v + by)).collect());
+    let (low, high) = (beside(-10.0), beside(10.0));
+    let mut frame = series(&plain, times, values);
+    frame.name = "testdata".into();
+    if !labeled {
+        frame.fields.extend([Field::new("Min", low), Field::new("Max", high)]);
+    }
+    vec![frame]
 }
 
 /// The newest readings of a walk with one point every `step` milliseconds.
-fn paced(query: &Value, range: Range, step: i64) -> Vec<Frame> {
+fn paced(query: &Value, range: Range, step: i64) -> (Vec<Option<i64>>, Vec<Option<f64>>) {
     let most = points(query) as i64;
     let from = range.from.max(range.to - step * (most - 1));
     let times: Vec<Option<i64>> = aligned(Range { from, to: range.to }, step).map(Some).collect();
-    let mut value = Field::new("value", Values::Number(walk(query, times.len())));
-    value.labels = labels(&text(query, "labels"), 0);
-    let fields = vec![Field::new("time", Values::Time(times)), value];
-    vec![Frame::new(frame_name(query, 0), fields)]
+    let values = walk(query, times.len());
+    (times, values)
 }
 
 /// What a client stream would have sent by now: a signal with bands around it, log lines or a trace.
 fn stream(query: &Value, range: Range) -> Vec<Frame> {
     let stream = &query["stream"];
     match stream["type"].as_str().unwrap_or("signal") {
-        "logs" => return vec![logs(query, range)],
+        "logs" => return vec![streamed_lines(query, range)],
         "traces" => return vec![trace(query, range)],
         _ => {}
     }
@@ -332,20 +360,22 @@ fn stream(query: &Value, range: Range) -> Vec<Frame> {
         "spread": stream["spread"],
         "noise": stream["noise"],
     });
-    let mut frames = paced(&shaped, range, speed);
+    let (times, values) = paced(&shaped, range, speed);
     let bands = count(query, "/stream/bands", 0, 10);
     let noise = number(query, "/stream/noise").unwrap_or(0.0).abs().max(1.0);
-    if let Some(frame) = frames.first_mut()
-        && let Some(Values::Number(values)) = frame.fields.get(1).map(|f| f.values.clone())
-    {
-        for band in 1..=bands {
-            let beside = |by: f64| Values::Number(values.iter().map(|v| v.map(|v| v + by)).collect());
-            let gap = band as f64 * noise;
-            frame.fields.push(Field::new(format!("min{band}"), beside(-gap)));
-            frame.fields.push(Field::new(format!("max{band}"), beside(gap)));
-        }
+    let alias = text(query, "alias");
+    let name = if alias.is_empty() { "value" } else { &alias };
+    let beside = |by: f64| Values::Number(values.iter().map(|v| v.map(|v| v + by)).collect());
+    let mut value = Field::new(name, beside(0.0));
+    value.labels = labels(&text(query, "labels"), 0);
+    let mut fields = vec![Field::new("time", Values::Time(times)), value];
+    for band in 1..=bands {
+        let suffix = if bands > 1 { format!(" {band}") } else { String::new() };
+        let gap = band as f64 * noise;
+        fields.push(Field::new(format!("Min{suffix}"), beside(-gap)));
+        fields.push(Field::new(format!("Max{suffix}"), beside(gap)));
     }
-    frames
+    vec![Frame::new("", fields)]
 }
 
 /// Simulated signals, `sim.key.tick` readings a second: a sine wave, a circling flight, a tank.
@@ -606,7 +636,7 @@ fn waves(query: &Value, range: Range) -> Outcome {
                     (Some(t), values[at])
                 })
                 .unzip();
-            let mut value = Field::new("value", Values::Number(values));
+            let mut value = Field::new("Value", Values::Number(values));
             value.labels = labels(&text(wave, "labels"), index);
             let name = text(wave, "name");
             let name = if name.is_empty() {
@@ -614,7 +644,7 @@ fn waves(query: &Value, range: Range) -> Outcome {
             } else {
                 name
             };
-            Ok(Frame::new(name, vec![Field::new("time", Values::Time(times)), value]))
+            Ok(Frame::new(name, vec![Field::new("Time", Values::Time(times)), value]))
         })
         .collect()
 }
@@ -643,22 +673,47 @@ const MESSAGES: [&str; 6] = [
     "upstream refused the connection service=mailer",
 ];
 
+fn message(i: usize) -> String {
+    let kind = i % LEVELS.len();
+    format!("level={} {}", LEVELS[kind], MESSAGES[kind])
+}
+
+/// Lines as a client stream sends them.
+fn streamed_lines(query: &Value, range: Range) -> Frame {
+    let count = count(query, "/lines", 10, MAX_POINTS);
+    let line = Field::new("line", Values::Text((0..count).map(|i| Some(message(i))).collect()));
+    let time = Field::new("time", Values::Time(spread_times(range, count)));
+    Frame::new("", vec![line, time])
+}
+
 /// Lines in a fixed order, newest last, so a picture of them is the same each time.
 fn logs(query: &Value, range: Range) -> Frame {
     let count = count(query, "/lines", 10, MAX_POINTS);
-    let times = spread_times(range, count);
-    let lines = (0..count).map(|i| {
-        let kind = i % LEVELS.len();
-        Some(format!("level={} {}", LEVELS[kind], MESSAGES[kind]))
+    let level = query["levelColumn"] == true;
+    let written = labels(&text(query, "labels"), 0);
+    let rows = (0..count).map(|i| {
+        let mut of = json!(written);
+        of["container_id"] = json!("f36a9eaa6d34");
+        of["hostname"] = json!(format!("srv-00{}", i % 2 + 1));
+        let mut types = json!({ "container_id": "Indexed label", "hostname": "Parsed field" });
+        if level {
+            of["level"] = json!(LEVELS[i % LEVELS.len()]);
+            types["level"] = json!("Metadata");
+        }
+        (of, types)
     });
-    let mut line = Field::new("line", Values::Text(lines.collect()));
-    line.labels = labels(&text(query, "labels"), 0);
-    let mut fields = vec![Field::new("time", Values::Time(times)), line];
-    if query["levelColumn"] == true {
-        let levels = (0..count).map(|i| Some(LEVELS[i % LEVELS.len()].to_owned()));
-        fields.push(Field::new("level", Values::Text(levels.collect())));
-    }
-    Frame::new("logs", fields)
+    let (of, types): (Vec<Value>, Vec<Value>) = rows.unzip();
+    let ids = (0..count).map(|i| Some(format!("{}_{i}", range.to)));
+    let fields = vec![
+        Field::new("labels", Values::Json(of)),
+        Field::new("timestamp", Values::Time(spread_times(range, count))),
+        Field::new("body", Values::Text((0..count).map(|i| Some(message(i))).collect())),
+        Field::new("id", Values::Text(ids.collect())),
+        Field::new("labelTypes", Values::Json(types)),
+    ];
+    let mut frame = Frame::new("", fields);
+    frame.logs = true;
+    frame
 }
 
 fn words<'a>(values: impl IntoIterator<Item = &'a str>) -> Values {
@@ -847,8 +902,8 @@ fn exemplars(query: &Value, range: Range) -> Frame {
     let mut frame = Frame::new(
         "exemplar",
         vec![
-            Field::new("time", Values::Time(spread_times(range, count))),
-            Field::new("value", Values::Number(values.collect())),
+            Field::new("Time", Values::Time(spread_times(range, count))),
+            Field::new("Value", Values::Number(values.collect())),
             Field::new("traceID", Values::Text(ids.collect())),
         ],
     );
