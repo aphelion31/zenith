@@ -394,7 +394,7 @@ fn with_fields(frame: &Frame, fields: Vec<Field>) -> Frame {
         notice: frame.notice.clone(),
         logs: false,
         exemplar: frame.exemplar,
-        prometheus_vector: frame.prometheus_vector,
+        instant_vector: frame.instant_vector,
         fields,
     }
 }

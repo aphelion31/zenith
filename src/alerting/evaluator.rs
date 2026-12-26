@@ -576,9 +576,9 @@ pub async fn observe(
     let seen = match results.remove(rule.result()) {
         Some(Ok(frames))
             if rule.record.is_none()
-                && frames
-                    .iter()
-                    .any(|frame| frame.fields.iter().any(|field| matches!(field.values, Values::Time(_)))) =>
+                && frames.iter().any(|frame| {
+                    !frame.instant_vector && frame.fields.iter().any(|field| matches!(field.values, Values::Time(_)))
+                }) =>
         {
             Err(format!(
                 "invalid format of evaluation results for the alert definition {}: looks like time series data, only reduced data can be alerted on.",

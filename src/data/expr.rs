@@ -32,7 +32,7 @@ fn items(frames: &[Frame]) -> Vec<Item> {
     let mut items = Vec::new();
     // Exemplars are single observations, not series to compute or alert on.
     for frame in frames.iter().filter(|frame| !frame.exemplar) {
-        if frame.prometheus_vector {
+        if frame.instant_vector {
             if let [time, value] = frame.fields.as_slice()
                 && matches!(&time.values, Values::Time(times) if times.len() == 1)
                 && let Values::Number(values) = &value.values
