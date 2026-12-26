@@ -1,5 +1,6 @@
 # Every page route outside /api and the least a caller needs for it: open (no session), member,
 # editor, admin (of the org) or server (superadmin). Read like route_access.tsv.
+GET	/bootdata	member
 GET	/	member
 GET	/admin	admin
 GET	/admin/advisor	admin
@@ -127,6 +128,7 @@ GET	/d/{uid}/diagnostics	editor
 POST	/d/{uid}/notebook	editor
 GET	/d/{uid}/panel/{panel}	editor
 POST	/d/{uid}/panel/{panel}	editor
+GET	/d/{uid}/panel/{panel}/inspect	editor
 POST	/d/{uid}/publish	editor
 GET	/d/{uid}/snapshot	editor
 POST	/d/{uid}/snapshot	editor

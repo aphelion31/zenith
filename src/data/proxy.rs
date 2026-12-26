@@ -27,6 +27,10 @@ pub fn router() -> Router<AppState> {
             "/api/datasources/proxy/uid/{uid}/{*path}",
             get(handle).post(handle).delete(handle),
         )
+        .route(
+            "/api/datasources/proxy/{id}/{*path}",
+            get(handle).post(handle).delete(handle),
+        )
         .route("/api/datasources/uid/{uid}/resources/{*path}", get(handle))
 }
 
@@ -46,12 +50,25 @@ async fn handle(
     me: Session,
     State(pool): State<PgPool>,
     Extension(key): Extension<Key>,
-    Path((uid, _)): Path<(String, String)>,
+    Path(named): Path<std::collections::HashMap<String, String>>,
     method: Method,
     uri: Uri,
     headers: HeaderMap,
     body: Bytes,
 ) -> Result<Response, Error> {
+    let uid = match named.get("uid") {
+        Some(uid) => uid.clone(),
+        // The older form names the data source by its number.
+        None => {
+            let id = named.get("id").and_then(|id| id.parse::<i64>().ok());
+            sqlx::query_scalar("SELECT uid FROM data_source WHERE org_id = $1 AND id = $2")
+                .bind(me.org_id)
+                .bind(id)
+                .fetch_optional(&pool)
+                .await?
+                .ok_or(Error::new(StatusCode::NOT_FOUND, "Data source not found"))?
+        }
+    };
     let source = find_uid(&pool, me.org_id, &uid).await?;
     access::require_sources(
         &pool,
@@ -66,13 +83,14 @@ async fn handle(
         me.require_editor()?;
     }
     // The path as it was sent, so that its encoding reaches the data source unchanged.
-    let raw = match uri.path().split_once("/resources/") {
-        Some((before, rest)) if !before.contains("/proxy/uid/") => rest,
-        _ => uri
-            .path()
-            .split_once("/proxy/uid/")
-            .and_then(|(_, rest)| rest.split_once('/'))
-            .map_or("", |(_, rest)| rest),
+    let proxied = uri.path().starts_with("/api/datasources/proxy/");
+    let raw = match proxied {
+        // `uid/<uid>/<path>` or `<id>/<path>`.
+        true => uri.path()["/api/datasources/proxy/".len()..]
+            .splitn(if named.contains_key("uid") { 3 } else { 2 }, '/')
+            .last()
+            .unwrap_or_default(),
+        false => uri.path().split_once("/resources/").map_or("", |(_, rest)| rest),
     };
     if escapes(raw) {
         return Err(bad("The path must stay below the data source URL"));
@@ -81,9 +99,13 @@ async fn handle(
         Some(query) => format!("{raw}?{query}"),
         None => raw.to_owned(),
     };
+    // The test source has no server behind it.
+    if source.kind == "testdata" && method == Method::GET && !proxied && raw == "scenarios" {
+        return Ok(axum::Json(super::testdata::scenarios()).into_response());
+    }
     let secrets = key.open(&source.owner(), &source.secrets)?;
     // Parca speaks gRPC, so its resources are asked here and not passed on.
-    if source.kind == "parca" && method == Method::GET && !uri.path().contains("/proxy/uid/") {
+    if source.kind == "parca" && method == Method::GET && !proxied {
         let label = uri
             .query()
             .unwrap_or_default()
@@ -100,7 +122,7 @@ async fn handle(
         );
     }
     // Only resources are kept: the proxy passes on whatever a client asks for.
-    let resource = method == Method::GET && !uri.path().contains("/proxy/uid/");
+    let resource = method == Method::GET && !proxied;
     let cached = match resource {
         true => cache::slot(&pool, &source, true, None, |_| target.clone()).await?,
         false => None,

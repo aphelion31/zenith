@@ -42,6 +42,25 @@ async fn stored(pool: &PgPool, me: &Session, service: &str) -> Result<Option<Kep
     Ok(found.map(|data| Kept { data: data.0 }))
 }
 
+/// What a service keeps for the caller, for the `/apis` shape of the same storage.
+pub(crate) async fn data(
+    pool: &PgPool,
+    me: &Session,
+    service: &str,
+) -> Result<Option<BTreeMap<String, String>>, Error> {
+    Ok(stored(pool, me, service).await?.map(|kept| kept.data))
+}
+
+/// Replaces it, within the limits of the `/api` route.
+pub(crate) async fn keep(
+    pool: &PgPool,
+    me: &Session,
+    service: &str,
+    data: BTreeMap<String, String>,
+) -> Result<(), Error> {
+    store(pool, me, service, Kept { data }).await.map(drop)
+}
+
 async fn store(pool: &PgPool, me: &Session, service: &str, kept: Kept) -> Result<Json<Kept>, Error> {
     let named = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.');
     if service.len() > 100 || !service.chars().all(named) {

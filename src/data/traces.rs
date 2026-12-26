@@ -201,6 +201,7 @@ pub async fn jaeger(source: &DataSource, secrets: &Secrets, query: &Value, range
     let micros = |ms: i64| (ms * 1000).to_string();
     let text = |key: &str| query[key].as_str().filter(|v| !v.is_empty() && *v != "All");
     match query["queryType"].as_str() {
+        Some("upload") => uploaded(query, |data| jaeger_spans(&data["data"][0])),
         Some("search") => {
             let mut params = vec![
                 ("service", text("service").ok_or("Choose a service")?.to_owned()),
@@ -264,9 +265,16 @@ pub async fn jaeger(source: &DataSource, secrets: &Secrets, query: &Value, range
 // Zipkin.
 
 pub async fn zipkin(source: &DataSource, secrets: &Secrets, query: &Value) -> Outcome {
+    if query["queryType"] == "upload" {
+        return uploaded(query, zipkin_spans);
+    }
     let id = trace_id(query["query"].as_str().unwrap_or_default())?;
     let data = get(source, secrets, &format!("/api/v2/trace/{id}"), &[]).await?;
-    let spans: Vec<Span> = items(&data)
+    Ok(vec![trace_frame(&zipkin_spans(&data))])
+}
+
+fn zipkin_spans(data: &Value) -> Vec<Span> {
+    items(data)
         .map(|span| {
             let endpoint = &span["localEndpoint"];
             let mut tags: Vec<Value> = span["tags"]
@@ -301,8 +309,18 @@ pub async fn zipkin(source: &DataSource, secrets: &Secrets, query: &Value) -> Ou
                 references: Vec::new(),
             }
         })
-        .collect();
-    Ok(vec![trace_frame(&spans)])
+        .collect()
+}
+
+/// The trace of a file the reader has: its text stands where the trace id would.
+fn uploaded(query: &Value, spans: impl Fn(&Value) -> Vec<Span>) -> Outcome {
+    let text = query["query"].as_str().unwrap_or_default();
+    let data: Value = serde_json::from_str(text).map_err(|_| "The trace file is not valid JSON")?;
+    let found = spans(&data);
+    if found.is_empty() {
+        return Err("The file holds no spans".into());
+    }
+    Ok(vec![trace_frame(&found)])
 }
 
 // Tempo.
@@ -536,6 +554,9 @@ pub(super) async fn service_map(prometheus: &DataSource, secrets: &Secrets, aske
 
 pub async fn tempo(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
     let kind = query["queryType"].as_str().unwrap_or("traceql");
+    if kind == "upload" {
+        return uploaded(query, otlp_spans);
+    }
     let text = query["query"].as_str().unwrap_or_default().trim();
     let bounds = [
         ("start", (range.from / 1000).to_string()),
@@ -582,7 +603,11 @@ pub async fn tempo(source: &DataSource, secrets: &Secrets, query: &Value, range:
             false => Vec::new(),
         };
         let data = get(source, secrets, &format!("/api/traces/{id}"), &within).await?;
-        return Ok(vec![trace_frame(&otlp_spans(&data))]);
+        let mut spans = otlp_spans(&data);
+        if let Some(most) = query["maxSpans"].as_u64().filter(|most| *most > 0) {
+            spans.truncate(usize::try_from(most).unwrap_or(usize::MAX));
+        }
+        return Ok(vec![trace_frame(&spans)]);
     }
     let metrics = ["rate(", "_over_time("].iter().any(|f| statement.contains(f));
     if metrics {
@@ -721,4 +746,22 @@ fn summary_frame(data: &Value, groups: &[String]) -> Frame {
         fields.push(Field::new(key, Values::Number(cells.collect())));
     }
     Frame::new("Summary", fields)
+}
+
+#[cfg(test)]
+mod upload_tests {
+    use super::*;
+
+    #[test]
+    fn trace_files_of_three_kinds_are_read() {
+        let of = |text: Value| json!({ "query": text.to_string() });
+        let jaeger_file = json!({ "data": [{ "traceID": "a", "processes": {}, "spans": [{ "spanID": "b" }] }] });
+        assert!(uploaded(&of(jaeger_file), |d| jaeger_spans(&d["data"][0])).is_ok());
+        let zipkin_file = json!([{ "traceId": "a", "id": "b" }]);
+        assert!(uploaded(&of(zipkin_file), zipkin_spans).is_ok());
+        let otlp = json!({ "batches": [{ "scopeSpans": [{ "spans": [{ "spanId": "b" }] }] }] });
+        assert!(uploaded(&of(otlp), otlp_spans).is_ok());
+        assert!(uploaded(&of(json!({})), otlp_spans).is_err());
+        assert!(uploaded(&json!({ "query": "{" }), otlp_spans).is_err());
+    }
 }

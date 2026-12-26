@@ -7,13 +7,30 @@ use serde_json::{Map, Value, json};
 /// Rows and tabs inside each other deeper than this are not read.
 const DEPTH: usize = 4;
 
-/// Takes a dashboard out of its envelope. Anything else is returned as it came.
-pub fn classic(dashboard: Value) -> Value {
+/// The spec of a dashboard, and whether it came in an envelope.
+fn unwrap(dashboard: &Value) -> (&Value, bool) {
     let wrapped = dashboard["apiVersion"]
         .as_str()
         .is_some_and(|v| v.starts_with("dashboard.grafana.app/"));
-    let spec = if wrapped { &dashboard["spec"] } else { &dashboard };
-    let version_two = spec["elements"].is_object() && spec["layout"]["kind"].is_string();
+    (if wrapped { &dashboard["spec"] } else { dashboard }, wrapped)
+}
+
+fn is_version_two(spec: &Value) -> bool {
+    spec["elements"].is_object() && spec["layout"]["kind"].is_string()
+}
+
+/// The version 2 spec to keep beside the classic model, so that it reads back as it was written.
+/// An older alpha writes its queries another way and is only converted.
+pub fn kept(dashboard: &Value) -> Option<Value> {
+    let (spec, _) = unwrap(dashboard);
+    let alpha = dashboard["apiVersion"].as_str() == Some("dashboard.grafana.app/v2alpha1");
+    (is_version_two(spec) && !alpha).then(|| spec.clone())
+}
+
+/// Takes a dashboard out of its envelope. Anything else is returned as it came.
+pub fn classic(dashboard: Value) -> Value {
+    let (spec, wrapped) = unwrap(&dashboard);
+    let version_two = is_version_two(spec);
     if !wrapped && !version_two {
         return dashboard;
     }
@@ -132,6 +149,9 @@ impl Page<'_> {
                     let mut heading = json!({ "type": "row", "title": title, "collapsed": row["collapse"] == true,
                                               "gridPos": { "x": 0, "y": self.bottom, "w": 24, "h": 1 } });
                     keep(&mut heading, "conditionalRendering", &row["conditionalRendering"]);
+                    for key in ["variables", "annotations", "filters"] {
+                        keep(&mut heading, key, &row[key]);
+                    }
                     keep(&mut heading, "repeat", &row["repeat"]["value"]);
                     if !tab.is_empty() {
                         heading["tab"] = json!(tab);
@@ -429,6 +449,9 @@ fn section(board: &Value, panels: &[&Value], elements: &mut Map<String, Value>) 
             let layout = grid(board, &inside, below, elements);
             let mut spec = json!({ "title": row["title"], "collapse": row["collapsed"] == true, "layout": layout });
             keep(&mut spec, "conditionalRendering", &row["conditionalRendering"]);
+            for key in ["variables", "annotations", "filters"] {
+                keep(&mut spec, key, &row[key]);
+            }
             if row["repeat"].is_string() {
                 spec["repeat"] = json!({ "mode": "variable", "value": row["repeat"] });
             }
@@ -713,5 +736,19 @@ mod tests {
         assert_eq!(classic(plain.clone()), plain);
         let wrapped = json!({ "apiVersion": "dashboard.grafana.app/v1", "metadata": { "name": "u" }, "spec": plain });
         assert_eq!(classic(wrapped), json!({ "title": "Old", "panels": [], "uid": "u" }));
+    }
+
+    #[test]
+    fn scoped_row_fields_survive_version_two_round_trip() {
+        let board = json!({"uid":"u", "title":"Scoped", "panels":[{
+            "id":1, "type":"row", "title":"R", "collapsed":true,
+            "gridPos":{"x":0,"y":0,"w":24,"h":1},
+            "variables":[{"name":"region","type":"custom","query":"east,west"}],
+            "annotations":[{"name":"events","enable":true}],
+            "panels":[{"id":2,"title":"P","type":"stat","gridPos":{"x":0,"y":1,"w":12,"h":4}}]
+        }]});
+        let back = classic(version_two(&board));
+        assert_eq!(back["panels"][0]["variables"], board["panels"][0]["variables"]);
+        assert_eq!(back["panels"][0]["annotations"], board["panels"][0]["annotations"]);
     }
 }

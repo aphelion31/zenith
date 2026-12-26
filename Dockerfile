@@ -1,6 +1,6 @@
 # Purpose: Zenith image: one static Rust binary on Alpine.
 # Caller: scripts/deploy-vps.sh (built on the VPS), CI.
-# Dependencies: Cargo.toml, Cargo.lock, src/, templates/, static/, migrations/ (embedded).
+# Dependencies: Cargo.toml, Cargo.lock, src/, templates/, static/, migrations/ (embedded), web/.
 # Main functions: Compile `zenith` with capped Cargo jobs, run it as a non-root user.
 # Side effects: None.
 FROM rust:1-alpine AS build
@@ -17,6 +17,13 @@ RUN --mount=type=cache,id=zenith-cargo-registry,target=/usr/local/cargo/registry
     if [ -n "$CARGO_BUILD_JOBS" ]; then export CARGO_BUILD_JOBS; else unset CARGO_BUILD_JOBS; fi \
  && cargo build --locked --release \
  && install -D target/release/zenith /out/zenith
+
+# The frontend, from the pinned upstream source. See web/README.md.
+FROM node:26.13.0-trixie-slim AS web
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git librsvg2-bin unzip
+COPY web /web
+COPY static/zenith-mark.svg /static/
+RUN /web/build.sh /work
 
 # Fonts for the scripts the program does not carry, only the regular weight of each.
 FROM alpine:3 AS fonts
@@ -37,6 +44,8 @@ RUN apk add --no-cache ca-certificates tzdata
 COPY --from=build /out/zenith /usr/local/bin/zenith
 COPY --from=fonts /fonts /usr/share/zenith/fonts
 ENV ZENITH_FONTS=/usr/share/zenith/fonts
+COPY --from=web /work/frontend /usr/share/zenith/frontend
+ENV ZENITH_FRONTEND=/usr/share/zenith/frontend
 # A volume mounted here takes this owner, so the server can store pictures in it.
 RUN install -d -o 1000 -g 1000 /var/lib/zenith/images
 ENV ZENITH_EXTERNAL_IMAGE_STORAGE_LOCAL_PATH=/var/lib/zenith/images

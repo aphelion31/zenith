@@ -55,6 +55,10 @@ pub fn apply_with(
         } else {
             one(rest, id, options)?
         };
+        // A named step's results can be picked out by later steps and overrides.
+        if let Some(name) = step["refId"].as_str().filter(|n| !n.is_empty()) {
+            frames.iter_mut().for_each(|frame| name.clone_into(&mut frame.ref_id));
+        }
         frames.extend(aside);
         frames.extend(marks);
     }

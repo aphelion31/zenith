@@ -4,6 +4,7 @@
 
 use std::time::Duration;
 
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
 
 use super::query::{Outcome, Range};
@@ -34,6 +35,26 @@ const STATES: [&str; 51] = [
     "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR",
     "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY",
 ];
+
+/// The scenarios `run` answers, as the query editor lists them under `resources/scenarios`.
+pub(super) fn scenarios() -> Value {
+    let listed = "random_walk:Random Walk|random_walk_table:Random Walk Table|random_walk_with_error:Random Walk (with error)|\
+        csv_content:CSV Content|csv_file:CSV File|csv_metric_values:CSV Metric Values|manual_entry:Manual Entry|\
+        logs:Logs|trace:Trace|node_graph:Node Graph|flame_graph:Flame Graph|table_static:Table Static|\
+        annotations:Annotations|exemplars:Exemplars|simulation:Simulation|streaming_client:Streaming Client|\
+        live:Grafana Live|predictable_pulse:Predictable Pulse|predictable_csv_wave:Predictable CSV Wave|\
+        exponential_heatmap_bucket_data:Exponential heatmap bucket data|\
+        linear_heatmap_bucket_data:Linear heatmap bucket data|usa:USA generated data|arrow:Load Apache Arrow Data|\
+        raw_frame:Raw Frames|variables-query:Variables Query|steps:Steps|slow_query:Slow Query|\
+        flaky_query:Flaky Query|server_error_500:Server Error (500)|error_with_source:Error with source|\
+        errors_and_notices:Errors and Notices|datapoints_outside_range:Datapoints Outside Range|\
+        no_data_points:No Data Points";
+    listed
+        .split('|')
+        .filter_map(|one| one.split_once(':'))
+        .map(|(id, name)| serde_json::json!({ "id": id, "name": name }))
+        .collect()
+}
 
 /// Answers one query of the test source.
 pub(super) async fn run(query: &Value, range: Range) -> Outcome {
@@ -98,6 +119,7 @@ pub(super) async fn run(query: &Value, range: Range) -> Outcome {
         "annotations" => Ok(vec![annotations(query, range)]),
         "exemplars" => Ok(vec![exemplars(query, range)]),
         "usa" => Ok(usa(query, range)),
+        "arrow" => arrow(&text(query, "stringInput")),
         "raw_frame" => raw_frames(&text(query, "rawFrameContent")),
         "table_static" => Ok(vec![static_table(range)]),
         "variables-query" => {
@@ -922,6 +944,15 @@ pub(super) fn snapshot(stored: &Value) -> Outcome {
 }
 
 /// Frames as the query API writes them.
+/// The table of an Arrow stream or file typed as base64.
+fn arrow(typed: &str) -> Outcome {
+    let bytes = STANDARD
+        .decode(typed.split_whitespace().collect::<String>())
+        .map_err(|_| "The Arrow data is not base64")?;
+    let fields = super::arrow::Reader::default().read_all(&bytes, MAX_POINTS)?;
+    Ok(vec![Frame::new("arrow", fields)])
+}
+
 fn raw_frames(content: &str) -> Outcome {
     let parsed: Value = serde_json::from_str(content).map_err(|_| "The frames are not valid JSON")?;
     let list = parsed.as_array().cloned().unwrap_or_else(|| vec![parsed]);

@@ -1,6 +1,9 @@
 # Every /api route and the least a caller needs for it: open (no session), member (any role of
 # the org), editor, admin (of the org) or server (superadmin). The fourth column is the body that
 # is sent, where an empty object would be refused before the handler asks who calls.
+GET	/api/frontend/settings	member
+GET	/api/plugins	member
+GET	/api/plugins/{id}/settings	member
 GET	/api/access-control/roles	admin
 POST	/api/access-control/roles	admin
 DELETE	/api/access-control/roles/{uid}	admin
@@ -16,6 +19,7 @@ GET	/api/access-control/teams/{id}/roles	admin
 POST	/api/access-control/teams/{id}/roles	admin
 PUT	/api/access-control/teams/{id}/roles	admin
 DELETE	/api/access-control/teams/{id}/roles/{uid}	admin
+GET	/api/access-control/user/actions	member
 POST	/api/access-control/users/roles/search	admin
 GET	/api/access-control/users/{id}/roles	admin
 POST	/api/access-control/users/{id}/roles	admin
@@ -96,6 +100,7 @@ GET	/api/dashboard/snapshots	member
 POST	/api/dashboards/compatibility	member	{"dashboardJson":{},"datasourceMappings":[{"uid":"mk","type":"prometheus"}]}
 POST	/api/dashboards/db	editor
 GET	/api/dashboards/home	member
+GET	/api/dashboards/ids/{ids}	member
 POST	/api/dashboards/import	editor
 POST	/api/dashboards/interpolate	member
 GET	/api/dashboards/public-dashboards	member
@@ -105,6 +110,7 @@ DELETE	/api/dashboards/trash/{uid}	editor
 POST	/api/dashboards/trash/{uid}/restore	editor
 DELETE	/api/dashboards/uid/{uid}	editor
 GET	/api/dashboards/uid/{uid}	member
+GET	/api/dashboards/uid/{uid}/insights	member
 GET	/api/dashboards/uid/{uid}/permissions	admin
 POST	/api/dashboards/uid/{uid}/permissions	admin
 GET	/api/dashboards/uid/{uid}/public-dashboards	member
@@ -128,6 +134,9 @@ GET	/api/datasources/name/{name}	member
 DELETE	/api/datasources/proxy/uid/{uid}/{*path}	editor
 GET	/api/datasources/proxy/uid/{uid}/{*path}	member
 POST	/api/datasources/proxy/uid/{uid}/{*path}	editor
+DELETE	/api/datasources/proxy/{id}/{*path}	editor
+GET	/api/datasources/proxy/{id}/{*path}	member
+POST	/api/datasources/proxy/{id}/{*path}	editor
 DELETE	/api/datasources/uid/{uid}	editor
 GET	/api/datasources/uid/{uid}	member
 PUT	/api/datasources/uid/{uid}	editor
@@ -140,6 +149,7 @@ GET	/api/datasources/uid/{uid}/health	member
 GET	/api/datasources/uid/{uid}/lbac/teams	admin
 PUT	/api/datasources/uid/{uid}/lbac/teams	admin
 GET	/api/datasources/uid/{uid}/resources/{*path}	member
+GET	/api/datasources/uid/{uid}/usage	editor
 GET	/api/datasources/{uid}/cache	admin
 POST	/api/datasources/{uid}/cache	admin
 POST	/api/datasources/{uid}/cache/clean	admin
@@ -156,12 +166,17 @@ POST	/api/folders/{uid}/move	editor
 GET	/api/folders/{uid}/permissions	admin
 POST	/api/folders/{uid}/permissions	admin
 POST	/api/frontend-log	member
+POST	/api/frontend-metrics	member
 GET	/api/geomap/tiles/{z}/{x}/{y}	member
 GET	/api/geomap/vector/{z}/{x}/{y}	member
 GET	/api/git-connections	admin
 POST	/api/git-connections	admin
 DELETE	/api/git-connections/{name}	admin
 GET	/api/git-connections/{name}/authorize	admin
+GET	/api/git-sync	admin
+POST	/api/git-sync	admin
+DELETE	/api/git-sync/{id}	admin
+PUT	/api/git-sync/{id}	admin
 GET	/api/git-sync/{id}/jobs	admin
 POST	/api/git-sync/{id}/jobs	admin
 GET	/api/git-sync/{id}/webhook	open
@@ -179,8 +194,11 @@ DELETE	/api/library-elements/{uid}	editor
 GET	/api/library-elements/{uid}	member
 PATCH	/api/library-elements/{uid}	editor
 GET	/api/library-elements/{uid}/connections/	member
+GET	/api/live/list	member
+POST	/api/live/publish	editor	{"channel":"stream/a","data":1}
 POST	/api/live/push/{stream}	editor
 GET	/api/live/ws	member
+GET	/api/login/ping	member
 GET	/api/logs-drilldown	member
 PUT	/api/logs-drilldown	member
 GET	/api/logs-drilldown/defaults	member
@@ -193,6 +211,12 @@ PUT	/api/notebooks/{uid}	editor
 GET	/api/org	member
 PUT	/api/org	admin
 PUT	/api/org/address	admin
+GET	/api/org/banner	member
+PUT	/api/org/banner	admin	{"message":""}
+POST	/api/org/banner/dismiss	member
+GET	/api/org/invites	admin
+POST	/api/org/invites	admin	{"loginOrEmail":"a@example.com","role":"Viewer"}
+PATCH	/api/org/invites/{code}/revoke	admin
 GET	/api/org/preferences	member
 PATCH	/api/org/preferences	admin
 PUT	/api/org/preferences	admin
@@ -290,6 +314,9 @@ GET	/api/snapshots/{key}	member
 GET	/api/stars	member
 DELETE	/api/stars/{kind}/{uid}	member
 PUT	/api/stars/{kind}/{uid}	member
+DELETE	/api/storage/delete/upload/{name}	admin
+GET	/api/storage/read/{uid}	member
+POST	/api/storage/upload	admin
 POST	/api/teams	admin
 GET	/api/teams/search	admin
 DELETE	/api/teams/{id}	admin
@@ -304,6 +331,8 @@ GET	/api/teams/{id}/preferences	admin
 PATCH	/api/teams/{id}/preferences	admin
 PUT	/api/teams/{id}/preferences	admin
 GET	/api/user	member
+GET	/api/user/auth-tokens	member
+POST	/api/user/auth-tokens/rotate	member
 GET	/api/user/orgs	member
 GET	/api/user/preferences	member
 PATCH	/api/user/preferences	member

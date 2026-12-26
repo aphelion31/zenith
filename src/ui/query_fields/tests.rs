@@ -237,6 +237,9 @@ fn reply() -> Value {
             "points": [{ "timestamp": "1700000000000", "value": 1,
                 "exemplars": [{ "timestamp": "1700000000000", "value": "2", "profileId": "p" }] }], "samples": [{ "timestampMs": "1700000000000", "value": 1 }] }],
         "summaries": [],
+        "batches": [{ "scopeSpans": [{ "spans": [
+            { "traceId": "ab", "spanId": "cd", "name": "root", "startTimeUnixNano": "1700000000000000000" },
+            { "traceId": "ab", "spanId": "ef", "name": "leaf", "startTimeUnixNano": "1700000000000000000" }] }] }],
         "ResourceTagMappingList": [{ "ResourceARN": "arn:x" }],
         "MetricDataResults": [{ "Id": "q", "Label": "cpu", "Timestamps": [1700000000], "Values": [1] }]
     })

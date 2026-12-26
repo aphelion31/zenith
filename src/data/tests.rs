@@ -566,7 +566,8 @@ async fn correlations_link_data_sources_of_one_org(pool: PgPool) {
     assert_eq!(changed["result"]["label"], "Spans");
     assert_eq!(changed["result"]["config"]["field"], "message");
     for path in [all.as_str(), "/api/datasources/correlations"] {
-        let list = call(&pool, "GET", path, ADMIN, None).await.1;
+        let found = call(&pool, "GET", path, ADMIN, None).await.1;
+        let list = found.get("correlations").unwrap_or(&found);
         assert_eq!(list[0]["uid"], json!(uid), "{path}");
     }
     let remove = format!("/api/datasources/uid/{logs}/correlations/{uid}");
@@ -583,7 +584,8 @@ async fn correlations_link_data_sources_of_one_org(pool: PgPool) {
         assert_eq!(call(&pool, method, path, ADMIN, body).await.0, 404, "{method} {path}");
     }
     let list = call(&pool, "GET", "/api/datasources/correlations", ADMIN, None).await.1;
-    assert_eq!(list, json!([]));
+    assert_eq!(list["correlations"], json!([]));
+    assert_eq!(list["totalCount"], 0);
     let main = "/api/user/using/1";
     assert_eq!(call(&pool, "POST", main, ADMIN, None).await.0, 200);
     assert_eq!(call(&pool, "DELETE", &remove, ADMIN, None).await.0, 200);
@@ -790,6 +792,30 @@ async fn elasticsearch_aggregations(pool: PgPool) {
         seen.contains(r#""query":"status:500""#) && seen.contains(r#""size":5"#),
         "{seen}"
     );
+}
+
+#[sqlx::test]
+async fn elasticsearch_sibling_buckets_answer_one_value_for_the_series(pool: PgPool) {
+    let (url, seen) = stub(json!({ "aggregations": {
+        "3": { "buckets": [{ "key": 1700000000000_i64, "doc_count": 1, "1": { "value": 2 } },
+                           { "key": 1700000060000_i64, "doc_count": 1, "1": { "value": 6 } }] },
+        "5": { "value": 6 }
+    } }))
+    .await;
+    let out = roundtrip(
+        &pool,
+        json!({ "type": "elasticsearch", "url": url }),
+        json!({ "metrics": [{ "id": "1", "type": "avg", "field": "ms" }, { "id": "5", "type": "max_bucket", "field": "1" }],
+                "bucketAggs": [{ "id": "3", "type": "date_histogram" }] }),
+    )
+    .await;
+    assert_eq!(
+        out["results"]["A"]["frames"][1]["data"]["values"][1],
+        json!([6.0, 6.0]),
+        "{out}"
+    );
+    let seen = seen.lock().unwrap().join("\n");
+    assert!(seen.contains(r#""buckets_path":"3>1""#), "{seen}");
 }
 
 #[sqlx::test]

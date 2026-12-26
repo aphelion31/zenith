@@ -544,6 +544,8 @@ fn interpolate(source: &DataSource, text: &str, step: i64, range: Range) -> Stri
         ("$__rate_interval", format!("{rate}s")),
         ("$__interval_ms", (step * 1000).to_string()),
         ("$__interval", format!("{step}s")),
+        // Loki's "choose for me" range: one step of the query.
+        ("$__auto", format!("{step}s")),
         ("$__range_ms", span.to_string()),
         ("$__range_s", (span / 1000).to_string()),
         ("$__range", format!("{}s", span / 1000)),
@@ -983,9 +985,14 @@ pub async fn loki(source: &DataSource, secrets: &Secrets, query: &Value, range: 
     let step = step_secs(query, range).max(written.unwrap_or(0));
     let step = step.saturating_mul(count_of(&query["resolution"]).unwrap_or(1).clamp(1, 100));
     let expr = interpolate(source, query["expr"].as_str().ok_or("Query has no expr")?, step, range);
-    let limit = query["maxLines"].as_u64().unwrap_or(1000).clamp(1, 5000);
+    // A live tail is asked for again and again, so it takes the newest lines only, and fewer.
+    let tail = query["queryType"] == "stream";
+    let limit = query["maxLines"]
+        .as_u64()
+        .unwrap_or(if tail { 100 } else { 1000 })
+        .clamp(1, 5000);
     let direction = match query["direction"].as_str() {
-        Some("forward") => "forward",
+        Some("forward") if !tail => "forward",
         _ => "backward",
     };
     let (client, base) = client(source).await?;
@@ -1186,5 +1193,19 @@ mod setting_tests {
         let client = Client::new();
         let request = asked(&source, &client, "http://a.test/q".into(), &[("query", "up".into())]);
         assert_eq!(request.build().unwrap().method(), Method::GET);
+    }
+}
+
+#[cfg(test)]
+mod interpolate_tests {
+    use super::*;
+
+    #[test]
+    fn an_automatic_range_is_one_step_of_the_query() {
+        let source = DataSource::default();
+        let range = Range { from: 0, to: 60_000 };
+        let text = "count_over_time({a=\"b\"} [$__auto]) $__range_s $__interval_ms";
+        let written = interpolate(&source, text, 30, range);
+        assert_eq!(written, "count_over_time({a=\"b\"} [30s]) 60 30000");
     }
 }

@@ -2586,6 +2586,7 @@ Heatmap buckets, linear	ヒートマップのバケット (線形)
 Heatmap buckets, exponential	ヒートマップのバケット (指数)
 Fixed table	固定テーブル
 Readings per US state	米国の州ごとの値
+Arrow data typed above as base64	上に base64 で入力した Arrow データ
 Frames typed below as JSON	下に JSON で入力したフレーム
 Variable values, the text above	変数の値 (上のテキスト)
 Live	ライブ
@@ -2663,6 +2664,7 @@ TraceQL or a trace id	TraceQL かトレース ID
 Query is	クエリの種類
 A trace id	トレース ID
 Most traces	最大トレース数
+Spans of an opened trace	開いたトレースのスパン数
 Spans per trace	トレースごとのスパン数
 Metrics step, such as 30s	メトリクスの刻み (例: 30s)
 Trace id	トレース ID
@@ -3424,3 +3426,28 @@ Level	レベル
 30 minutes each side	前後 30 分
 6 hours each side	前後 6 時間
 The lines could not be drawn	行を描画できませんでした
+Inspect	調査
+Only for queries, such as A or A|B	対象のクエリ (例: A または A|B)
+Name of its results, such as T	結果の名前 (例: T)
+Inspect a panel	パネルを調査
+Time of	所要時間:
+Notices	通知
+Copy	コピー
+Data after transformation step:	変換ステップ後のデータ:
+Show one frame:	1 つのフレームを表示:
+Saved query	保存したクエリ
+Put it in place of	置き換える対象
+Nothing, add it	なし (追加する)
+Insert saved query	保存したクエリを挿入
+Query to save	保存するクエリ
+Title of the saved query	保存するクエリのタイトル
+Share with the organisation	組織と共有
+Show what the queries answered as a table	クエリの応答を表で表示
+Preview from, such as now-1h	プレビュー開始 (例: now-1h)
+Preview to, such as now	プレビュー終了 (例: now)
+Suggest how to show it	表示方法を提案
+Ready-made style	定型スタイル
+Apply style	スタイルを適用
+Take the style of	スタイルの取得元
+Copy style	スタイルをコピー
+Search policies	ポリシーを検索

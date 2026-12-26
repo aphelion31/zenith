@@ -147,7 +147,7 @@ async fn correlations_are_added_changed_and_removed(pool: PgPool) {
     let (status, _, html) = send(&pool, "superadmin", "/sources/correlations", Some(form)).await;
     assert_eq!(status, 303, "{html}");
     let path = "/api/datasources/correlations";
-    let link = call(&pool, "GET", path, ADMIN, None).await.1[0].clone();
+    let link = call(&pool, "GET", path, ADMIN, None).await.1["correlations"][0].clone();
     assert_eq!(
         link["config"],
         json!({ "field": "id", "target": { "rawSql": "SELECT 1" } })
@@ -162,7 +162,7 @@ async fn correlations_are_added_changed_and_removed(pool: PgPool) {
         send(&pool, "superadmin", "/sources/correlations", Some(&form)).await.0,
         303
     );
-    let link = call(&pool, "GET", path, ADMIN, None).await.1[0].clone();
+    let link = call(&pool, "GET", path, ADMIN, None).await.1["correlations"][0].clone();
     assert_eq!(link["config"]["target"]["rawSql"], "SELECT 2");
 
     // What the form does not show of a target stays.
@@ -173,7 +173,7 @@ async fn correlations_are_added_changed_and_removed(pool: PgPool) {
         send(&pool, "superadmin", "/sources/correlations", Some(&form)).await.0,
         303
     );
-    let link = call(&pool, "GET", path, ADMIN, None).await.1[0].clone();
+    let link = call(&pool, "GET", path, ADMIN, None).await.1["correlations"][0].clone();
     assert_eq!(link["config"]["target"]["format"], "table", "{link}");
 
     // Variables read out of a field, the empty row left out.
@@ -184,7 +184,7 @@ async fn correlations_are_added_changed_and_removed(pool: PgPool) {
         303
     );
     let read = json!([{ "type": "regex", "field": "msg", "expression": "app=(\\w+)", "mapValue": "app" }]);
-    let link = call(&pool, "GET", path, ADMIN, None).await.1[0].clone();
+    let link = call(&pool, "GET", path, ADMIN, None).await.1["correlations"][0].clone();
     assert_eq!(link["config"]["transformations"], read, "{link}");
     let (_, _, html) = send(&pool, "superadmin", "/sources/correlations", None).await;
     assert!(
@@ -197,7 +197,7 @@ async fn correlations_are_added_changed_and_removed(pool: PgPool) {
         send(&pool, "superadmin", "/sources/correlations", Some(&form)).await.0,
         303
     );
-    assert_eq!(call(&pool, "GET", path, ADMIN, None).await.1, json!([]));
+    assert_eq!(call(&pool, "GET", path, ADMIN, None).await.1["correlations"], json!([]));
 }
 
 #[sqlx::test]

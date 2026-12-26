@@ -1,0 +1,747 @@
+//! Frontend bootstrap data for the signed-in Orbit user.
+
+use axum::{
+    Extension, Json, Router,
+    extract::{FromRequestParts, Path, Query, Request, State},
+    http::{Method, StatusCode, header},
+    middleware::Next,
+    response::{Html, IntoResponse, Response},
+    routing::get,
+};
+use serde_json::{Map, Value, json};
+use sqlx::PgPool;
+
+use crate::{
+    AppState,
+    dashboards::preferences,
+    data::{self, Key},
+    error::Error,
+    orgs,
+    session::Session,
+};
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/api/frontend/settings", get(frontend_settings))
+        .route("/api/access-control/user/actions", get(my_actions))
+        .route("/api/plugins", get(plugins))
+        .route("/api/plugins/{id}/settings", get(plugin_settings))
+        .layer(Extension(Key::from_env()))
+}
+
+const PANELS: &[(&str, &str)] = &[
+    ("timeseries", "Time series"),
+    ("barchart", "Bar chart"),
+    ("stat", "Stat"),
+    ("table", "Table"),
+    ("text", "Text"),
+    ("gauge", "Gauge"),
+    ("bargauge", "Bar gauge"),
+    ("piechart", "Pie chart"),
+    ("histogram", "Histogram"),
+    ("heatmap", "Heatmap"),
+    ("state-timeline", "State timeline"),
+    ("status-history", "Status history"),
+    ("logs", "Logs"),
+    ("alertlist", "Alert list"),
+    ("annolist", "Annotations"),
+    ("dashlist", "Dashboard list"),
+    ("logstable", "Logs table"),
+    ("debug", "Debug"),
+    ("live", "Live"),
+    ("trend", "Trend"),
+    ("candlestick", "Candlestick"),
+    ("xychart", "XY chart"),
+    ("traces", "Traces"),
+    ("flamegraph", "Flame graph"),
+    ("nodeGraph", "Node graph"),
+    ("canvas", "Canvas"),
+    ("geomap", "Geomap"),
+];
+
+const SOURCES: &[(&str, &str)] = &[("grafana-testdata-datasource", "TestData"), ("graphite", "Graphite")];
+
+fn source_meta(id: &str, name: &str) -> Value {
+    // These four are part of the frontend itself, the others are files of their own.
+    let core = ["alertmanager", "dashboard", "grafana", "mixed"].contains(&id);
+    let base = format!("public/app/plugins/datasource/{id}{}", if core { "" } else { "/dist" });
+    let module = if core {
+        format!("core:plugin/{id}")
+    } else {
+        format!("{base}/module.js")
+    };
+    json!({"id":id,"name":name,"type":"datasource","module":module,"baseUrl":base,"enabled":true,
+        "signature":"internal","signatureType":"core","metrics":true,"logs":false,"tracing":false,
+        "info":{"author":{"name":"Zenith"},"description":"","logos":{"small":"","large":""},
+        "links":[],"screenshots":[],"updated":"","version":""},"dependencies":{"grafanaVersion":"*","plugins":[]}})
+}
+
+fn panel_meta(id: &str, name: &str) -> Value {
+    json!({"id":id,"name":name,"type":"panel","module":format!("core:plugin/{id}"),
+        "baseUrl":format!("public/app/plugins/panel/{id}"),"enabled":true,"signature":"internal","signatureType":"core",
+        "hideFromList":false,"skipDataQuery":false,"sort":0,"info":{"author":{"name":"Zenith"},
+        "description":"","logos":{"small":"","large":""},"links":[],"screenshots":[],"updated":"","version":""},
+        "dependencies":{"grafanaVersion":"*","plugins":[]}})
+}
+
+fn plugin_catalog(input: &Value) -> Vec<Value> {
+    input
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| {
+            let id = entry["id"].as_str()?;
+            if id.is_empty() || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b)) {
+                return None;
+            }
+            let kind = entry["type"].as_str()?;
+            let base = match kind {
+                "panel" => panel_meta(id, entry["name"].as_str().unwrap_or(id)),
+                "datasource" => source_meta(id, entry["name"].as_str().unwrap_or(id)),
+                _ => return None,
+            };
+            let mut result = base;
+            for (key, value) in entry.as_object()? {
+                result[key] = value.clone();
+            }
+            Some(result)
+        })
+        .collect()
+}
+
+fn installed_plugins() -> Vec<Value> {
+    let data = std::env::var_os("ZENITH_FRONTEND")
+        .and_then(|root| std::fs::read(std::path::Path::new(&root).join("plugin-metadata.json")).ok())
+        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
+    if let Some(data) = data {
+        return plugin_catalog(&data);
+    }
+    PANELS
+        .iter()
+        .map(|(id, name)| panel_meta(id, name))
+        .chain(SOURCES.iter().map(|(id, name)| source_meta(id, name)))
+        .collect()
+}
+
+async fn plugins(_me: Session, Query(query): Query<std::collections::HashMap<String, String>>) -> Json<Value> {
+    let kind = query.get("type").map(String::as_str).unwrap_or_default();
+    Json(json!(
+        installed_plugins()
+            .into_iter()
+            .filter(|p| kind.is_empty() || p["type"] == kind)
+            .collect::<Vec<_>>()
+    ))
+}
+
+async fn plugin_settings(_me: Session, Path(id): Path<String>) -> Result<Json<Value>, Error> {
+    installed_plugins()
+        .into_iter()
+        .find(|plugin| plugin["id"] == id)
+        .map(Json)
+        .ok_or(Error::new(axum::http::StatusCode::NOT_FOUND, "Plugin not found"))
+}
+
+fn base_path(value: &str) -> &str {
+    let path = value.trim().trim_end_matches('/');
+    if (path.is_empty() || path.starts_with('/') && !path.starts_with("//"))
+        && path.chars().all(|c| c.is_ascii_alphanumeric() || "/-_".contains(c))
+    {
+        path
+    } else {
+        ""
+    }
+}
+
+fn manifest_assets(manifest: &Value, prefix: &str) -> Result<Value, &'static str> {
+    let asset = |path: &str| -> Result<String, &'static str> {
+        if !path.starts_with("public/build/")
+            || !path.bytes().all(|b| b.is_ascii_alphanumeric() || b"/._-".contains(&b))
+            || path.split('/').any(|part| part == "." || part == "..")
+        {
+            return Err("Invalid frontend asset path");
+        }
+        Ok(format!("{prefix}/{path}"))
+    };
+    let entry = |name: &str, ext: &str| -> Result<Vec<Value>, &'static str> {
+        manifest["entrypoints"][name]["assets"][ext]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|value| {
+                let path = value.as_str().ok_or("Invalid frontend asset")?;
+                let integrity = manifest
+                    .as_object()
+                    .into_iter()
+                    .flat_map(|map| map.values())
+                    .find(|entry| entry["src"].as_str() == Some(path))
+                    .and_then(|entry| entry["integrity"].as_str())
+                    .unwrap_or_default();
+                Ok(json!({"filePath":asset(path)?,"integrity":integrity}))
+            })
+            .collect()
+    };
+    let js = entry("app", "js")?;
+    if js.is_empty() {
+        return Err("Missing frontend entrypoint");
+    }
+    let css = entry("app", "css")?;
+    let theme = |name| -> Result<String, &'static str> {
+        let path = manifest["entrypoints"][name]["assets"]["css"][0]
+            .as_str()
+            .unwrap_or_default();
+        if path.is_empty() {
+            Ok(String::new())
+        } else {
+            asset(path)
+        }
+    };
+    Ok(json!({"jsFiles":js,"cssFiles":css,"dark":theme("dark")?,"light":theme("light")?}))
+}
+
+fn assets(prefix: &str) -> Result<Value, Error> {
+    let Some(root) = std::env::var_os("ZENITH_FRONTEND") else {
+        return Ok(json!({"light":"","dark":"","jsFiles":[],"cssFiles":[]}));
+    };
+    let file = std::path::Path::new(&root).join("build/assets-manifest.json");
+    let bytes = std::fs::read(file).map_err(|_| {
+        Error::new(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "Frontend manifest unavailable",
+        )
+    })?;
+    let manifest: Value = serde_json::from_slice(&bytes).map_err(|_| {
+        Error::new(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "Invalid frontend manifest",
+        )
+    })?;
+    manifest_assets(&manifest, prefix).map_err(|_| {
+        Error::new(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "Invalid frontend manifest",
+        )
+    })
+}
+
+fn start_html(boot: &Value) -> String {
+    let prefix = base_path(boot["settings"]["appSubUrl"].as_str().unwrap_or_default());
+    let theme = if boot["user"]["theme"] == "light" {
+        "light"
+    } else {
+        "dark"
+    };
+    let language = boot["user"]["language"]
+        .as_str()
+        .filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'))
+        .unwrap_or("en-US");
+    let json = boot
+        .to_string()
+        .replace('<', "\\u003c")
+        .replace('>', "\\u003e")
+        .replace('&', "\\u0026");
+    let links = boot["assets"]["cssFiles"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|a| a["filePath"].as_str())
+        .map(|path| format!("<link rel=\"stylesheet\" href=\"{path}\">"))
+        .collect::<String>();
+    let theme_path = boot["assets"][theme].as_str().unwrap_or_default();
+    let scripts = boot["assets"]["jsFiles"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|a| a["filePath"].as_str())
+        .map(|path| format!("<script type=\"module\" src=\"{path}\"></script>"))
+        .collect::<String>();
+    format!(
+        "<!doctype html><html lang=\"{language}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Zenith</title><base href=\"{prefix}/\"><link rel=\"icon\" href=\"{prefix}/static/zenith-mark.svg\">{links}<link rel=\"stylesheet\" href=\"{theme_path}\"></head><body class=\"theme-{theme}\"><div id=\"reactRoot\"></div><script id=\"zenith-boot\" type=\"application/json\">{json}</script><script src=\"{prefix}/static/grafana-boot.js\"></script>{scripts}</body></html>"
+    )
+}
+
+/// Only HTML navigations switch to Grafana; existing APIs, form posts, and assets remain intact.
+pub(crate) async fn grafana_pages(State(state): State<AppState>, request: Request, next: Next) -> Response {
+    let path = request.uri().path();
+    let html = request
+        .headers()
+        .get(header::ACCEPT)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.contains("text/html"));
+    if std::env::var("ZENITH_UI").as_deref() != Ok("grafana")
+        || request.method() != Method::GET
+        || !html
+        || path == "/bootdata"
+        || path.starts_with("/api/")
+        || path.starts_with("/apis/")
+        || path.starts_with("/static/")
+        || path.starts_with("/public/")
+        || path == "/health"
+        || path == "/dates.js"
+    {
+        return next.run(request).await;
+    }
+    let (mut parts, body) = request.into_parts();
+    let me = match Session::from_request_parts(&mut parts, &state).await {
+        Ok(me) => me,
+        Err(error) => return error.into_response(),
+    };
+    drop(body);
+    match bootdata(me, State(state.pool)).await {
+        Ok(Json(boot)) if !boot["assets"]["jsFiles"].as_array().is_none_or(Vec::is_empty) => (
+            [
+                (header::CONTENT_SECURITY_POLICY, "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"),
+                (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+                (header::REFERRER_POLICY, "no-referrer"),
+                (header::CACHE_CONTROL, "no-store"),
+            ],
+            Html(start_html(&boot)),
+        ).into_response(),
+        Ok(_) => Error::new(StatusCode::SERVICE_UNAVAILABLE, "Frontend assets unavailable").into_response(),
+        Err(error) => error.into_response(),
+    }
+}
+
+async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error> {
+    let Json(sources) = data::list(me.clone(), State(pool.clone()), Extension(key.clone())).await?;
+    let plugins = installed_plugins();
+    let mut datasources = Map::new();
+    let mut default = String::new();
+    for source in sources.as_array().into_iter().flatten() {
+        let Some(name) = source["name"].as_str() else { continue };
+        let mut item = source.clone();
+        if item["access"] == "proxy" {
+            let uid = item["uid"].as_str().unwrap_or_default();
+            item["url"] = format!("/api/datasources/proxy/uid/{uid}").into();
+        }
+        if item["isDefault"] == true {
+            default = item["uid"].as_str().unwrap_or_default().to_owned();
+        }
+        let kind = item["type"].as_str().unwrap_or_default();
+        let plugin_id = if kind == "testdata" {
+            "grafana-testdata-datasource"
+        } else {
+            kind
+        };
+        if plugin_id.is_empty()
+            || !plugin_id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
+        {
+            continue;
+        }
+        let metadata = plugins
+            .iter()
+            .find(|p| p["id"] == plugin_id)
+            .cloned()
+            .unwrap_or_else(|| source_meta(plugin_id, plugin_id));
+        item["type"] = plugin_id.to_owned().into();
+        item["meta"] = metadata;
+        datasources.insert(name.to_owned(), item);
+    }
+    let configured = std::env::var("ZENITH_BASE_PATH").unwrap_or_default();
+    let prefix = base_path(&configured);
+    Ok(json!({
+        "appSubUrl":prefix, "appUrl":format!("{prefix}/"), "windowTitlePrefix":"Zenith - ",
+        "buildInfo":{"version":env!("CARGO_PKG_VERSION"),"versionString":env!("CARGO_PKG_VERSION"),"commit":"","commitShort":"","buildstamp":0,"env":"production","edition":"Open Source","latestVersion":"","hasUpdate":false,"hideVersion":false},
+        "datasources":datasources,"defaultDatasource":default,"panels":plugins.into_iter().filter(|p| p["type"] == "panel").filter_map(|p| Some((p["id"].as_str()?.to_owned(),p))).collect::<Map<String,Value>>(),"apps":{},"auth":{},"oauth":{},
+        "featureToggles":{},"unifiedAlertingEnabled":true,"unifiedAlerting":{"minInterval":"10s"},"licenseInfo":{},"exploreEnabled":true,"queryHistoryEnabled":true,
+        "profileEnabled":true,"newsFeedEnabled":false,"helpEnabled":false,"pluginAdminEnabled":false,
+        "pluginCatalogURL":"","pluginsCDNBaseURL":"","feedbackLinksEnabled":false,"liveEnabled":false,
+        "disableLoginForm":true,"disableUserSignUp":true,"allowOrgCreate":false,
+        "grafanaJavascriptAgent":{"enabled":false,"apiKey":"","customEndpoint":""}
+    }))
+}
+
+async fn frontend_settings(
+    me: Session,
+    State(pool): State<PgPool>,
+    Extension(key): Extension<Key>,
+) -> Result<Json<Value>, Error> {
+    Ok(Json(settings(&pool, &me, &key).await?))
+}
+
+fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str) -> Value {
+    let editor = matches!(role, "Editor" | "Admin") || superadmin;
+    let admin = role == "Admin" || superadmin;
+    let node = |id: &str, text: &str, icon: &str, path: &str| json!({"id":id,"text":text,"icon":icon,"url":format!("{prefix}{path}")});
+    let mut dashboard = vec![
+        node("dashboards/playlists", "Playlists", "presentation-play", "/playlists"),
+        node("dashboards/snapshots", "Snapshots", "camera", "/dashboard/snapshots"),
+        node(
+            "dashboards/library-panels",
+            "Library panels",
+            "library-panel",
+            "/library-panels",
+        ),
+        node(
+            "dashboards/recently-deleted",
+            "Recently deleted",
+            "",
+            "/dashboard/recently-deleted",
+        ),
+    ];
+    if editor {
+        for (id, text, path) in [
+            ("dashboards/new", "New dashboard", "/dashboard/new"),
+            ("dashboards/import", "Import dashboard", "/dashboard/import"),
+        ] {
+            let mut item = node(id, text, "plus", path);
+            item["hideFromTabs"] = true.into();
+            item["isCreateAction"] = true.into();
+            dashboard.push(item);
+        }
+    }
+    let mut dashboards = node("dashboards/browse", "Dashboards", "apps", "/dashboards");
+    dashboards["children"] = dashboard.into();
+    let mut alert = node("alerting", "Alerting", "bell", "/alerting");
+    let mut alerts = vec![
+        node("alert-list", "Alert rules", "list-ul", "/alerting/list"),
+        node(
+            "receivers",
+            "Contact points",
+            "comment-alt-share",
+            "/alerting/notifications",
+        ),
+        node("am-routes", "Notification policies", "sitemap", "/alerting/routes"),
+        node("silences", "Silences", "bell-slash", "/alerting/silences"),
+        node("groups", "Alert groups", "layer-group", "/alerting/groups"),
+    ];
+    if admin {
+        alerts.push(node(
+            "alerts/recently-deleted",
+            "Recently deleted",
+            "",
+            "/alerting/recently-deleted",
+        ));
+        alerts.push(node("alerting-admin", "Settings", "cog", "/alerting/admin"));
+    }
+    if editor {
+        let mut create = node("alert", "Create alert rule", "plus", "/alerting/new");
+        create["hideFromTabs"] = true.into();
+        create["isCreateAction"] = true.into();
+        alerts.push(create);
+    }
+    alert["children"] = alerts.into();
+    let mut tree = vec![
+        node("home", "Home", "home-alt", "/"),
+        node("bookmarks", "Bookmarks", "bookmark", "/bookmarks"),
+        node("starred", "Starred", "star", "/dashboards?starred"),
+        dashboards,
+        node("explore", "Explore", "compass", "/explore"),
+        alert,
+    ];
+    tree[1]["emptyMessageId"] = "bookmarks-empty".into();
+    tree[2]["emptyMessageId"] = "starred-empty".into();
+    if admin {
+        let mut connections = node("connections", "Connections", "adjust-circle", "/connections");
+        connections["children"] = json!([
+            node(
+                "connections-add-new-connection",
+                "Add new connection",
+                "",
+                "/connections/add-new-connection"
+            ),
+            node(
+                "connections-datasources",
+                "Data sources",
+                "",
+                "/connections/datasources"
+            )
+        ]);
+        tree.push(connections);
+        let mut general = node("cfg/general", "General", "shield", "/admin/general");
+        let mut general_children = vec![node("org-settings", "Default preferences", "sliders-v-alt", "/org")];
+        if superadmin {
+            general_children.push(node("server-settings", "Settings", "sliders-v-alt", "/admin/settings"));
+            general_children.push(node("global-orgs", "Organizations", "building", "/admin/orgs"));
+        }
+        general["children"] = general_children.into();
+        let mut access = node("cfg/access", "Users and access", "shield", "/admin/access");
+        access["children"] = json!([
+            node("global-users", "Users", "user", "/admin/users"),
+            node("teams", "Teams", "users-alt", "/org/teams"),
+            node(
+                "serviceaccounts",
+                "Service accounts",
+                "gf-service-account",
+                "/org/serviceaccounts"
+            )
+        ]);
+        let mut administration = node("cfg", "Administration", "cog", "/admin");
+        administration["subTitle"] = format!("Organization: {org}").into();
+        let mut plugin_data = node("cfg/plugins", "Plugins and data", "shield", "/admin/plugins");
+        plugin_data["children"] = json!([node(
+            "correlations",
+            "Correlations",
+            "gf-glue",
+            "/datasources/correlations"
+        )]);
+        administration["children"] = json!([general, plugin_data, access]);
+        tree.push(administration);
+    } else {
+        let mut plugin_data = node("cfg/plugins", "Plugins and data", "shield", "/admin/plugins");
+        plugin_data["children"] = json!([node(
+            "correlations",
+            "Correlations",
+            "gf-glue",
+            "/datasources/correlations"
+        )]);
+        let mut administration = node("cfg", "Administration", "cog", "/admin");
+        administration["subTitle"] = format!("Organization: {org}").into();
+        administration["children"] = json!([plugin_data]);
+        tree.push(administration);
+    }
+    let mut profile = node("profile", name, "", "/profile");
+    profile["roundIcon"] = true.into();
+    profile["children"] = json!([
+        node("profile/settings", "Profile", "sliders-v-alt", "/profile"),
+        node(
+            "profile/notifications",
+            "Notification history",
+            "bell",
+            "/profile/notifications"
+        )
+    ]);
+    tree.push(profile);
+    tree.into()
+}
+
+/// What the frontend may offer this person: the actions of their role, and those of their custom
+/// roles. It only decides what is shown, the server checks every request on its own.
+async fn actions(pool: &PgPool, me: &Session) -> Result<Map<String, Value>, Error> {
+    let roles: &[&str] = match me.org_role.as_str() {
+        _ if me.is_admin => &["Viewer", "Editor", "Admin", "Server"],
+        "Admin" => &["Viewer", "Editor", "Admin"],
+        "Editor" => &["Viewer", "Editor"],
+        "Viewer" => &["Viewer"],
+        _ => &[],
+    };
+    let of_role = include_str!("boot_permissions.tsv")
+        .lines()
+        .filter_map(|line| line.split_once('\t'))
+        .filter(|(role, _)| roles.contains(role))
+        .map(|(_, action)| action.to_owned());
+    let custom: Vec<String> = sqlx::query_scalar(
+        "SELECT DISTINCT action FROM role_permission WHERE role_id IN (
+             SELECT role_id FROM account_role WHERE org_id = $1 AND account_id = $2
+             UNION SELECT role_id FROM global_role_binding WHERE account_id = $2
+             UNION SELECT r.role_id FROM team_role r JOIN team_member t USING (org_id, team_id)
+                 WHERE r.org_id = $1 AND t.account_id = $2)",
+    )
+    .bind(me.org_id)
+    .bind(me.account_id)
+    .fetch_all(pool)
+    .await?;
+    Ok(of_role
+        .chain(custom)
+        .map(|action| (action, Value::Bool(true)))
+        .collect())
+}
+
+async fn my_actions(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
+    Ok(Json(actions(&pool, &me).await?.into()))
+}
+
+pub(crate) async fn bootdata(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
+    let key = Key::from_env();
+    let orgs = orgs::memberships(&pool, me.account_id, me.is_admin).await?;
+    let org_name = orgs
+        .iter()
+        .find(|org| org.org_id == me.org_id)
+        .map(|org| org.name.as_str())
+        .unwrap_or_default();
+    let Json(pref) = preferences::mine(me.clone(), State(pool.clone())).await?;
+    let setting = |key: &str, default: &str| {
+        pref[key]
+            .as_str()
+            .filter(|v| !v.is_empty())
+            .unwrap_or(default)
+            .to_owned()
+    };
+    let permissions = actions(&pool, &me).await?;
+    let language = crate::platform::stored(&pool, "users.default_language").await;
+    let language = language.filter(|tag| tag != "detect").unwrap_or_else(|| "en-US".into());
+    let user = json!({"isSignedIn":true,"id":me.account_id,"uid":me.account_id.to_string(),"externalUserId":"",
+        "login":me.email,"email":me.email,"name":me.name,"orgId":me.org_id,"orgName":org_name,"orgCount":orgs.len(),
+        "orgRole":me.org_role,"isGrafanaAdmin":me.is_admin,"theme":setting("theme","dark"),
+        "timezone":setting("timezone","browser"),"weekStart":setting("weekStart","monday"),
+        "language":setting("language",&language),"gravatarUrl":"","permissions":permissions,"analytics":{},"authenticatedBy":"Orbit"});
+    let settings = settings(&pool, &me, &key).await?;
+    let prefix = settings["appSubUrl"].as_str().unwrap_or_default();
+    let nav = navigation(prefix, &me.org_role, me.is_admin, &me.name, org_name);
+    let assets = assets(prefix)?;
+    Ok(Json(
+        json!({"user":user,"settings":settings,"navTree":nav,"assets":assets}),
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tests::call;
+    use serde_json::json;
+    use sqlx::PgPool;
+
+    #[test]
+    fn plugin_catalog_preserves_upstream_metadata_and_resolves_modules() {
+        let input = json!([
+            {"id":"timeseries","name":"Time series","type":"panel","info":{"description":"upstream"}},
+            {"id":"prometheus","name":"Prometheus","type":"datasource","metrics":true}
+        ]);
+        let plugins = plugin_catalog(&input);
+        assert_eq!(plugins[0]["module"], "core:plugin/timeseries");
+        assert_eq!(plugins[0]["info"]["description"], "upstream");
+        assert_eq!(
+            plugins[1]["module"],
+            "public/app/plugins/datasource/prometheus/dist/module.js"
+        );
+        assert_eq!(plugins[1]["metrics"], true);
+    }
+
+    #[test]
+    fn navigation_limits_creation_and_administration_to_authorized_roles() {
+        let viewer = navigation("/tools/zenith", "Viewer", false, "Viewer", "Org");
+        let editor = navigation("/tools/zenith", "Editor", false, "Editor", "Org");
+        let admin = navigation("/tools/zenith", "Admin", false, "Admin", "Org");
+        let root = navigation("/tools/zenith", "Admin", true, "Root", "Org");
+        assert!(!viewer.to_string().contains("dashboards/new"));
+        assert!(editor.to_string().contains("dashboards/new"));
+        assert!(!viewer.to_string().contains("cfg/access"));
+        assert!(viewer.to_string().contains("correlations"));
+        assert!(admin.to_string().contains("cfg/access"));
+        assert!(!admin.to_string().contains("global-orgs"));
+        assert!(root.to_string().contains("global-orgs"));
+        assert!(viewer.to_string().contains("/tools/zenith/dashboards"));
+    }
+
+    #[test]
+    fn start_page_escapes_user_data_and_sets_prefixed_base() {
+        let boot = json!({"user":{"name":"</script><script>alert(1)</script>","theme":"dark","language":"en-US"},
+            "settings":{"appSubUrl":"/tools/zenith"},"assets":{"dark":"/tools/zenith/public/build/dark.css", "jsFiles":[{"filePath":"/tools/zenith/public/build/app.js"}]}});
+        let html = start_html(&boot);
+        assert!(html.contains("<base href=\"/tools/zenith/\">"));
+        assert!(html.contains("\\u003c/script\\u003e"));
+        assert!(!html.contains("</script><script>alert"));
+        assert!(html.contains("/tools/zenith/static/grafana-boot.js"));
+        assert!(html.contains("<script type=\"module\" src=\"/tools/zenith/public/build/app.js\"></script>"));
+    }
+
+    #[test]
+    fn manifest_assets_use_only_local_prefixed_paths() {
+        let manifest = json!({"entrypoints":{"app":{"assets":{"js":["public/build/app.js"],"css":["public/build/app.css"]}},
+            "dark":{"assets":{"css":["public/build/dark.css"]}},"light":{"assets":{"css":["public/build/light.css"]}}},
+            "app.js":{"src":"public/build/app.js","integrity":"sha384-example"}});
+        let assets = manifest_assets(&manifest, "/tools/zenith").unwrap();
+        assert_eq!(assets["jsFiles"][0]["filePath"], "/tools/zenith/public/build/app.js");
+        assert_eq!(assets["jsFiles"][0]["integrity"], "sha384-example");
+        assert_eq!(assets["dark"], "/tools/zenith/public/build/dark.css");
+        let bad = json!({"entrypoints":{"app":{"assets":{"js":["https://example.com/app.js"]}}}});
+        assert!(manifest_assets(&bad, "").is_err());
+    }
+
+    #[sqlx::test]
+    async fn boot_data_and_settings_are_private_and_consistent(pool: PgPool) {
+        assert_eq!(call(&pool, "GET", "/bootdata", None, None).await.0, 401);
+        assert_eq!(call(&pool, "GET", "/api/frontend/settings", None, None).await.0, 401);
+        let (status, boot) = call(&pool, "GET", "/bootdata", Some("user"), None).await;
+        assert_eq!(status, 200);
+        assert_eq!(boot["user"]["isSignedIn"], true);
+        assert_eq!(boot["user"]["orgRole"], "Viewer");
+        let may = &boot["user"]["permissions"];
+        assert_eq!(may["dashboards:read"], true);
+        assert!(
+            may["datasources:explore"].is_null() && may["users:read"].is_null(),
+            "{may}"
+        );
+        assert!(boot["navTree"].is_array());
+        assert!(boot["settings"]["datasources"].is_object());
+        assert_eq!(boot["settings"]["newsFeedEnabled"], false);
+        assert_eq!(boot["settings"]["pluginAdminEnabled"], false);
+        let (status, settings) = call(&pool, "GET", "/api/frontend/settings", Some("user"), None).await;
+        assert_eq!(status, 200);
+        assert_eq!(settings["buildInfo"], boot["settings"]["buildInfo"]);
+        assert_eq!(settings["unifiedAlertingEnabled"], true);
+        assert_eq!(settings["grafanaJavascriptAgent"]["enabled"], json!(false));
+    }
+
+    #[sqlx::test]
+    async fn the_frontend_is_told_the_actions_of_the_role_and_of_custom_roles(pool: PgPool) {
+        let actions = async |who: &str| {
+            call(&pool, "GET", "/api/access-control/user/actions", Some(who), None)
+                .await
+                .1
+        };
+        let viewer = actions("user").await;
+        assert_eq!(viewer["folders:read"], true);
+        assert_eq!(viewer["alert.rules:read"], true);
+        assert!(viewer["datasources:explore"].is_null());
+        assert!(viewer["teams:read"].is_null());
+        let root = actions("superadmin").await;
+        assert_eq!(root["datasources:explore"], true);
+        assert_eq!(root["users:read"], true);
+        assert!(root["ldap.status:read"].is_null());
+        for (role, more, less) in [
+            ("Editor", "datasources:explore", "datasources:write"),
+            ("Admin", "datasources:write", "users:read"),
+        ] {
+            sqlx::query(
+                "UPDATE org_member SET role = $1 WHERE account_id = (SELECT id FROM account WHERE NOT is_admin)",
+            )
+            .bind(role)
+            .execute(&pool)
+            .await
+            .unwrap();
+            let found = actions("user").await;
+            assert_eq!(found[more], true, "{role}");
+            assert!(found[less].is_null(), "{role}");
+        }
+        sqlx::query("INSERT INTO server_setting (key, value) VALUES ('users.default_language', 'id-ID')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let boot = call(&pool, "GET", "/bootdata", Some("user"), None).await.1;
+        assert_eq!(boot["user"]["language"], "id-ID");
+        assert_eq!(boot["user"]["permissions"]["datasources:write"], true);
+    }
+
+    #[test]
+    fn the_sources_inside_the_frontend_have_no_file_of_their_own() {
+        assert_eq!(source_meta("mixed", "Mixed")["module"], "core:plugin/mixed");
+    }
+
+    #[sqlx::test]
+    async fn plugin_metadata_lists_bundled_panels_and_rejects_unknown_ids(pool: PgPool) {
+        assert_eq!(call(&pool, "GET", "/api/plugins", None, None).await.0, 401);
+        let (status, panels) = call(&pool, "GET", "/api/plugins?type=panel", Some("user"), None).await;
+        assert_eq!(status, 200);
+        assert!(panels.as_array().unwrap().iter().any(|p| p["id"] == "timeseries"));
+        let (status, plugin) = call(&pool, "GET", "/api/plugins/timeseries/settings", Some("user"), None).await;
+        assert_eq!(status, 200);
+        assert_eq!(plugin["module"], "core:plugin/timeseries");
+        assert_eq!(
+            call(&pool, "GET", "/api/plugins/not-installed/settings", Some("user"), None)
+                .await
+                .0,
+            404
+        );
+        let (status, sources) = call(&pool, "GET", "/api/plugins?type=datasource", Some("user"), None).await;
+        assert_eq!(status, 200);
+        assert!(
+            sources
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|p| p["id"] == "grafana-testdata-datasource")
+        );
+        let (status, source) = call(
+            &pool,
+            "GET",
+            "/api/plugins/grafana-testdata-datasource/settings",
+            Some("user"),
+            None,
+        )
+        .await;
+        assert_eq!(status, 200);
+        assert!(source["module"].as_str().unwrap().ends_with("/dist/module.js"));
+    }
+}

@@ -901,3 +901,56 @@ document.addEventListener('click', (event) => {
 document.addEventListener('htmx:beforeRequest', (event) => {
   if (event.target.closest?.('[data-tail][data-paused]')) event.preventDefault();
 });
+
+// Legends: pressing a series shows it alone, pressing it again brings the others back. A heading of a
+// legend table sorts by its column.
+const legends = () => {
+  document.querySelectorAll('.zchart .legend li:not([data-ready]), .zchart .legend-table tbody th:not([data-ready])').forEach((item) => {
+    const series = item.querySelector('.key')?.getAttribute('class').match(/\bs\d+\b/)?.[0];
+    if (!series) return;
+    item.dataset.ready = '';
+    item.dataset.series = series;
+    item.tabIndex = 0;
+    item.setAttribute('role', 'button');
+    item.setAttribute('aria-pressed', 'false');
+  });
+  document.querySelectorAll('.zchart .legend-table thead th:not([data-ready])').forEach((head) => {
+    head.dataset.ready = '';
+    head.dataset.sorts = '';
+    head.tabIndex = 0;
+  });
+};
+const isolate = (item) => {
+  const figure = item.closest('.zchart');
+  const only = item.getAttribute('aria-pressed') === 'true' ? null : item.dataset.series;
+  figure.querySelectorAll('[data-series]').forEach((other) => other.setAttribute('aria-pressed', String(other === item && only !== null)));
+  figure.querySelectorAll('.canvas [class]').forEach((drawn) => {
+    const series = drawn.getAttribute('class').match(/\bs\d+\b/)?.[0];
+    if (series) drawn.style.opacity = only && series !== only ? '0.08' : '';
+  });
+};
+const sortLegend = (head) => {
+  const body = head.closest('table').tBodies[0];
+  const at = head.cellIndex;
+  const down = head.getAttribute('aria-sort') !== 'descending';
+  head.parentElement.querySelectorAll('th').forEach((other) => other.removeAttribute('aria-sort'));
+  head.setAttribute('aria-sort', down ? 'descending' : 'ascending');
+  const text = (row) => row.cells[at].textContent.trim();
+  [...body.rows]
+    .sort((a, b) => (down ? -1 : 1) * text(a).localeCompare(text(b), undefined, { numeric: true }))
+    .forEach((row) => body.append(row));
+};
+const onLegend = (event) => {
+  if (event.target.closest?.('a')) return false;
+  const item = event.target.closest?.('[data-series]');
+  const head = event.target.closest?.('th[data-sorts]');
+  if (item) isolate(item);
+  if (head) sortLegend(head);
+  return Boolean(item || head);
+};
+document.addEventListener('click', onLegend);
+document.addEventListener('keydown', (event) => {
+  if ((event.key === 'Enter' || event.key === ' ') && onLegend(event)) event.preventDefault();
+});
+legends();
+document.addEventListener('htmx:load', legends);

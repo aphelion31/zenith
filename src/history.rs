@@ -38,6 +38,8 @@ fn reply(found: Option<Value>) -> Result<Json<Value>, Error> {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct New {
+    // The frontend spells it with a capital S when it adds.
+    #[serde(alias = "dataSourceUid")]
     datasource_uid: String,
     queries: Value,
 }
@@ -225,7 +227,13 @@ mod tests {
         viewer(&pool).await;
         let mut uids = Vec::new();
         for (source, expr) in [("prom", "up"), ("logs", "error"), ("prom", "rate")] {
-            let body = json!({ "datasourceUid": source, "queries": [{ "expr": expr }] });
+            // As the frontend sends it for one of them.
+            let key = if expr.len() % 2 == 0 {
+                "dataSourceUid"
+            } else {
+                "datasourceUid"
+            };
+            let body = json!({ key: source, "queries": [{ "expr": expr }] });
             let (code, reply) = crate::tests::call(&pool, "POST", "/api/query-history", USER, Some(body)).await;
             assert_eq!(code, 200, "{reply}");
             uids.push(reply["result"]["uid"].as_str().unwrap().to_owned());

@@ -59,6 +59,8 @@ pub fn measurements(org_id: i64, query: &Value) -> Result<Vec<Frame>, String> {
 fn values_of(at: i64, message: &Value) -> Vec<(i64, Vec<(String, Value)>)> {
     match message {
         Value::Array(list) => list.iter().flat_map(|item| values_of(at, item)).collect(),
+        // A frame made from line protocol: one row for each of its own.
+        Value::Object(map) if map.contains_key("schema") => rows_of(at, message),
         Value::Object(map) => vec![(at, map.iter().map(|(k, v)| (k.clone(), v.clone())).collect())],
         // ponytail: no escapes or quoted spaces, a sender who needs them sends JSON.
         Value::String(lines) => lines
@@ -78,6 +80,29 @@ fn values_of(at: i64, message: &Value) -> Vec<(i64, Vec<(String, Value)>)> {
             .collect(),
         other => vec![(at, vec![("value".to_owned(), other.clone())])],
     }
+}
+
+fn rows_of(at: i64, frame: &Value) -> Vec<(i64, Vec<(String, Value)>)> {
+    let fields = frame["schema"]["fields"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default();
+    let columns = &frame["data"]["values"];
+    let rows = columns[0].as_array().map_or(0, Vec::len);
+    (0..rows)
+        .map(|row| {
+            let (mut time, mut values) = (at, Vec::new());
+            for (number, field) in fields.iter().enumerate() {
+                let cell = columns[number][row].clone();
+                match field["name"].as_str() {
+                    Some("time") => time = cell.as_i64().unwrap_or(at),
+                    Some(name) if !cell.is_null() => values.push((name.to_owned(), cell)),
+                    _ => {}
+                }
+            }
+            (time, values)
+        })
+        .collect()
 }
 
 /// The spans of the range that fall in a weekly time region, as `time` and `timeEnd`.
