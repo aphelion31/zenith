@@ -199,22 +199,18 @@ mod tests {
             .unwrap();
         sqlx::query("INSERT INTO user_storage (org_id, account_id, service, data) SELECT 1, $1, 'existing-' || n, '{}'::jsonb FROM generate_series(1, 49) n")
             .bind(account).execute(&pool).await.unwrap();
-        let first = call(
-            &pool,
-            "PUT",
-            "/api/user/storage/new-a",
-            Some("user"),
-            Some(json!({"data":{}})),
-        );
-        let second = call(
-            &pool,
-            "PUT",
-            "/api/user/storage/new-b",
-            Some("user"),
-            Some(json!({"data":{}})),
-        );
+        let me = crate::session::Session {
+            account_id: account,
+            email: String::new(),
+            name: String::new(),
+            is_admin: false,
+            org_id: 1,
+            org_role: "Viewer".into(),
+        };
+        let first = super::create(&pool, &me, "new-a", &Default::default());
+        let second = super::store(&pool, &me, "new-b", super::Kept::default());
         let (a, b) = tokio::join!(first, second);
-        assert_eq!([a.0, b.0].into_iter().filter(|status| *status == 200).count(), 1);
+        assert_ne!(a.is_ok(), b.is_ok());
         let count: i64 = sqlx::query_scalar("SELECT count(*) FROM user_storage WHERE org_id = $1 AND account_id = $2")
             .bind(1_i64)
             .bind(account)
