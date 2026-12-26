@@ -96,9 +96,15 @@ async fn search(
     {
         return Err(BAD);
     }
-    if let Some(sort) = obj.get("sort")
-        && sort != &json!([{ "field": "title", "direction": "asc" }])
-    {
+    let sort = obj.get("sort").map(|value| value.as_array().ok_or(BAD)).transpose()?;
+    if sort.is_some_and(|sort| {
+        sort.iter().any(|item| {
+            let Some(item) = item.as_object() else { return true };
+            item.keys().any(|key| key != "field" && key != "direction")
+                || !matches!(item.get("field").and_then(Value::as_str), Some("name" | "title"))
+                || !matches!(item.get("direction").and_then(Value::as_str), Some("asc" | "desc"))
+        })
+    }) {
         return Err(BAD);
     }
     let size = match obj.get("limit") {
@@ -228,19 +234,40 @@ async fn search(
             continue;
         }
         let selected = match fields {
-            Some(fields) => fields
+            Some(fields) if !fields.is_empty() => fields
                 .iter()
                 .filter_map(Value::as_str)
                 .filter_map(|name| data.get(name).map(|v| (name.to_owned(), v.clone())))
                 .collect(),
-            None => ["title", "folder"]
+            _ => ["title", "folder"]
                 .into_iter()
                 .filter_map(|name| data.get(name).map(|v| (name.to_owned(), v.clone())))
                 .collect(),
         };
         hits.push((rule.title, rule.uid, Value::Object(selected)));
     }
-    hits.sort_by(|a, b| a.0.to_lowercase().cmp(&b.0.to_lowercase()).then(a.1.cmp(&b.1)));
+    hits.sort_by(|a, b| {
+        if let Some(sort) = sort {
+            for item in sort {
+                let order = if item["field"] == "name" {
+                    a.1.cmp(&b.1)
+                } else {
+                    a.0.to_lowercase().cmp(&b.0.to_lowercase())
+                };
+                if !order.is_eq() {
+                    return if item["direction"] == "desc" {
+                        order.reverse()
+                    } else {
+                        order
+                    };
+                }
+            }
+            if !sort.is_empty() {
+                return a.1.cmp(&b.1);
+            }
+        }
+        a.0.to_lowercase().cmp(&b.0.to_lowercase()).then(a.1.cmp(&b.1))
+    });
     let total = hits.len();
     let items: Vec<Value> = hits.into_iter().skip(offset).take(size).map(|(_,uid,fields)| json!({"resource":{"group":"rules.alerting.grafana.app","resource":if recording {"recordingrules"} else {"alertrules"},"kind":if recording {"RecordingRule"} else {"AlertRule"},"name":uid},"fields":fields})).collect();
     let mut metadata = json!({"totalHits":total,"totalHitsRelation":"eq"});
