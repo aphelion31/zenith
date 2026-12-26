@@ -19,7 +19,7 @@ use crate::{AppState, error::Error, session::Session};
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route("/api/datasources/correlations", get(list_all))
+        .route("/api/datasources/correlations", get(listed))
         .route("/api/datasources/uid/{uid}/correlations", get(list).post(create))
         .route(
             "/api/datasources/uid/{uid}/correlations/{correlation}",
@@ -134,6 +134,20 @@ pub(crate) async fn list_all(
     Query(query): Query<Page>,
 ) -> Result<Json<Value>, Error> {
     page(&pool, me.org_id, query).await
+}
+
+/// Every correlation as the frontend reads it: one page of them and how many there are.
+async fn listed(me: Session, State(pool): State<PgPool>, Query(query): Query<Page>) -> Result<Json<Value>, Error> {
+    let number = query.page.unwrap_or(1).clamp(1, 1_000_000);
+    let limit = query.limit.unwrap_or(100).clamp(1, 1000);
+    let total: i64 = sqlx::query_scalar("SELECT count(*) FROM correlation WHERE org_id = $1")
+        .bind(me.org_id)
+        .fetch_one(&pool)
+        .await?;
+    let Json(found) = page(&pool, me.org_id, query).await?;
+    Ok(Json(
+        serde_json::json!({ "correlations": found, "page": number, "limit": limit, "totalCount": total }),
+    ))
 }
 
 async fn list(
