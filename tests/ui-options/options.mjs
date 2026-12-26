@@ -17,9 +17,18 @@ const rows = (await readFile('docs/parity/panel-options.tsv', 'utf8'))
 // What a row needs besides the list: another value, a setting beside it, something kept in the browser.
 const special = {
   'text options.css': { value: 'h1 { color: red }', extra: { 'options.mode': 'html', 'options.content': '<h1>Hello</h1>' } },
-  'logs options.controlsStorageKey': { value: 'zz', extra: { 'options.showControls': true }, storage: { 'zz.showLevel': 'false' } },
+  'logs options.controlsStorageKey': { value: 'zz', extra: { 'options.showControls': true }, storage: { 'zz.controlsExpanded': 'true' } },
   'logstable options.fieldSelectorWidth': { value: 500 },
-  'barchart fieldConfig.defaults.filterable': { value: true, hover: true },
+  // The buttons to filter are in the tooltip that a click keeps open.
+  'barchart fieldConfig.defaults.filterable': { value: true, click: true },
+  // The text for no value shows where there is nothing to draw.
+  'histogram fieldConfig.defaults.noValue': { extra: { 'targets.0.rawFrameContent': '[{"schema":{"fields":[{"name":"time","type":"time"},{"name":"web","type":"number"}]},"data":{"values":[[],[]]}}]' } },
+  'geomap options.basemap.config.flavor#protomaps': { value: 'dark', extra: { 'options.basemap.config.server': 'https://zz.example/pm/' } },
+  'geomap options.basemap.config.delivery#protomaps': { value: 'zxy', extra: { 'options.basemap.config.server': 'https://zz.example/pm/' } },
+  'geomap options.basemap.config.server#protomaps': { value: 'https://zz.example/pm/' },
+  // Labels need tiles, which the map that comes with the frontend has.
+  'geomap options.basemap.config.showLabels#protomaps': { value: false, extra: { 'options.view': { id: 'coords', lat: -2, lon: 115, zoom: 4 } } },
+  'geomap options.basemap.config.accessToken#maplibre': { value: 'zz', extra: { 'options.basemap.config.url': 'mapbox://styles/zz/zz' } },
 };
 
 const style = JSON.stringify({ version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#ff0000' } }] });
@@ -85,14 +94,17 @@ async function look(row, panel, name) {
   await page.goto('/d/zzoptions/options?viewPanel=panel-1&kiosk', { waitUntil: 'load', timeout: 60000 });
   await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
   await page.locator('#pageContent').waitFor({ timeout: 20000 });
-  await page.waitForTimeout(2000); // charts and maps draw after their data
-  if (row.hover) {
-    await page.mouse.move(250, 500);
+  await page.waitForTimeout(4000); // charts and maps draw after their data
+  if (row.click) {
+    await page.mouse.click(250, 500);
     await page.waitForTimeout(500);
   }
-  const shot = await page.screenshot({ path: `ui-options/${name}.png`, animations: 'disabled', caret: 'hide' });
+  // Only below the time picker, whose refresh button can still be turning.
+  const clip = { x: 0, y: 60, width: 1200, height: 600 };
+  const shot = await page.screenshot({ path: `ui-options/${name}.png`, clip, animations: 'disabled', caret: 'hide' });
   const stored = await page.evaluate(() => Object.keys(localStorage).sort());
   await context.close();
+  console.log(name, 'asked', JSON.stringify([...asked]));
   return { shot, rest: JSON.stringify([[...asked].sort(), stored]) };
 }
 
