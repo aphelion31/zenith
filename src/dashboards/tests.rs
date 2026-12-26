@@ -733,6 +733,8 @@ async fn public_links_are_off_by_default_random_and_read_only(pool: PgPool) {
     assert_eq!(send(&pool, "PATCH", &one, enable).await.0, 403);
     assert_eq!(delete(&pool, &one).await, 403);
     set_role(&pool, "Editor").await;
+    assert_eq!(delete(&pool, &one).await, 403);
+    set_role(&pool, "Admin").await;
     assert_eq!(delete(&pool, &one).await, 200);
     assert_eq!(anonymous(public).await.0, 404);
 }
