@@ -157,7 +157,7 @@ pub fn secret_settings(kind: &str) -> &'static [&'static str] {
         "opsgenie" => &["apiKey"],
         "pushover" => &["apiToken", "userKey"],
         "webex" => &["bot_token"],
-        "wecom" => &["url"],
+        "wecom" => &["url", "secret"],
         "wechat" => &["api_secret"],
         "jira" => &["password", "api_token"],
         "alertmanager" | "prometheus-alertmanager" => &["basicAuthPassword"],

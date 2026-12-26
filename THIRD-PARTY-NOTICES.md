@@ -182,3 +182,10 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 Copyright 2016 The Rounded M+ Project Authors.
 ```
+
+## Grafana v13.4.1 contact point catalogue
+
+- Source: https://github.com/grafana/grafana (AGPL-3.0, as Zenith is)
+- Files: src/alerting/alert_notifiers.json, generated from
+  public/app/features/alerting/unified/mockGrafanaNotifiers.ts, changed: only the types Zenith sends,
+  and `secure` marks what Zenith treats as a credential.

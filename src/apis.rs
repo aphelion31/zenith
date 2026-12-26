@@ -17,6 +17,7 @@ use sha2::{Digest as _, Sha256};
 use sqlx::PgPool;
 
 mod folders;
+mod notifications;
 mod search;
 mod shell;
 mod status;
@@ -37,7 +38,7 @@ type Group = (
     &'static [(&'static str, &'static str, &'static str)],
 );
 
-const GROUPS: [Group; 5] = [
+const GROUPS: [Group; 6] = [
     (
         "dashboard.grafana.app",
         &["v1", "v2"],
@@ -55,6 +56,17 @@ const GROUPS: [Group; 5] = [
         &[("user-storage", "user-storage", "UserStorage")],
     ),
     ("iam.grafana.app", &["v0alpha1"], &[("display", "display", "Display")]),
+    (
+        "notifications.alerting.grafana.app",
+        &["v1beta1"],
+        &[
+            ("receivers", "receiver", "Receiver"),
+            ("routingtrees", "routingtree", "RoutingTree"),
+            ("templategroups", "templategroup", "TemplateGroup"),
+            ("timeintervals", "timeinterval", "TimeInterval"),
+            ("inhibitionrules", "inhibitionrule", "InhibitionRule"),
+        ],
+    ),
 ];
 
 const NOT_FOUND: Error = Error::new(StatusCode::NOT_FOUND, "Not found");
@@ -159,6 +171,7 @@ pub fn router() -> Router<AppState> {
             "/apis/iam.grafana.app/v0alpha1/namespaces/{namespace}/display",
             get(display),
         )
+        .merge(notifications::router())
         .layer(axum::middleware::map_response(status::refusals))
 }
 
