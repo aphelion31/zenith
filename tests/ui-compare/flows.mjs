@@ -30,7 +30,7 @@ const flows = {
     await page.goto('/d/compare-dashboard/comparison-dashboard?editPanel=1');
     const title = page.getByTestId('data-testid Panel editor option pane field input Title').locator('input').or(page.locator('input[value="Fixed data"]')).first();
     await title.fill('Edited data');
-    await title.blur();
+    await page.keyboard.press('Tab');
     await page.getByRole('button', { name: /^Save( dashboard)?$/ }).first().click();
     await page.getByRole('dialog').getByRole('button', { name: /^Save$/ }).click();
     await until(async () => (await json(page, '/api/dashboards/uid/compare-dashboard'))
@@ -79,7 +79,7 @@ const flows = {
     await page.getByRole('button', { name: /Add( a)? permission/i }).click();
     await page.getByRole('combobox', { name: 'Role to add new permission to' }).first().click();
     await page.getByRole('option', { name: 'Team' }).click();
-    await page.getByTestId('team-picker').click();
+    await page.getByText('Select a team').click();
     await page.getByText('Flow team', { exact: true }).last().click();
     await button(page, 'Save').click();
     await until(async () => (await json(page, '/api/access-control/folders/compare-folder'))

@@ -260,6 +260,8 @@ async fn folders_are_resources_and_search_lists_them_with_dashboards(pool: PgPoo
     assert_eq!(parents["items"][1]["parent"], "outer");
     let access = ok(&pool, "GET", &format!("{base}/general/access"), Value::Null).await;
     assert_eq!(access["accessControl"]["folders:create"], true);
+    // The rule editor asks the folder before it shows its form.
+    assert_eq!(access["accessControl"]["alert.rules:write"], true);
     let counts = ok(&pool, "GET", &format!("{base}/outer/counts"), Value::Null).await;
     assert_eq!(counts["counts"][0]["count"], 1);
 

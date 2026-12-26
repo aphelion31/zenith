@@ -24,8 +24,6 @@ jobs:
           GF_SECURITY_ADMIN_PASSWORD: compare-only-password
           GF_ANALYTICS_REPORTING_ENABLED: 'false'
           GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
-          # Zenith bundles no app plugins, so the reference gets none either.
-          GF_PLUGINS_PREINSTALL_DISABLED: 'true'
         ports: ['3001:3000']
       prometheus:
         image: prom/prometheus:v3.9.1
