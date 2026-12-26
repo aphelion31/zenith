@@ -259,6 +259,27 @@ async fn user_storage_and_names_belong_to_the_caller(pool: PgPool) {
     let other = format!("{base}/explore:999");
     assert_eq!(call(&pool, "GET", &other, ME, None).await.0, 404);
 
+    // Both signed-in users store the same service independently.
+    call(&pool, "GET", "/api/user", Some("user"), None).await;
+    let user_id: i64 = sqlx::query_scalar("SELECT id FROM account WHERE NOT is_admin LIMIT 1")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let theirs = format!("{base}/explore:{user_id}");
+    assert_eq!(call(&pool, "GET", &theirs, Some("user"), None).await.0, 404);
+    let input = json!({ "metadata": { "name": format!("explore:{user_id}") }, "spec": { "data": { "b": "private" } } });
+    assert_eq!(call(&pool, "POST", base, Some("user"), Some(input)).await.0, 201);
+    assert_eq!(
+        call(&pool, "GET", &theirs, Some("user"), None).await.1["spec"]["data"],
+        json!({"b": "private"})
+    );
+    assert_eq!(call(&pool, "GET", &mine, Some("user"), None).await.0, 404);
+    assert_eq!(call(&pool, "GET", &theirs, ME, None).await.0, 404);
+    assert_eq!(
+        call(&pool, "GET", &mine, ME, None).await.1["spec"]["data"],
+        json!({"b": "2", "c": "3"})
+    );
+
     let shown = format!("/apis/iam.grafana.app/v0alpha1/namespaces/default/display?key=user:{user}&key=user:999");
     let shown = ok(&pool, "GET", &shown, Value::Null).await;
     assert_eq!(shown["display"].as_array().unwrap().len(), 1, "{shown}");
