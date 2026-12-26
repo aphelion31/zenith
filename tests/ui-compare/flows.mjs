@@ -58,6 +58,8 @@ const flows = {
   },
   async 'change a series color from the legend'(page) {
     await board(page, 'flow-color', {});
+    // The dashboard offers to save a legend color only while the panel is edited.
+    await page.goto('/d/flow-color?editPanel=1');
     await page.getByRole('button', { name: 'Edit color for low' }).click();
     await page.getByRole('button', { name: /^red color$/i }).click();
     await page.keyboard.press('Escape');
