@@ -40,7 +40,7 @@ pub async fn rule(
         spec["execErrState"] = json!(rule.exec_err_state);
     }
     Ok(Json(
-        json!({"apiVersion":"rules.alerting.grafana.app/v0alpha1", "kind": if recording {"RecordingRule"} else {"AlertRule"}, "metadata": {"name": uid, "namespace": namespace, "annotations": {"grafana.app/folder": rule.folder_uid}, "labels": {"grafana.app/group": rule.rule_group}}, "spec": spec}),
+        json!({"apiVersion":"rules.alerting.grafana.app/v0alpha1", "kind": if recording {"RecordingRule"} else {"AlertRule"}, "metadata": {"name": uid, "namespace": namespace, "annotations": {"grafana.app/folder": rule.folder_uid}, "labels": {"grafana.com/group": rule.rule_group}}, "spec": spec}),
     ))
 }
 
@@ -75,6 +75,7 @@ mod tests {
         let (status, body) = call(&pool, "GET", path, Some("user"), None).await;
         assert_eq!(status, 200);
         assert_eq!(body["metadata"]["annotations"]["grafana.app/folder"], "infra");
+        assert_eq!(body["metadata"]["labels"]["grafana.com/group"], "g");
         assert_eq!(body["spec"]["expressions"]["A"]["source"], true);
         assert_eq!(
             call(&pool, "GET", &path.replace("default", "org-2"), admin, None)
