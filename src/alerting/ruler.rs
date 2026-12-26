@@ -438,6 +438,40 @@ mod frontend_tests {
     }
 
     #[sqlx::test]
+    async fn grafana_group_name_can_contain_slash(pool: PgPool) {
+        let admin = Some("superadmin");
+        assert_eq!(
+            call(
+                &pool,
+                "POST",
+                "/api/folders",
+                admin,
+                Some(json!({"uid":"infra", "title":"Infra"}))
+            )
+            .await
+            .0,
+            200
+        );
+        let rule = json!({"uid":"slash", "title":"Slash", "folderUID":"infra", "ruleGroup":"team/disk", "condition":"A", "for":"5m", "data":[{"refId":"A"}]});
+        assert_eq!(
+            call(&pool, "POST", "/api/v1/provisioning/alert-rules", admin, Some(rule))
+                .await
+                .0,
+            201
+        );
+        let (status, group) = call(
+            &pool,
+            "GET",
+            "/api/ruler/grafana/api/v1/rules/infra/team%2Fdisk",
+            admin,
+            None,
+        )
+        .await;
+        assert_eq!(status, 200);
+        assert_eq!(group["name"], "team/disk");
+    }
+
+    #[sqlx::test]
     async fn frontend_previews_rule_without_saving(pool: PgPool) {
         let admin = Some("superadmin");
         let source = json!({"name": "Test", "uid": "x", "type": "testdata"});
