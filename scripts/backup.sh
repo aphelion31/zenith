@@ -20,7 +20,8 @@ save provisioning "${ZENITH_PATHS_PROVISIONING:-}"
 save images "${ZENITH_EXTERNAL_IMAGE_STORAGE_LOCAL_PATH:-}"
 
 # Secrets and addresses that can hold a password are only named: keep them somewhere safe.
-secret='SECRET|PASSWORD|KEY|TOKEN|DATABASE_URL'
-env | grep '^ZENITH_' | grep -Ev "^[A-Z0-9_]*($secret)[A-Z0-9_]*=" | sort >"$out/settings.env" || true
-env | grep -Eo "^ZENITH_[A-Z0-9_]*($secret)[A-Z0-9_]*" | sort >"$out/secrets-to-keep.txt" || true
+# A value with a user name in an address counts too.
+hidden='^[A-Z0-9_]*(SECRET|PASSWORD|KEY|TOKEN|DATABASE_URL)[A-Z0-9_]*=|://[^[:space:]]*@'
+env | grep '^ZENITH_' | grep -Ev "$hidden" | sort >"$out/settings.env" || true
+env | grep '^ZENITH_' | grep -E "$hidden" | cut -d= -f1 | sort >"$out/secrets-to-keep.txt" || true
 echo "saved to $out"

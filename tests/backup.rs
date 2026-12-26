@@ -125,6 +125,7 @@ fn script(name: &str, folder: &Path, database: &str, files: &Path, options: &[&s
         .env("ZENITH_DATABASE_URL", database)
         .env("ZENITH_PATHS_PROVISIONING", files)
         .env("ZENITH_SECRET_KEY", "test-secret-test-secret-test-secret")
+        .env("ZENITH_SMTP_HOST", "smtp://mailer:hunter2@mail:25")
         .env_remove("ZENITH_EXTERNAL_IMAGE_STORAGE_LOCAL_PATH")
         .status()
         .unwrap()
@@ -175,11 +176,14 @@ async fn a_restored_backup_holds_what_the_server_held() {
     assert!(script("backup.sh", &kept, &old, &files, &[]));
     let settings = std::fs::read_to_string(kept.join("settings.env")).unwrap();
     assert!(
-        !settings.contains("test-secret") && !settings.contains("postgres://"),
+        !settings.contains("test-secret") && !settings.contains("postgres://") && !settings.contains("hunter2"),
         "{settings}"
     );
     let named = std::fs::read_to_string(kept.join("secrets-to-keep.txt")).unwrap();
-    assert!(named.contains("ZENITH_SECRET_KEY"), "{named}");
+    assert!(
+        named.contains("ZENITH_SECRET_KEY") && named.contains("ZENITH_SMTP_HOST"),
+        "{named}"
+    );
 
     // A database in use is left alone.
     assert!(!script("restore.sh", &kept, &old, &restored, &[]));

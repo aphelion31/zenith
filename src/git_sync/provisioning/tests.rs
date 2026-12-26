@@ -343,6 +343,24 @@ async fn a_github_repository_shows_documents_branches_history_and_deletes_by_pul
     assert_eq!(preview["ref"], "side", "{preview}");
     assert_eq!(preview["resource"]["dryRun"]["spec"]["title"], "Side", "{preview}");
 
+    // A branch is no way round the folder's list.
+    let (status, team) = call(&pool, "POST", "/api/teams", ADMIN, Some(json!({ "name": "others" }))).await;
+    assert_eq!(status, 200, "{team}");
+    let others = json!({ "items": [{ "teamId": team["teamId"], "permission": 2 }] });
+    let (status, set) = call(
+        &pool,
+        "POST",
+        "/api/folders/hub-team/permissions",
+        ADMIN,
+        Some(others.clone()),
+    )
+    .await;
+    assert_eq!(status, 200, "{set}");
+    let (status, set) = call(&pool, "POST", "/api/folders/demo/permissions", ADMIN, Some(others)).await;
+    assert_eq!(status, 200, "{set}");
+    let branch = format!("{BASE}/repositories/demo/files/team/a.json?ref=side");
+    assert_eq!(call(&pool, "GET", &branch, Some("user"), None).await.0, 403);
+
     let (_, history) = ask(&pool, "GET", "/repositories/demo/history/team/a.json", None).await;
     assert_eq!(history["items"][0]["message"], "First line", "{history}");
     assert_eq!(history["items"][0]["authors"][0]["name"], "Ada", "{history}");
@@ -365,4 +383,107 @@ async fn a_github_repository_shows_documents_branches_history_and_deletes_by_pul
         call(&pool, "GET", "/api/dashboards/uid/hub-a", ADMIN, None).await.0,
         200
     );
+}
+
+#[sqlx::test]
+async fn folder_permissions_say_who_reads_and_writes_repository_files(pool: PgPool) {
+    let root = std::env::temp_dir().join(format!("zenith-access-{}", std::process::id()));
+    std::fs::create_dir_all(root.join("repositories/boards")).unwrap();
+    std::fs::write(root.join("repositories/boards/a.json"), r#"{"uid":"a","title":"A"}"#).unwrap();
+    sqlx::query("INSERT INTO server_setting (key, value) VALUES ('paths.provisioning', $1)")
+        .bind(root.to_str().unwrap())
+        .execute(&pool)
+        .await
+        .unwrap();
+    let spec = json!({ "title": "Demo", "type": "local", "local": { "path": "boards" },
+                       "sync": { "enabled": false, "target": "folder" }, "workflows": ["write"] });
+    let new = json!({ "metadata": { "name": "demo" }, "spec": spec });
+    assert_eq!(ask(&pool, "POST", "/repositories", Some(new)).await.0, 200);
+    let save = json!({ "uid": "a", "title": "A" });
+    assert_eq!(
+        ask(&pool, "POST", "/repositories/demo/files/a.json", Some(save.clone()))
+            .await
+            .0,
+        200
+    );
+
+    let file = format!("{BASE}/repositories/demo/files/a.json");
+    let user =
+        async |method: &str, path: &str, body: Option<Value>| call(&pool, method, path, Some("user"), body).await.0;
+    // A Viewer reads the source of what they may view, and writes none of it.
+    assert_eq!(user("GET", &file, None).await, 200);
+    assert_eq!(user("PUT", &file, Some(save.clone())).await, 403);
+    assert_eq!(user("GET", &format!("{BASE}/repositories"), None).await, 403);
+    sqlx::query("UPDATE org_member SET role = 'Editor' WHERE account_id = (SELECT id FROM account WHERE email = 'user@example.com')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(user("PUT", &file, Some(save.clone())).await, 200);
+    // Folder metadata stays with Admins, as it places dashboards.
+    let metadata = format!("{BASE}/repositories/demo/files/_folder.json");
+    assert_eq!(user("PUT", &metadata, Some(json!({ "uid": "x" }))).await, 403);
+
+    // A list on the repository's folder closes its files to those it leaves out.
+    let only_view = json!({ "items": [{ "role": "Editor", "permission": 1 }] });
+    let (status, set) = call(&pool, "POST", "/api/folders/demo/permissions", ADMIN, Some(only_view)).await;
+    assert_eq!(status, 200, "{set}");
+    assert_eq!(user("GET", &file, None).await, 200);
+    assert_eq!(user("PUT", &file, Some(save.clone())).await, 403);
+    assert_eq!(user("DELETE", &file, None).await, 403);
+    // Left out of the list altogether, an Editor neither reads nor writes, on any branch.
+    let (status, team) = call(&pool, "POST", "/api/teams", ADMIN, Some(json!({ "name": "others" }))).await;
+    assert_eq!(status, 200, "{team}");
+    let others = json!({ "items": [{ "teamId": team["teamId"], "permission": 2 }] });
+    let (status, set) = call(&pool, "POST", "/api/folders/demo/permissions", ADMIN, Some(others)).await;
+    assert_eq!(status, 200, "{set}");
+    let branch = format!("{file}?ref=drop");
+    assert_eq!(user("GET", &file, None).await, 403);
+    assert_eq!(
+        user("GET", &format!("{BASE}/repositories/demo/history/a.json"), None).await,
+        403
+    );
+    assert_eq!(user("PUT", &file, Some(save.clone())).await, 403);
+    assert_eq!(user("PUT", &branch, Some(save.clone())).await, 403);
+    assert_eq!(user("DELETE", &file, None).await, 403);
+    assert_eq!(user("DELETE", &branch, None).await, 403);
+    let (_, listed) = call(
+        &pool,
+        "GET",
+        &format!("{BASE}/repositories/demo/files/"),
+        Some("user"),
+        None,
+    )
+    .await;
+    assert_eq!(listed["items"], json!([]), "{listed}");
+    assert!(root.join("repositories/boards/a.json").exists());
+
+    let edit = json!({ "items": [{ "role": "Editor", "permission": 2 }] });
+    let (status, set) = call(&pool, "POST", "/api/folders/demo/permissions", ADMIN, Some(edit)).await;
+    assert_eq!(status, 200, "{set}");
+
+    // Nor may a file take over a dashboard the writer may not edit.
+    let (status, made) = call(
+        &pool,
+        "POST",
+        "/api/dashboards/db",
+        ADMIN,
+        Some(json!({ "dashboard": { "uid": "closed", "title": "Closed" } })),
+    )
+    .await;
+    assert_eq!(status, 200, "{made}");
+    let (status, set) = call(
+        &pool,
+        "POST",
+        "/api/dashboards/uid/closed/permissions",
+        ADMIN,
+        Some(json!({ "items": [{ "role": "Editor", "permission": 1 }] })),
+    )
+    .await;
+    assert_eq!(status, 200, "{set}");
+    let other = format!("{BASE}/repositories/demo/files/b.json");
+    assert_eq!(
+        user("POST", &other, Some(json!({ "uid": "closed", "title": "Taken" }))).await,
+        403
+    );
+    std::fs::remove_dir_all(root).unwrap();
 }
