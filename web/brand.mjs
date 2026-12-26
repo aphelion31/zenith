@@ -84,14 +84,33 @@ swap(
   `name={${said('managed', 'Zenith-managed')}}`
 );
 
+// A page that loads shows the mark of the Orbit tools, styled by static/loader.css.
+const loader = 'public/app/core/components/PageLoader/PageLoader.tsx';
+swap(loader, "import { Box, LoadingPlaceholder } from '@grafana/ui';", "import { Box } from '@grafana/ui';");
+swap(
+  loader,
+  '<LoadingPlaceholder text={loadingText} />',
+  `<div className="orbit-loader orbit-loader-sm" role="status">
+        <div className="orbit-loader-badge">
+          <div className="orbit-loader-ring" />
+          <img src="static/zenith-mark.svg" alt="" width={16} height={16} className="orbit-loader-logo" />
+        </div>
+        <span className="orbit-loader-label">{loadingText}</span>
+      </div>`
+);
+
 // The device id library reports how it is used to its maker. Zenith never calls out.
 swap('public/app/core/services/backend_srv.ts', 'FingerprintJS.load()', 'FingerprintJS.load({ monitoring: false })');
 
-// The mascot wears the upstream logo, so every picture of it becomes Zenith's mark.
-const mark = readFileSync(join(import.meta.dirname, '../static/zenith-mark.svg'), 'utf8')
-  .replace('<svg ', '<svg width="120" height="120" ');
+// The mascot wears the upstream logo, so every picture of it becomes Zenith's mark. Each keeps the
+// size of the picture it replaces, so that nothing around it moves.
+const mark = readFileSync(join(import.meta.dirname, '../static/zenith-mark.svg'), 'utf8');
 for (const root of ['public/img', 'packages/grafana-ui/src']) {
   for (const name of readdirSync(join(process.argv[2], root), { recursive: true })) {
-    if (/grot[^/]*\.svg$/i.test(name)) writeFileSync(join(process.argv[2], root, name), mark);
+    if (!/grot[^/]*\.svg$/i.test(name)) continue;
+    const file = join(process.argv[2], root, name);
+    const [tag] = readFileSync(file, 'utf8').match(/<svg\b[^>]*>/);
+    const size = tag.match(/\b(width|height|viewBox)="[^"]*"/g).join(' ');
+    writeFileSync(file, `<svg xmlns="http://www.w3.org/2000/svg" ${size}>${mark}</svg>\n`);
   }
 }

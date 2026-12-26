@@ -1,0 +1,27 @@
+# Purpose: The Debian and RPM package of Zenith.
+# Caller: packaging/build.sh, with the files taken from the built image in ./root.
+name: zenith
+arch: amd64
+platform: linux
+version: ${VERSION}
+maintainer: Zenith <noreply@zenith.invalid>
+description: Self-hosted monitoring and dashboard server
+license: AGPL-3.0-only
+homepage: https://github.com/aphelion31/zenith
+contents:
+  - src: ./root/zenith
+    dst: /usr/bin/zenith
+    file_info: { mode: 0755 }
+  - src: ./root/frontend
+    dst: /usr/share/zenith/frontend
+    type: tree
+  - src: ./root/fonts
+    dst: /usr/share/zenith/fonts
+    type: tree
+  - src: ./zenith.service
+    dst: /usr/lib/systemd/system/zenith.service
+  # Holds secrets, so only root reads it, and an upgrade keeps it.
+  - src: ./zenith.env
+    dst: /etc/zenith/zenith.env
+    type: config|noreplace
+    file_info: { mode: 0600 }
