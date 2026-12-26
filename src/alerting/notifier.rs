@@ -715,14 +715,16 @@ mod tests {
                 .unwrap();
         assert!(labels.unwrap().is_object());
 
-        let metadata: (Option<String>, Option<i64>, Option<bool>) =
-            sqlx::query_as("SELECT group_key, duration_ns, retry FROM notification_history ORDER BY at LIMIT 1")
+        let metadata: (Option<String>, Option<i64>, Option<bool>, Option<i64>, Option<String>) =
+            sqlx::query_as("SELECT group_key, duration_ns, retry, integration_index, integration_kind FROM notification_history ORDER BY at LIMIT 1")
                 .fetch_one(&pool)
                 .await
                 .unwrap();
         assert!(metadata.0.is_some());
         assert!(metadata.1.is_some_and(|n| n >= 0));
         assert_eq!(metadata.2, Some(false));
+        assert_eq!(metadata.3, Some(0));
+        assert_eq!(metadata.4.as_deref(), Some("webhook"));
         let history = "/api/v1/notifications/history";
         let (status, all) = call(&pool, "GET", history, ADMIN, None).await;
         assert_eq!((status, all.as_array().map(Vec::len)), (200, Some(2)), "{all}");

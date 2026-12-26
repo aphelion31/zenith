@@ -650,6 +650,8 @@ async fn sent_notifications_are_listed_only_for_folders_one_may_see(pool: PgPool
         .fetch_one(&pool)
         .await
         .unwrap();
+    sqlx::query("UPDATE notification_history SET group_labels = $1, group_key = $2, duration_ns = $3, retry = $4, integration_index = $5, integration_kind = $6 WHERE id = $7")
+        .bind(json!({"team":"ops"})).bind("group").bind(10_i64).bind(false).bind(0_i64).bind("webhook").bind(id).execute(&pool).await.unwrap();
     let request = json!({"uuid":id.to_string()});
     assert_eq!(
         crate::tests::call(&pool, "POST", historian, None, Some(request.clone()))
@@ -669,13 +671,13 @@ async fn sent_notifications_are_listed_only_for_folders_one_may_see(pool: PgPool
         crate::tests::call(&pool, "POST", listing, ADMIN, Some(filtered.clone()))
             .await
             .0,
-        422
+        200
     );
     assert_eq!(
         crate::tests::call(&pool, "POST", listing, Some("user"), Some(filtered))
             .await
             .0,
-        422
+        200
     );
     let matched = crate::tests::call(
         &pool,

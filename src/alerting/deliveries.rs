@@ -43,8 +43,10 @@ pub async fn record(
     attempt: Attempt<'_>,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "INSERT INTO notification_history (org_id, at, receiver, integration, status, alerts, error, group_labels, group_key, duration_ns, retry)
-         SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11 FROM contact_point
+        "INSERT INTO notification_history (org_id, at, receiver, integration, status, alerts, error, group_labels, group_key, duration_ns, retry, integration_index, integration_kind)
+         SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
+             (SELECT count(*) FROM contact_point prior WHERE prior.org_id = contact_point.org_id AND prior.name = contact_point.name AND prior.id < contact_point.id), contact_point.kind
+         FROM contact_point
          WHERE org_id = $1 AND uid = $4 AND NOT (disable_resolve AND $5 = 'resolved')
          AND NOT EXISTS (SELECT 1 FROM server_setting
              WHERE key = 'unified_alerting.notification_history.enabled' AND value = 'false')",
