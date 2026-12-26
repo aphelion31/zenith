@@ -133,6 +133,7 @@ impl Shape {
     /// One series, table or exemplar frame.
     fn series(&self, frame: &Frame, ref_id: &str) -> Value {
         let mut out = frame.to_json(ref_id);
+        entities(frame, &mut out);
         if frame.exemplar {
             return out;
         }
@@ -269,6 +270,35 @@ fn graphite(frame: &Frame, ref_id: &str) -> Value {
     out["schema"]["fields"][1]["name"] = json!("value");
     out["schema"]["fields"][1]["config"]["displayNameFromDS"] = json!(frame.name);
     out
+}
+
+/// JSON has no NaN or infinity, so they travel as null and `entities` says which rows were which.
+fn entities(frame: &Frame, out: &mut Value) {
+    let found: Vec<Value> = frame
+        .fields
+        .iter()
+        .map(|field| {
+            let Values::Number(cells) = &field.values else {
+                return Value::Null;
+            };
+            let mut rows = serde_json::Map::new();
+            for (row, number) in cells.iter().enumerate() {
+                let name = match number {
+                    Some(n) if n.is_nan() => "NaN",
+                    Some(n) if *n == f64::INFINITY => "Inf",
+                    Some(n) if *n == f64::NEG_INFINITY => "NegInf",
+                    _ => continue,
+                };
+                if let Some(list) = rows.entry(name).or_insert_with(|| json!([])).as_array_mut() {
+                    list.push(row.into());
+                }
+            }
+            if rows.is_empty() { Value::Null } else { rows.into() }
+        })
+        .collect();
+    if found.iter().any(|field| !field.is_null()) {
+        out["data"]["entities"] = json!(found);
+    }
 }
 
 /// The name a Prometheus series is shown under, `None` to leave it to the frontend.
