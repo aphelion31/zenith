@@ -343,8 +343,8 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
     let mut result = json!({
         "appSubUrl":prefix, "appUrl":format!("{prefix}/"), "windowTitlePrefix":"Zenith - ",
         "buildInfo":{"version":env!("CARGO_PKG_VERSION"),"versionString":env!("CARGO_PKG_VERSION"),"commit":"","commitShort":"","buildstamp":0,"env":"production","edition":"Open Source","latestVersion":"","hasUpdate":false,"hideVersion":false},
-        "datasources":datasources,"defaultDatasource":default,"panels":plugins.into_iter().filter(|p| p["type"] == "panel").filter_map(|p| Some((p["id"].as_str()?.to_owned(),p))).collect::<Map<String,Value>>(),"apps":{},"auth":{},"oauth":{},
-        "featureToggles":feature_toggles(),"unifiedAlertingEnabled":true,"unifiedAlerting":{"minInterval":"10s"},"licenseInfo":{},"exploreEnabled":true,"queryHistoryEnabled":true,
+        "datasources":datasources,"defaultDatasource":default,"panels":plugins.into_iter().filter(|p| p["type"] == "panel").filter_map(|p| Some((p["id"].as_str()?.to_owned(),p))).collect::<Map<String,Value>>(),"apps":{},"auth":{"basicAuthStrongPasswordPolicy":false,"disableLogin":true,"disableSignoutMenu":true},"oauth":{},
+        "featureToggles":feature_toggles(),"unifiedAlertingEnabled":true,"unifiedAlerting":{"minInterval":"10s"},"licenseInfo":{"edition":"Open Source","enabledFeatures":{},"expiry":0,"licenseUrl":"","stateInfo":""},"exploreEnabled":true,"queryHistoryEnabled":true,
         "profileEnabled":true,"newsFeedEnabled":false,"helpEnabled":false,"pluginAdminEnabled":false,
         "pluginCatalogURL":"","pluginsCDNBaseURL":"","feedbackLinksEnabled":false,"liveEnabled":false,
         "disableLoginForm":true,"disableUserSignUp":true,"allowOrgCreate":false,
@@ -1041,6 +1041,53 @@ mod tests {
             assert_eq!(actual["user"]["isGrafanaAdmin"], who == "superadmin");
             assert!(actual["user"]["orgCount"].as_u64().unwrap() > 0);
             assert!(!actual["user"]["theme"].as_str().unwrap().is_empty());
+            for path in [
+                "/auth/disableLogin",
+                "/auth/disableSignoutMenu",
+                "/licenseInfo/edition",
+                "/licenseInfo/enabledFeatures",
+                "/licenseInfo/expiry",
+                "/licenseInfo/licenseUrl",
+                "/licenseInfo/stateInfo",
+                "/dateFormats/interval/day",
+                "/dateFormats/interval/hour",
+                "/dateFormats/interval/minute",
+                "/dateFormats/interval/second",
+                "/dateFormats/interval/millisecond",
+                "/dateFormats/interval/month",
+                "/dateFormats/interval/year",
+                "/unifiedAlerting/minInterval",
+                "/unifiedAlerting/recordingRulesEnabled",
+                "/unifiedAlerting/notificationHistoryEnabled",
+                "/unifiedAlerting/stateHistory/backend",
+                "/unifiedAlerting/stateHistory/prometheusMetricName",
+                "/caching/enabled",
+                "/caching/cleanCacheEnabled",
+                "/caching/defaultTTLMs",
+                "/recordedQueries/enabled",
+                "/reporting/enabled",
+                "/azure/cloud",
+                "/sqlConnectionLimits/connMaxLifetime",
+                "/sqlConnectionLimits/maxIdleConns",
+                "/sqlConnectionLimits/maxOpenConns",
+                "/openFeatureContext/namespace",
+                "/openFeatureContext/grafana_version",
+                "/analytics/enabled",
+            ] {
+                let expected = reference["settings"]
+                    .pointer(path)
+                    .unwrap_or_else(|| panic!("fixture missing {path}"));
+                let value = actual["settings"]
+                    .pointer(path)
+                    .unwrap_or_else(|| panic!("{role} missing {path}"));
+                assert_eq!(
+                    std::mem::discriminant(value),
+                    std::mem::discriminant(expected),
+                    "{role} {path}"
+                );
+            }
+            assert_eq!(actual["settings"]["auth"]["disableSignoutMenu"], true);
+            assert_eq!(actual["settings"]["licenseInfo"]["enabledFeatures"], json!({}));
         }
     }
 
