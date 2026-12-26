@@ -134,6 +134,9 @@ async fn search(
         fields.iter().any(|v| {
             !v.as_str().is_some_and(|name| {
                 [
+                    "type",
+                    "for",
+                    "keepFiringFor",
                     "title",
                     "folder",
                     "paused",
@@ -193,6 +196,13 @@ async fn search(
             "annotations":serde_json::to_string(&rule.annotations).map_err(|_| BAD)?,
             "datasourceUIDs":rule.data.iter().map(|q| &q.datasource_uid).filter(|uid| !uid.is_empty() && !["__expr__", "-100", "__ml__"].contains(&uid.as_str())).collect::<Vec<_>>(),
             "dashboardUID":rule.annotations.get("__dashboardUid__"), "panelID":rule.annotations.get("__panelId__")});
+        data["type"] = json!(if recording { "recordingrule" } else { "alertrule" });
+        if rules::seconds(&rule.pending).is_some_and(|seconds| seconds > 0) {
+            data["for"] = json!(rule.pending);
+        }
+        if rules::seconds(&rule.keep_firing).is_some_and(|seconds| seconds > 0) {
+            data["keepFiringFor"] = json!(rule.keep_firing);
+        }
         if let Some(interval) = intervals.get(&rule.uid) {
             data["interval"] = json!(format!("{interval}s"));
         }
@@ -227,6 +237,9 @@ async fn search(
                 });
             }
             data["lastError"] = state["lastError"].clone();
+        }
+        if let Some(map) = data.as_object_mut() {
+            map.retain(|_, value| !value.is_null() && value.as_str() != Some(""));
         }
         if let Some(where_) = obj.get("where")
             && !matches_where(where_, &data, 0)?
