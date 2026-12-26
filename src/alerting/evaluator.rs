@@ -521,6 +521,17 @@ pub async fn observe(
         .filter_map(|(name, result)| Some((name.clone(), latest(result.as_ref().ok()?))))
         .collect();
     let seen = match results.remove(rule.result()) {
+        Some(Ok(frames))
+            if rule.record.is_none()
+                && frames
+                    .iter()
+                    .any(|frame| frame.fields.iter().any(|field| matches!(field.values, Values::Time(_)))) =>
+        {
+            Err(format!(
+                "invalid format of evaluation results for the alert definition {}: looks like time series data, only reduced data can be alerted on.",
+                rule.result()
+            ))
+        }
         Some(Ok(frames)) => Ok(latest(&frames)),
         // The query that failed explains more than the expression that needed it.
         Some(Err(error)) => Err(results.into_values().find_map(Result::err).unwrap_or(error)),
@@ -851,7 +862,7 @@ mod tests {
         .await
         .1;
         let query_uid = testdata["datasource"]["uid"].as_str().unwrap();
-        let rule = json!({"uid":"load", "folderUID":"infra", "ruleGroup":"cpu", "title":"Load", "condition":"A", "for":"0s", "labels":{"team":"ops"}, "data":[{"refId":"A", "datasourceUid":query_uid, "relativeTimeRange":{"from":600,"to":0}, "model":{"scenarioId":"csv_metric_values", "stringInput":"1"}}]});
+        let rule = json!({"uid":"load", "folderUID":"infra", "ruleGroup":"cpu", "title":"Load", "condition":"B", "for":"0s", "labels":{"team":"ops"}, "data":[{"refId":"A", "datasourceUid":query_uid, "relativeTimeRange":{"from":600,"to":0}, "model":{"scenarioId":"csv_metric_values", "stringInput":"1"}}, {"refId":"B", "datasourceUid":"__expr__", "model":{"type":"reduce", "expression":"A", "reducer":"last"}}]});
         assert_eq!(
             call(&pool, "POST", "/api/v1/provisioning/alert-rules", ADMIN, Some(rule))
                 .await
@@ -961,7 +972,7 @@ mod tests {
         .await
         .1;
         let uid = source["datasource"]["uid"].as_str().unwrap();
-        let rule: Rule = serde_json::from_value(json!({
+        let mut rule: Rule = serde_json::from_value(json!({
             "uid":"direct", "folderUID":"infra", "ruleGroup":"g", "title":"Direct", "condition":"A",
             "data":[{"refId":"A", "datasourceUid":uid, "relativeTimeRange":{"from":600,"to":0},
                 "model":{"scenarioId":"csv_metric_values", "stringInput":"1,5"}}]
@@ -969,6 +980,18 @@ mod tests {
         .unwrap();
         let (seen, _) = observe(&pool, 1, &rule, Utc::now(), TIMEOUT).await;
         assert!(seen.unwrap_err().contains("looks like time series data"));
+        let expression = |kind: &str, input: &str| {
+            json!({"refId":"B", "datasourceUid":"__expr__", "model": {
+            "type":kind, "expression":input, "reducer":"last", "conditions":[{"evaluator":{"type":"gt", "params":[1]}}]}})
+        };
+        rule.data
+            .push(serde_json::from_value(expression("threshold", "A")).unwrap());
+        rule.condition = "B".into();
+        let (seen, _) = observe(&pool, 1, &rule, Utc::now(), TIMEOUT).await;
+        assert!(seen.unwrap_err().contains("looks like time series data"));
+        rule.data[1] = serde_json::from_value(expression("reduce", "A")).unwrap();
+        let (seen, _) = observe(&pool, 1, &rule, Utc::now(), TIMEOUT).await;
+        assert_eq!(seen.unwrap().values().copied().collect::<Vec<_>>(), [Some(5.0)]);
     }
 
     #[test]
@@ -1246,10 +1269,11 @@ mod tests {
             uids.push(created["datasource"]["uid"].as_str().unwrap().to_owned());
         }
         for (title, source) in [("fast", &uids[0]), ("slow", &uids[1])] {
-            let rule = json!({ "title": title, "folderUID": "infra", "ruleGroup": "g", "condition": "A",
+            let rule = json!({ "title": title, "folderUID": "infra", "ruleGroup": "g", "condition": "B",
                 "for": "0", "noDataState": "OK", "execErrState": "Error", "data": [{ "refId": "A",
                     "datasourceUid": source, "relativeTimeRange": { "from": 60, "to": 0 },
-                    "model": { "expr": "up", "scenarioId": "csv_metric_values", "stringInput": "5" } }] });
+                    "model": { "expr": "up", "scenarioId": "csv_metric_values", "stringInput": "5" } },
+                    { "refId": "B", "datasourceUid": "__expr__", "model": { "type": "reduce", "expression": "A", "reducer": "last" } }] });
             let path = "/api/v1/provisioning/alert-rules";
             assert_eq!(call(&pool, "POST", path, ADMIN, Some(rule)).await.0, 201);
         }
