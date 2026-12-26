@@ -7,7 +7,7 @@ install	Install Zenith with a Helm chart	todo	Dockerfile provides an image; ther
 install	Perform a Kubernetes rolling upgrade	todo	Dockerfile provides an image; the repo has no Kubernetes Deployment or rolling-upgrade manifest.
 install	Back up the database and server configuration	todo	README.md identifies PostgreSQL and the encryption key; scripts contain no full server backup command.
 install	Restore a complete server from backup	todo	src/dashboards/trash.rs::restore restores individual dashboards; there is no full database and configuration restore workflow.
-install	Migrate an existing Grafana instance	todo	src/provision.rs imports selected dashboard and data source files; it does not migrate users, permissions and server settings together.
+install	Migrate an existing Grafana instance	done	scripts/from-grafana.py; test tests/from_grafana.rs against Grafana 12. Users, permissions, secrets and history are not copied.
 install	Run multiple Zenith instances against one database with verified failover	todo	src/live.rs::Hub::listen relays events through PostgreSQL, but no multi-instance failover test or deployment manifest exists.
 install	Use NATS as a live messaging backend	todo	src/live.rs::Hub::listen subscribes to PostgreSQL notifications; it has no NATS backend.
 install	Serve HTTPS directly	todo	src/main.rs serves an axum listener and README.md places Zenith behind Orbit; it has no direct TLS certificate listener.

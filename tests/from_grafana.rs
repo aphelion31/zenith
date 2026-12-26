@@ -1,0 +1,154 @@
+//! A real Grafana is filled, copied with scripts/from-grafana.py and looked for in Zenith. Runs
+//! where `ZENITH_TEST_GRAFANA` names a Grafana with the user admin/admin, as CI does.
+//! Dependencies: the built binary, python3, PostgreSQL, Grafana. Side effects: makes a database.
+
+use std::{
+    process::{Child, Command},
+    time::{Duration, SystemTime},
+};
+
+use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+use hmac::{Hmac, Mac as _};
+use reqwest::{Method, RequestBuilder};
+use serde_json::{Value, json};
+use sqlx::{Connection as _, PgConnection};
+
+const SECRET: &str = "test-secret-test-secret-test-secret";
+
+fn ticket() -> String {
+    let now = SystemTime::UNIX_EPOCH.elapsed().unwrap().as_secs();
+    let claims = json!({ "email": "ops@example.com", "name": "Ops", "role": "superadmin",
+                         "exp": now + 60, "nonce": "00" });
+    let payload = URL_SAFE_NO_PAD.encode(claims.to_string());
+    let mut mac = Hmac::<sha2::Sha256>::new_from_slice(SECRET.as_bytes()).unwrap();
+    mac.update(payload.as_bytes());
+    format!("{payload}.{}", hex::encode(mac.finalize().into_bytes()))
+}
+
+struct Server(Child);
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+async fn answer(request: RequestBuilder) -> Value {
+    let answer = request.send().await.unwrap();
+    let (status, url) = (answer.status(), answer.url().clone());
+    let text = answer.text().await.unwrap();
+    assert!(status.is_success(), "{url} {status} {text}");
+    serde_json::from_str(&text).unwrap_or(Value::Null)
+}
+
+#[tokio::test]
+async fn the_content_of_a_grafana_arrives() {
+    let Ok(grafana) = std::env::var("ZENITH_TEST_GRAFANA") else {
+        eprintln!("ZENITH_TEST_GRAFANA is not set, nothing was checked");
+        return;
+    };
+    let client = reqwest::Client::new();
+    for _ in 0..600 {
+        if client
+            .get(format!("{grafana}/api/health"))
+            .send()
+            .await
+            .is_ok_and(|a| a.status().is_success())
+        {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+    let old = |method: Method, path: &str| {
+        client
+            .request(method, format!("{grafana}{path}"))
+            .basic_auth("admin", Some("admin"))
+            .header("x-disable-provenance", "true")
+    };
+    let make = async |path: &str, body: Value| answer(old(Method::POST, path).json(&body)).await;
+    make("/api/folders", json!({ "uid": "ops", "title": "Operations" })).await;
+    make(
+        "/api/datasources",
+        json!({ "uid": "made", "name": "Made up", "type": "grafana-testdata-datasource", "access": "proxy" }),
+    )
+    .await;
+    let board = json!({ "uid": "cpu", "title": "CPU", "panels": [] });
+    make("/api/dashboards/db", json!({ "dashboard": board, "folderUid": "ops" })).await;
+    let point = json!({ "name": "hook", "type": "webhook", "settings": { "url": "http://127.0.0.1:1/x" } });
+    make("/api/v1/provisioning/contact-points", point).await;
+    let group = json!({ "interval": 60, "rules": [{ "uid": "r1", "title": "Always", "condition": "A", "for": "1m",
+        "orgID": 1, "folderUID": "ops", "ruleGroup": "every", "noDataState": "NoData", "execErrState": "Error",
+        "data": [{ "refId": "A", "datasourceUid": "__expr__", "relativeTimeRange": { "from": 0, "to": 0 },
+            "model": { "refId": "A", "type": "math", "expression": "1 > 0" } }] }] });
+    let path = "/api/v1/provisioning/folder/ops/rule-groups/every";
+    answer(old(Method::PUT, path).json(&group)).await;
+
+    let url = std::env::var("DATABASE_URL").expect("DATABASE_URL names the test server");
+    let name = format!("zenith_from_grafana_{}", std::process::id());
+    let mut admin = PgConnection::connect(&url).await.unwrap();
+    sqlx::query(&format!("CREATE DATABASE {name}"))
+        .execute(&mut admin)
+        .await
+        .unwrap();
+    let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = free.local_addr().unwrap().to_string();
+    drop(free);
+    let _server = Server(
+        Command::new(env!("CARGO_BIN_EXE_zenith"))
+            .env("ZENITH_BIND", &address)
+            .env(
+                "ZENITH_DATABASE_URL",
+                format!("{}/{name}", url.rsplit_once('/').unwrap().0),
+            )
+            .env("ZENITH_SSO_SECRET", SECRET)
+            .env("ZENITH_SECRET_KEY", SECRET)
+            .spawn()
+            .unwrap(),
+    );
+    let zenith = format!("http://{address}");
+    for _ in 0..600 {
+        if client.get(format!("{zenith}/health")).send().await.is_ok() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let new = |method: Method, path: &str| {
+        client
+            .request(method, format!("{zenith}{path}"))
+            .header("x-orbit-sso", ticket())
+    };
+    let account =
+        answer(new(Method::POST, "/api/serviceaccounts").json(&json!({ "name": "copy", "role": "Admin" }))).await;
+    let tokens = format!("/api/serviceaccounts/{}/tokens", account["id"]);
+    let token = answer(new(Method::POST, &tokens).json(&json!({ "name": "copy" }))).await["key"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    let copy = || {
+        Command::new("python3")
+            .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/from-grafana.py"))
+            .args([&grafana, &zenith])
+            .env_remove("GRAFANA_TOKEN")
+            .env("GRAFANA_USER", "admin")
+            .env("GRAFANA_PASSWORD", "admin")
+            .env("ZENITH_TOKEN", &token)
+            .status()
+            .unwrap()
+            .success()
+    };
+    assert!(copy());
+    let found = answer(new(Method::GET, "/api/dashboards/uid/cpu")).await;
+    assert_eq!(found["meta"]["folderTitle"], "Operations");
+    answer(new(Method::GET, "/api/datasources/uid/made")).await;
+    let rules = answer(new(Method::GET, path)).await;
+    assert_eq!(rules["rules"][0]["title"], "Always");
+    let points = answer(new(Method::GET, "/api/v1/provisioning/contact-points")).await;
+    assert!(
+        points.as_array().unwrap().iter().any(|point| point["name"] == "hook"),
+        "{points}"
+    );
+    // Run again, it keeps what is there.
+    assert!(copy());
+}
