@@ -5,6 +5,44 @@ use crate::tests::call;
 
 const ME: Option<&str> = Some("superadmin");
 const BOARDS: &str = "/apis/dashboard.grafana.app/v1/namespaces/default/dashboards";
+const VARIABLES: &str = "/apis/dashboard.grafana.app/v2beta1/namespaces/default/variables";
+
+#[sqlx::test]
+async fn shared_variables_are_resources_and_global_writes_require_admin(pool: PgPool) {
+    let input = json!({"apiVersion":"dashboard.grafana.app/v2beta1", "kind":"Variable",
+        "metadata":{}, "spec":{"kind":"CustomVariable","spec":{"name":"env","query":"dev,prod"}}});
+    assert_eq!(call(&pool, "POST", VARIABLES, None, Some(input.clone())).await.0, 401);
+    assert_eq!(
+        call(&pool, "POST", VARIABLES, Some("user"), Some(input.clone()))
+            .await
+            .0,
+        403
+    );
+    let made = ok(&pool, "POST", VARIABLES, input).await;
+    assert_eq!(made["metadata"]["name"], "env");
+    assert_eq!(made["spec"]["kind"], "CustomVariable");
+    let listed = call(&pool, "GET", VARIABLES, Some("user"), None).await;
+    assert_eq!(listed.0, 200);
+    assert_eq!(listed.1["items"][0]["spec"]["spec"]["query"], "dev,prod");
+    assert_eq!(
+        call(&pool, "GET", &format!("{VARIABLES}/env"), Some("user"), None)
+            .await
+            .0,
+        200
+    );
+    assert_eq!(
+        call(&pool, "DELETE", &format!("{VARIABLES}/env"), Some("user"), None)
+            .await
+            .0,
+        403
+    );
+    assert_eq!(
+        call(&pool, "GET", &VARIABLES.replace("/default/", "/org-9/"), ME, None)
+            .await
+            .0,
+        403
+    );
+}
 
 async fn ok(pool: &PgPool, method: &str, path: &str, body: Value) -> Value {
     let body = (!body.is_null()).then_some(body);
