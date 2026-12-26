@@ -27,6 +27,12 @@ pub fn router() -> Router<AppState> {
 
 /// Stores one attempt and drops the entries that are too old. A contact point that is gone, or that
 /// does not want to hear of resolved alerts, was sent nothing, so nothing is stored for it.
+pub struct Attempt<'a> {
+    pub group_key: &'a str,
+    pub duration_ns: i64,
+    pub retry: bool,
+}
+
 pub async fn record(
     pool: &PgPool,
     org_id: i64,
@@ -34,10 +40,13 @@ pub async fn record(
     note: &Notification,
     now: DateTime<Utc>,
     error: &str,
+    attempt: Attempt<'_>,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "INSERT INTO notification_history (org_id, at, receiver, integration, status, alerts, error)
-         SELECT $1, $2, $3, $4, $5, $6, $7 FROM contact_point
+        "INSERT INTO notification_history (org_id, at, receiver, integration, status, alerts, error, group_labels, group_key, duration_ns, retry, integration_index, integration_kind)
+         SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
+             (SELECT count(*) FROM contact_point prior WHERE prior.org_id = contact_point.org_id AND prior.name = contact_point.name AND prior.id < contact_point.id), contact_point.kind
+         FROM contact_point
          WHERE org_id = $1 AND uid = $4 AND NOT (disable_resolve AND $5 = 'resolved')
          AND NOT EXISTS (SELECT 1 FROM server_setting
              WHERE key = 'unified_alerting.notification_history.enabled' AND value = 'false')",
@@ -53,6 +62,10 @@ pub async fn record(
     })
     .bind(sqlx::types::Json(&note.alerts))
     .bind(error)
+    .bind(sqlx::types::Json(&note.group_labels))
+    .bind(attempt.group_key)
+    .bind(attempt.duration_ns)
+    .bind(attempt.retry)
     .execute(pool)
     .await?;
     sqlx::query("DELETE FROM notification_history WHERE at < $1 - interval '30 days'")
