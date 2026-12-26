@@ -498,7 +498,7 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         "sharedWithMeFolderUID":"sharedwithme","sigV4AuthEnabled":false,"snapshotEnabled":true,
         "sqlConnectionLimits":{"connMaxLifetime":14400,"maxIdleConns":100,"maxOpenConns":100},
         "supportBundlesEnabled":false,"tokenExpirationDayLimit":"","trustedTypesDefaultPolicyEnabled":false,
-        "unifiedAlerting":{"alertStateHistoryBackend":"annotations","minInterval":"10s","notificationHistoryEnabled":false,
+        "unifiedAlerting":{"alertStateHistoryBackend":"annotations","minInterval":"10s","notificationHistoryEnabled":true,
             "recordingRulesEnabled":true,"stateHistory":{"backend":"annotations","prometheusMetricName":"GRAFANA_ALERTS"}},
         "unifiedAlertingEnabled":true,"verifyEmailEnabled":false,"viewersCanEdit":false
     });
@@ -1122,6 +1122,7 @@ mod tests {
         assert_eq!(status, 200);
         assert_eq!(settings["buildInfo"], boot["settings"]["buildInfo"]);
         assert_eq!(settings["unifiedAlertingEnabled"], true);
+        assert_eq!(settings["unifiedAlerting"]["notificationHistoryEnabled"], true);
         assert_eq!(settings["grafanaJavascriptAgent"]["enabled"], json!(false));
         let fixture: Value =
             serde_json::from_str(include_str!("../tests/grafana-fixtures/recorded/viewer.json")).unwrap();

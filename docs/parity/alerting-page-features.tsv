@@ -43,7 +43,7 @@ history	Permanently remove a deleted rule from its recovery list	todo	src/ui/ale
 history	Compare any two selected versions of a rule	todo	src/ui/alerting/versions.rs::of_rule shows changes from the previous version; it has no two-version selector.
 history	Group notification history counts by selected dimensions	done	src/alerting/historian.rs::query; test ui::alerting::tests::sent_notifications_are_listed_only_for_folders_one_may_see
 history	Query notification history beyond ten thousand attempts	done	src/alerting/historian.rs::query reads one row at a time; test ui::alerting::tests::sent_notifications_are_listed_only_for_folders_one_may_see
-history	Filter notification history by one alert rule	todo	src/ui/alerting/sent.rs::page_of filters receiver and outcome, not rule UID.
+history	Filter notification history by one alert rule	done	CI browser flow tests ruleUID, matching entries and exclusion of other rules.
 silences	Create a label-matcher silence	done	src/ui/alerting/silences.rs::submit; test ui::alerting::tests::silences_are_created_changed_and_ended_with_plain_forms
 silences	Edit a silence	done	src/ui/alerting/silences.rs::submit; test ui::alerting::tests::silences_are_created_changed_and_ended_with_plain_forms
 silences	End a silence early	done	src/ui/alerting/silences.rs::end; test ui::alerting::tests::silences_are_created_changed_and_ended_with_plain_forms
