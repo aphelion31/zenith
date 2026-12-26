@@ -1,5 +1,5 @@
 // Purpose: A titled list with adding, editing and deleting, as the admin pages of Zenith show one.
-// Caller: the secrets, custom kinds and Git sync pages.
+// Caller: the secrets and custom kinds pages.
 // Dependencies: @grafana/ui.
 // Side effects: none of its own, what is done is given by the page.
 import { type ReactNode, useState } from 'react';
