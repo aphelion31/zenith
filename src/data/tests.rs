@@ -862,6 +862,28 @@ async fn influxdb_flux_and_sql(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn influxdb_3_answers_raw_sql(pool: PgPool) {
+    let Ok(url) = std::env::var("ZENITH_TEST_INFLUX3_URL") else {
+        return;
+    };
+    let write = reqwest::Client::new()
+        .post(format!("{url}/api/v3/write_lp?db=zenith&precision=millisecond"))
+        .body("cpu,host=web load=2i 1700000000000")
+        .send()
+        .await
+        .unwrap();
+    assert!(write.status().is_success(), "{}", write.status());
+    let source = json!({ "type": "influxdb", "url": url, "jsonData": { "version": "SQL", "dbName": "zenith" } });
+    let out = roundtrip(
+        &pool,
+        source,
+        json!({ "rawSql": "SELECT host, load FROM cpu", "format": "table" }),
+    )
+    .await;
+    assert_eq!(values(&out, "A"), json!([["web"], [2.0]]));
+}
+
+#[sqlx::test]
 async fn elasticsearch_aggregations(pool: PgPool) {
     let (url, seen) = stub(json!({ "aggregations": { "2": { "buckets": [
         { "key": "web", "doc_count": 3, "3": { "buckets": [
@@ -1094,6 +1116,23 @@ async fn a_trace_is_looked_up_within_a_time_when_its_source_says_so(pool: PgPool
 }
 
 #[sqlx::test]
+async fn grafana_api_obeys_the_requesters_permissions_and_stays_local(pool: PgPool) {
+    let uid = create(&pool, json!({ "name": "Sample", "type": "testdata" })).await;
+    for (role, path, expected) in [
+        ("superadmin", "users", 200),
+        ("user", "users", 400),
+        ("superadmin", "https://example.com/", 400),
+        ("superadmin", "../health", 400),
+    ] {
+        let body = json!({ "from": "1700000000000", "to": "1700000060000", "queries": [{
+            "refId": "A", "datasource": { "uid": uid }, "scenarioId": "grafana_api", "stringInput": path
+        }] });
+        let (status, out) = call(&pool, "POST", "/api/ds/query", Some(role), Some(body)).await;
+        assert_eq!(status, expected, "{role} {path}: {out}");
+    }
+}
+
+#[sqlx::test]
 async fn query_meta_identifies_each_requester(pool: PgPool) {
     let uid = create(&pool, json!({ "name": "Sample", "type": "testdata" })).await;
     for role in ["user", "superadmin"] {
@@ -1138,6 +1177,17 @@ async fn jaeger_and_zipkin_traces(pool: PgPool) {
     assert_eq!(values(&out, "A")[2], json!(["1"]));
     assert_eq!(values(&out, "A")[4], json!(["db"]));
     let uid = call(&pool, "GET", "/api/datasources/name/zipkin", ADMIN, None).await.1["uid"].clone();
+    let file = json!([{ "traceId": "cd", "id": "2", "name": "q", "timestamp": 1700000000000000_i64,
+        "duration": 1000, "localEndpoint": { "serviceName": "db" } }])
+    .to_string();
+    let (status, uploaded) = query(
+        &pool,
+        json!([{ "refId": "A", "datasource": { "uid": uid },
+        "queryType": "upload", "query": file }]),
+    )
+    .await;
+    assert_eq!(status, 200, "{uploaded}");
+    assert_eq!(values(&uploaded, "A")[4], json!(["db"]));
     let bad = json!([{ "refId": "A", "datasource": { "uid": uid }, "query": "../x" }]);
     assert_eq!(query(&pool, bad).await.0, 400);
 }
