@@ -395,9 +395,10 @@ async fn dashboards_keep_the_rules_and_public_ones_show_nothing(pool: PgPool) {
 
 /// A rule that reads `source`, recording into it when `record` is set.
 fn alert_rule(uid: &str, source: &str, record: bool) -> Value {
-    let mut rule = json!({ "uid": uid, "folderUID": "f", "ruleGroup": "g", "title": uid, "condition": "A",
+    let mut rule = json!({ "uid": uid, "folderUID": "f", "ruleGroup": "g", "title": uid, "condition": "B",
         "data": [{ "refId": "A", "datasourceUid": source, "model": { "expr": "up", "instant": true },
-            "relativeTimeRange": { "from": 600, "to": 0 } }],
+            "relativeTimeRange": { "from": 600, "to": 0 } },
+            { "refId": "B", "datasourceUid": "__expr__", "model": { "type": "math", "expression": "$A > 0" } }],
         "noDataState": "OK", "execErrState": "OK", "for": "0s" });
     if record {
         rule["record"] = json!({ "metric": "recorded", "from": "A", "target_datasource_uid": source });

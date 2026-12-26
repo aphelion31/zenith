@@ -574,6 +574,17 @@ pub async fn observe(
         .filter_map(|(name, result)| Some((name.clone(), latest(result.as_ref().ok()?))))
         .collect();
     let seen = match results.remove(rule.result()) {
+        Some(Ok(frames))
+            if rule.record.is_none()
+                && frames
+                    .iter()
+                    .any(|frame| frame.fields.iter().any(|field| matches!(field.values, Values::Time(_)))) =>
+        {
+            Err(format!(
+                "invalid format of evaluation results for the alert definition {}: looks like time series data, only reduced data can be alerted on.",
+                rule.result()
+            ))
+        }
         Some(Ok(frames)) => Ok(latest(&frames)),
         // The query that failed explains more than the expression that needed it.
         Some(Err(error)) => Err(results.into_values().find_map(Result::err).unwrap_or(error)),
@@ -904,7 +915,7 @@ mod tests {
         .await
         .1;
         let query_uid = testdata["datasource"]["uid"].as_str().unwrap();
-        let rule = json!({"uid":"load", "folderUID":"infra", "ruleGroup":"cpu", "title":"Load", "condition":"A", "for":"0s", "labels":{"team":"ops"}, "data":[{"refId":"A", "datasourceUid":query_uid, "relativeTimeRange":{"from":600,"to":0}, "model":{"scenarioId":"csv_metric_values", "stringInput":"1"}}]});
+        let rule = json!({"uid":"load", "folderUID":"infra", "ruleGroup":"cpu", "title":"Load", "condition":"B", "for":"0s", "labels":{"team":"ops"}, "data":[{"refId":"A", "datasourceUid":query_uid, "relativeTimeRange":{"from":600,"to":0}, "model":{"scenarioId":"csv_metric_values", "stringInput":"1"}}, {"refId":"B", "datasourceUid":"__expr__", "model":{"type":"reduce", "expression":"A", "reducer":"last"}}]});
         assert_eq!(
             call(&pool, "POST", "/api/v1/provisioning/alert-rules", ADMIN, Some(rule))
                 .await
@@ -1000,6 +1011,120 @@ mod tests {
         let known = BTreeMap::new();
         let changed: Vec<_> = changes(&known, &next).map(|(labels, ..)| labels.clone()).collect();
         assert_eq!(changed, [host("a")]);
+    }
+
+    #[sqlx::test]
+    async fn unreduced_time_series_condition_is_an_evaluation_error(pool: PgPool) {
+        let source = call(
+            &pool,
+            "POST",
+            "/api/datasources",
+            ADMIN,
+            Some(json!({"name":"Test", "type":"testdata", "access":"proxy"})),
+        )
+        .await
+        .1;
+        let uid = source["datasource"]["uid"].as_str().unwrap();
+        let mut rule: Rule = serde_json::from_value(json!({
+            "uid":"direct", "folderUID":"infra", "ruleGroup":"g", "title":"Direct", "condition":"A",
+            "data":[{"refId":"A", "datasourceUid":uid, "relativeTimeRange":{"from":600,"to":0},
+                "model":{"scenarioId":"csv_metric_values", "stringInput":"1,5"}}]
+        }))
+        .unwrap();
+        let (seen, _) = observe(&pool, 1, &rule, Utc::now(), TIMEOUT).await;
+        assert!(seen.unwrap_err().contains("looks like time series data"));
+        let expression = |kind: &str, input: &str| {
+            json!({"refId":"B", "datasourceUid":"__expr__", "model": {
+            "type":kind, "expression":input, "reducer":"last", "conditions":[{"evaluator":{"type":"gt", "params":[1]}}]}})
+        };
+        rule.data
+            .push(serde_json::from_value(expression("threshold", "A")).unwrap());
+        rule.condition = "B".into();
+        let (seen, _) = observe(&pool, 1, &rule, Utc::now(), TIMEOUT).await;
+        assert!(seen.unwrap_err().contains("looks like time series data"));
+        rule.data[1] = serde_json::from_value(expression("reduce", "A")).unwrap();
+        let (seen, _) = observe(&pool, 1, &rule, Utc::now(), TIMEOUT).await;
+        assert_eq!(seen.unwrap().values().copied().collect::<Vec<_>>(), [Some(5.0)]);
+    }
+
+    #[sqlx::test]
+    async fn prometheus_instant_vectors_are_numbers_only_inside_expressions(pool: PgPool) {
+        let app = axum::Router::new().fallback(|uri: axum::http::Uri| async move {
+            let kind = if uri.path().ends_with("query_range") {
+                "matrix"
+            } else {
+                "vector"
+            };
+            let sample = if kind == "vector" {
+                json!({"metric":{"host":"a"}, "value":[1,"5"]})
+            } else {
+                json!({"metric":{"host":"a"}, "values":[[1,"5"],[2,"6"]]})
+            };
+            axum::Json(json!({"status":"success", "data":{"resultType":kind,"result":[sample]}}))
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let source = call(
+            &pool,
+            "POST",
+            "/api/datasources",
+            ADMIN,
+            Some(json!({"uid":"prom", "name":"Prom", "type":"prometheus", "url":url})),
+        )
+        .await;
+        assert_eq!(source.0, 200);
+        let query = |instant: bool| {
+            json!({"refId":"A", "datasourceUid":"prom", "relativeTimeRange":{"from":600,"to":0},
+            "model":{"expr":"up", "instant":instant, "range":!instant}})
+        };
+        let threshold = json!({"refId":"B", "datasourceUid":"__expr__", "model":{"type":"threshold", "expression":"A", "conditions":[{"evaluator":{"type":"gt", "params":[1]}}]}});
+        let math = json!({"refId":"B", "datasourceUid":"__expr__", "model":{"type":"math", "expression":"$A > 1"}});
+        let imported = json!({"refId":"B", "datasourceUid":"__expr__", "model":{"type":"math", "expression":"is_number($A) || is_nan($A) || is_inf($A) || is_null($A)"}});
+        let rule = |a: Value, b: Option<Value>| {
+            let mut data = vec![a];
+            if let Some(b) = b {
+                data.push(b);
+            }
+            serde_json::from_value::<Rule>(
+                json!({"title":"test", "condition": if data.len() == 1 {"A"} else {"B"}, "data":data}),
+            )
+            .unwrap()
+        };
+        for expression in [threshold.clone(), math, imported] {
+            let (seen, _) = observe(&pool, 1, &rule(query(true), Some(expression)), Utc::now(), TIMEOUT).await;
+            assert_eq!(seen.unwrap().values().copied().collect::<Vec<_>>(), [Some(1.0)]);
+        }
+        for (a, b) in [(query(true), None), (query(false), Some(threshold))] {
+            let (seen, _) = observe(&pool, 1, &rule(a, b), Utc::now(), TIMEOUT).await;
+            assert!(seen.unwrap_err().contains("looks like time series data"));
+        }
+        assert_eq!(
+            call(
+                &pool,
+                "POST",
+                "/api/datasources",
+                ADMIN,
+                Some(json!({"uid":"loki", "name":"Loki", "type":"loki", "url":url}))
+            )
+            .await
+            .0,
+            200
+        );
+        let loki = json!({"refId":"A", "datasourceUid":"loki", "relativeTimeRange":{"from":600,"to":0},
+            "model":{"expr":"rate({job=\"test\"}[1m])", "queryType":"instant"}});
+        let (seen, _) = observe(
+            &pool,
+            1,
+            &rule(
+                loki,
+                Some(json!({"refId":"B", "datasourceUid":"__expr__", "model":{"type":"math", "expression":"$A > 1"}})),
+            ),
+            Utc::now(),
+            TIMEOUT,
+        )
+        .await;
+        assert!(seen.unwrap_err().contains("looks like time series data"));
     }
 
     #[test]
@@ -1277,10 +1402,11 @@ mod tests {
             uids.push(created["datasource"]["uid"].as_str().unwrap().to_owned());
         }
         for (title, source) in [("fast", &uids[0]), ("slow", &uids[1])] {
-            let rule = json!({ "title": title, "folderUID": "infra", "ruleGroup": "g", "condition": "A",
+            let rule = json!({ "title": title, "folderUID": "infra", "ruleGroup": "g", "condition": "B",
                 "for": "0", "noDataState": "OK", "execErrState": "Error", "data": [{ "refId": "A",
                     "datasourceUid": source, "relativeTimeRange": { "from": 60, "to": 0 },
-                    "model": { "expr": "up", "scenarioId": "csv_metric_values", "stringInput": "5" } }] });
+                    "model": { "expr": "up", "scenarioId": "csv_metric_values", "stringInput": "5" } },
+                    { "refId": "B", "datasourceUid": "__expr__", "model": { "type": "reduce", "expression": "A", "reducer": "last" } }] });
             let path = "/api/v1/provisioning/alert-rules";
             assert_eq!(call(&pool, "POST", path, ADMIN, Some(rule)).await.0, 201);
         }

@@ -98,10 +98,11 @@ mod tests {
         let source = json!({ "name": "Test", "type": "testdata", "access": "proxy" });
         let source = call(pool, "POST", "/api/datasources", ADMIN, Some(source)).await.1;
         let uid = source["datasource"]["uid"].clone();
-        json!({ "uid": "r", "title": "r", "folderUID": "infra", "ruleGroup": "g", "condition": "A",
+        json!({ "uid": "r", "title": "r", "folderUID": "infra", "ruleGroup": "g", "condition": "B",
             "for": "0", "noDataState": "OK", "execErrState": "Error",
             "data": [{ "refId": "A", "datasourceUid": uid,
-                "model": { "scenarioId": "csv_metric_values", "stringInput": "5" } }] })
+                "model": { "scenarioId": "csv_metric_values", "stringInput": "5" } },
+                { "refId": "B", "datasourceUid": "__expr__", "model": { "type": "reduce", "expression": "A", "reducer": "last" } }] })
     }
 
     #[sqlx::test]

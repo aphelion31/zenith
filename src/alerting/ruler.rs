@@ -765,9 +765,10 @@ mod frontend_tests {
             200
         );
         let payload = json!({"folderUid":"infra", "folderTitle":"Infra", "rule": {
-            "grafana_alert": {"uid":"N/A", "title":"Preview", "condition":"A", "no_data_state":"Alerting",
+            "grafana_alert": {"uid":"N/A", "title":"Preview", "condition":"B", "no_data_state":"Alerting",
                 "data":[{"refId":"A", "datasourceUid":"x", "relativeTimeRange":{"from":600,"to":0},
-                "model":{"scenarioId":"csv_metric_values","stringInput":"1"}}]},
+                "model":{"scenarioId":"csv_metric_values","stringInput":"1"}},
+                {"refId":"B", "datasourceUid":"__expr__", "model":{"type":"reduce", "expression":"A", "reducer":"last"}}]},
             "for":"0s", "labels":{"team":"ops"}, "annotations":{"summary":"value {{ $values.A.Value }}"}
         }});
         let (status, out) = call(&pool, "POST", "/api/v1/rule/test/grafana", admin, Some(payload.clone())).await;

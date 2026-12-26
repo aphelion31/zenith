@@ -58,10 +58,11 @@ async fn changes_of_state_go_to_loki_and_are_read_from_the_primary(pool: PgPool)
     assert_eq!(call(&pool, "POST", "/api/folders", ADMIN, Some(folder)).await.0, 200);
     let source = json!({ "name": "Test", "type": "testdata", "access": "proxy" });
     let source = call(&pool, "POST", "/api/datasources", ADMIN, Some(source)).await.1;
-    let rule = json!({ "uid": "r", "title": "Disk full", "folderUID": "infra", "ruleGroup": "g", "condition": "A",
+    let rule = json!({ "uid": "r", "title": "Disk full", "folderUID": "infra", "ruleGroup": "g", "condition": "B",
         "for": "0", "noDataState": "OK", "execErrState": "Error",
         "data": [{ "refId": "A", "datasourceUid": source["datasource"]["uid"],
-            "model": { "scenarioId": "csv_metric_values", "stringInput": "5" } }] });
+            "model": { "scenarioId": "csv_metric_values", "stringInput": "5" } },
+            { "refId": "B", "datasourceUid": "__expr__", "model": { "type": "reduce", "expression": "A", "reducer": "last" } }] });
     let rules = "/api/v1/provisioning/alert-rules";
     assert_eq!(call(&pool, "POST", rules, ADMIN, Some(rule)).await.0, 201);
     super::super::evaluator::tick(&pool, Utc::now()).await.unwrap();
