@@ -174,7 +174,7 @@ pub fn router() -> Router<AppState> {
         )
         .route(
             "/apis/userstorage.grafana.app/v0alpha1/namespaces/{namespace}/user-storage/{name}",
-            get(storage_read).patch(storage_patch),
+            get(storage_read).put(storage_replace).patch(storage_patch),
         )
         .route(
             "/apis/iam.grafana.app/v0alpha1/namespaces/{namespace}/display",
@@ -721,6 +721,27 @@ async fn storage_create(
     let data: BTreeMap<String, String> = serde_json::from_value(body["spec"]["data"].clone()).map_err(|_| BAD)?;
     user_storage::create(&pool, &me, service, &data).await?;
     Ok((StatusCode::CREATED, Json(storage_of(&me, name, &data))))
+}
+
+/// Replaces an existing resource only when its version matches the stored data.
+async fn storage_replace(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path((namespace, name)): Path<(String, String)>,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, Error> {
+    within(&me, &namespace)?;
+    let service = service(&me, &name)?;
+    if body["metadata"]["name"].as_str() != Some(name.as_str()) {
+        return Err(BAD);
+    }
+    let version = body["metadata"]["resourceVersion"].as_str().ok_or(BAD)?;
+    let data: BTreeMap<String, String> = serde_json::from_value(body["spec"]["data"].clone()).map_err(|_| BAD)?;
+    let before = user_storage::data(&pool, &me, service).await?.ok_or(NOT_FOUND)?;
+    if revision(&before) != version || !user_storage::compare_and_swap(&pool, &me, service, &before, &data).await? {
+        return Err(Error::new(StatusCode::CONFLICT, "It was changed by someone else"));
+    }
+    Ok(Json(storage_of(&me, &name, &data)))
 }
 
 /// A merge patch: a value of null removes its key. A named `resourceVersion` must still be current.
