@@ -19,7 +19,9 @@ use crate::{
     AppState, apis,
     dashboards::schema_v2,
     error::Error,
-    git_sync::{Repository, bad, contents, hosts, is_smart, put_file, refused, smart, switched_on, sync, token, tree},
+    git_sync::{
+        Repository, bad, contents, hosts, is_smart, login, put_file, refused, smart, switched_on, sync, token, tree,
+    },
     session::Session,
 };
 
@@ -335,9 +337,9 @@ async fn refs(me: Session, State(pool): State<PgPool>, Path((namespace, name)): 
     let names = if found.kind == "local" || found.branch.is_empty() {
         Vec::new()
     } else if is_smart(&found.kind, &found.url) {
-        let token = token(&pool, &found).await.map_err(refused)?;
+        let (url, token) = login(&pool, &found).await.map_err(refused)?;
         let remote = smart::Remote {
-            url: &found.url,
+            url: &url,
             token: &token,
         };
         remote.branches().await.map_err(refused)?
