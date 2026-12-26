@@ -423,7 +423,7 @@ async fn folder_permissions_say_who_reads_and_writes_repository_files(pool: PgPo
     assert_eq!(user("GET", &file, None).await, 200);
     assert_eq!(user("PUT", &file, Some(save.clone())).await, 403);
     assert_eq!(user("GET", &format!("{BASE}/repositories"), None).await, 403);
-    sqlx::query("UPDATE org_member SET role = 'Editor' WHERE account_id = (SELECT id FROM account WHERE NOT is_admin)")
+    sqlx::query("UPDATE org_member SET role = 'Editor' WHERE account_id = (SELECT id FROM account WHERE email = 'user@example.com')")
         .execute(&pool)
         .await
         .unwrap();
