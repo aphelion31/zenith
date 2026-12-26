@@ -11,7 +11,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::{PgConnection, PgPool, types::Json as Db};
 
-use super::{bad, conflict, name, not_found, require, taken, teams};
+use super::{bad, basic, conflict, name, not_found, require, taken, teams};
 use crate::{AppState, error::Error, session, session::Session};
 
 /// The actions that change what someone may do here, the only ones a role may name while
@@ -50,6 +50,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/access-control/status", get(status))
         .route("/api/access-control/roles", get(list_shown).post(create))
+        .route("/api/access-control/roles/hard-reset", post(basic::reset))
         .route("/api/access-control/roles/{uid}", get(one).put(update).delete(remove))
         .route(
             "/api/access-control/roles/{uid}/assignments",
@@ -173,7 +174,7 @@ async fn writable(me: &Session, tx: &mut PgConnection, uid: &str) -> Result<i64,
     me.require_org_admin()?;
     // Said outright, so nobody takes a right for gone when it is not.
     if uid.starts_with("basic_") {
-        return Err(bad("The permissions of a basic role cannot be changed or reset"));
+        return Err(bad("A basic role cannot be deleted"));
     }
     let (id, global) = find(tx, me.org_id, uid).await?;
     if global {
@@ -252,6 +253,9 @@ pub(crate) async fn one(
     Path(uid): Path<String>,
 ) -> Result<Json<Value>, Error> {
     require(&me, &pool, "roles:read").await?;
+    if let Some(role) = basic::role_of(&uid) {
+        return basic::show(&pool, me.org_id, role).await;
+    }
     let (id, _) = find(&mut *pool.acquire().await?, me.org_id, &uid).await?;
     let Json(mut role) = load(&pool, id).await?;
     role["delegatable"] = json!(me.org_role == "Admin");
@@ -341,6 +345,10 @@ pub(crate) async fn update(
     Path(uid): Path<String>,
     Json(form): Json<Form>,
 ) -> Result<Json<Value>, Error> {
+    if let Some(role) = basic::role_of(&uid) {
+        let kept: Vec<&str> = form.permissions.iter().map(|p| p.action.trim()).collect();
+        return basic::keep(&me, &pool, role, &kept).await;
+    }
     let mut tx = pool.begin().await?;
     let id = writable(&me, &mut tx, &uid).await?;
     sqlx::query(
