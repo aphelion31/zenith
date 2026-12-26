@@ -1397,7 +1397,8 @@ async fn an_admin_who_lost_writing_notifications_changes_no_contact_point(pool: 
         .await
         .unwrap();
     let body = json!({ "uid": "ops", "name": "ops", "type": "webhook", "settings": { "url": "http://127.0.0.1:1" } });
-    root(&pool, "POST", "/api/v1/provisioning/contact-points", body.clone()).await;
+    let made = status(&pool, "POST", "/api/v1/provisioning/contact-points", ROOT, body.clone()).await;
+    assert_eq!(made, 202);
     let base = "/apis/notifications.alerting.grafana.app/v1beta1/namespaces/default/receivers";
     let ops = format!("{base}/b3Bz");
     let marks = |of: &Value| {
