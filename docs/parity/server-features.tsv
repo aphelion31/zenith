@@ -13,8 +13,8 @@ install	Use NATS as a live messaging backend	todo	src/live.rs::Hub::listen subsc
 install	Serve HTTPS directly	done	src/tls.rs, `server.protocol`; test tls::tests::https_follows_a_replaced_certificate
 admin	Run advisor checks	done	src/advisor.rs::run; test ui::admin::tests::the_advisor_finds_what_is_broken_and_links_to_it
 admin	Show advisor findings with links to fixes	done	src/ui/admin.rs::advice; test ui::admin::tests::the_advisor_finds_what_is_broken_and_links_to_it
-admin	Schedule advisor checks	todo	src/advisor.rs::run executes when requested; it has no scheduler.
-admin	Create an alert from advisor findings	todo	src/advisor.rs::run returns findings and links; it does not create alert rules.
+admin	Schedule advisor checks	done	src/advisor.rs::schedule, `advisor.interval`; test advisor::tests::a_scheduled_run_keeps_what_it_found
+admin	Create an alert from advisor findings	done	src/advisor.rs::metrics, `zenith_advisor_findings` for an alert rule; test advisor::tests::a_scheduled_run_keeps_what_it_found. The rule is made by the admin, not by the server.
 admin	Create an organization announcement	done	src/ui/announcements.rs::save; test ui::announcements::tests::a_banner_shows_as_safe_text_until_closed_or_changed
 admin	Dismiss an announcement	done	src/ui/announcements.rs::dismiss; test ui::announcements::tests::a_banner_shows_as_safe_text_until_closed_or_changed
 admin	Download a support bundle without secrets	done	src/platform.rs::support_bundle; test platform::tests::a_support_bundle_has_no_secret_and_can_be_encrypted
@@ -52,8 +52,8 @@ monitoring	Track request counts by route	done	src/obs.rs::record; test obs::test
 monitoring	Send metrics to Graphite	done	src/obs.rs::graphite; test obs::tests::graphite_gets_the_metrics_under_the_prefix_at_every_interval
 monitoring	Export tracing spans to a collector	done	src/obs.rs::export; test obs::tests::spans_reach_the_collector
 monitoring	Check database health	done	src/platform.rs::health; test platform::tests::health_reports_the_database_and_only_a_superadmin_reads_settings
-monitoring	Install a ready-made server monitoring dashboard	todo	src/obs.rs::exposition emits metrics; the repo has no provisioned Zenith self-monitoring dashboard.
-monitoring	Install ready-made server health alerts	todo	src/obs.rs::exposition emits metrics; the repo has no provisioned Zenith self-monitoring alert rules.
+monitoring	Install a ready-made server monitoring dashboard	done	examples/monitoring; test provision::tests::the_monitoring_kit_of_the_repository_applies
+monitoring	Install ready-made server health alerts	done	examples/monitoring/alerting/zenith.yaml; test provision::tests::the_monitoring_kit_of_the_repository_applies
 live	Receive dashboard change notifications over a WebSocket	done	src/live.rs::Hub::listen; test live::tests::dashboard_changes_reach_those_who_may_see_the_dashboard
 live	Publish metrics to an organization live stream	done	src/live.rs::push; test live::tests::pushed_metrics_stay_in_their_org_and_need_an_editor
 live	Reject a WebSocket from another origin	done	src/live.rs::connect; test live::tests::another_origin_and_too_many_sockets_are_refused

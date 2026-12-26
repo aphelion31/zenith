@@ -244,6 +244,34 @@ async fn grafana_save(
                 .fetch_optional(&pool)
                 .await?;
             if let Some(old) = old {
+                if definition.get("title").is_none_or(|value| value.as_str() == Some(""))
+                    && let Some(value) = old.get("title")
+                {
+                    definition.insert("title".into(), value.clone());
+                }
+                if definition
+                    .get("condition")
+                    .is_none_or(|value| value.as_str() == Some(""))
+                    || definition
+                        .get("data")
+                        .is_none_or(|value| value.as_array().is_some_and(Vec::is_empty))
+                {
+                    for key in ["condition", "data"] {
+                        if let Some(value) = old.get(key) {
+                            definition.insert(key.into(), value.clone());
+                        }
+                    }
+                }
+                if !definition.contains_key("metadata")
+                    && let Some(value) = old.get("metadata")
+                {
+                    definition.insert("metadata".into(), value.clone());
+                } else if let Some(metadata) = definition.get_mut("metadata").and_then(Value::as_object_mut)
+                    && !metadata.contains_key("editor_settings")
+                    && let Some(value) = old.get("metadata").and_then(|metadata| metadata.get("editor_settings"))
+                {
+                    metadata.insert("editor_settings".into(), value.clone());
+                }
                 for (incoming, stored) in [
                     ("is_paused", "isPaused"),
                     ("missing_series_evals_to_resolve", "missingSeriesEvalsToResolve"),
@@ -481,6 +509,54 @@ mod frontend_tests {
                 .await
                 .0,
             404
+        );
+    }
+
+    #[sqlx::test]
+    async fn frontend_partial_update_keeps_query_title_and_editor_settings(pool: PgPool) {
+        let admin = Some("superadmin");
+        assert_eq!(
+            call(
+                &pool,
+                "POST",
+                "/api/folders",
+                admin,
+                Some(json!({"uid":"infra", "title":"Infra"}))
+            )
+            .await
+            .0,
+            200
+        );
+        let original = json!({"name":"g", "interval":"60s", "rules":[{"grafana_alert":{"uid":"r", "title":"Old", "condition":"A", "data":[{"refId":"A"}], "metadata":{"editor_settings":{"simplified_query_and_expressions_section":true}}}}]});
+        assert_eq!(
+            call(
+                &pool,
+                "POST",
+                "/api/ruler/grafana/api/v1/rules/infra",
+                admin,
+                Some(original)
+            )
+            .await
+            .0,
+            202
+        );
+        let patch = json!({"name":"g", "interval":"60s", "rules":[{"grafana_alert":{"uid":"r", "title":"", "condition":"", "data":[]}}]});
+        let (status, body) = call(
+            &pool,
+            "POST",
+            "/api/ruler/grafana/api/v1/rules/infra",
+            admin,
+            Some(patch),
+        )
+        .await;
+        assert_eq!(status, 202, "{body}");
+        let (_, rule) = call(&pool, "GET", "/api/ruler/grafana/api/v1/rule/r", admin, None).await;
+        assert_eq!(rule["grafana_alert"]["title"], "Old");
+        assert_eq!(rule["grafana_alert"]["condition"], "A");
+        assert_eq!(rule["grafana_alert"]["data"][0]["refId"], "A");
+        assert_eq!(
+            rule["grafana_alert"]["metadata"]["editor_settings"]["simplified_query_and_expressions_section"],
+            true
         );
     }
 

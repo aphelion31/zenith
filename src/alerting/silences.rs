@@ -151,8 +151,9 @@ const RULE_LABEL: &str = "__alert_rule_uid__";
 async fn detail(pool: &PgPool, me: &Session, row: &Silence, asked: &Extras) -> Result<Value, Error> {
     let mut view = row.view(Utc::now());
     if asked.accesscontrol == Some(true) {
-        let write = me.require_editor().is_ok();
-        view["accessControl"] = json!({ "read": true, "create": write, "write": write });
+        let may = async |action| crate::access::editor_or(me, pool, action).await.is_ok();
+        let (create, write) = (may("alert.silences:create").await, may("alert.silences:write").await);
+        view["accessControl"] = json!({ "read": true, "create": create, "write": write });
     }
     let rule = row.matchers.0.iter().find(|one| one.name == RULE_LABEL);
     if let Some(rule) = rule.filter(|_| asked.rule_metadata == Some(true)) {
@@ -206,7 +207,12 @@ pub async fn read(
 
 /// Creates a silence, or changes the one named by `id`. The author is always the signed-in account.
 pub async fn save(me: Session, State(pool): State<PgPool>, Json(draft): Json<Draft>) -> Result<Json<Value>, Error> {
-    me.require_editor()?;
+    let action = if draft.id.is_empty() {
+        "alert.silences:create"
+    } else {
+        "alert.silences:write"
+    };
+    crate::access::editor_or(&me, &pool, action).await?;
     draft.check()?;
     let settings = Settings::load(&pool).await?;
     let refuse = |problem| Error::new(StatusCode::BAD_REQUEST, problem);
@@ -249,7 +255,7 @@ pub async fn save(me: Session, State(pool): State<PgPool>, Json(draft): Json<Dra
 
 /// Ends a silence now and keeps it as history.
 pub async fn end(me: Session, State(pool): State<PgPool>, Path(id): Path<String>) -> Result<Json<Value>, Error> {
-    me.require_editor()?;
+    crate::access::editor_or(&me, &pool, "alert.silences:write").await?;
     let ended = sqlx::query(
         "UPDATE silence SET starts_at = LEAST(starts_at, now()), ends_at = LEAST(ends_at, now())
          WHERE org_id = $1 AND id = $2",
