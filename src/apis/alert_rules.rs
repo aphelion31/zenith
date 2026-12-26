@@ -1,12 +1,79 @@
 //! Read alerting rule resources for the frontend.
-use super::{NOT_FOUND, within};
-use crate::{alerting::rules, error::Error, session::Session};
+use super::{BAD, NOT_FOUND, within};
+use crate::{
+    alerting::{rules, versions},
+    error::Error,
+    session::Session,
+};
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
 };
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use std::collections::HashMap;
+
+pub async fn list(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path((namespace, kind)): Path<(String, String)>,
+    Query(params): Query<HashMap<String, String>>,
+) -> Result<Json<Value>, Error> {
+    within(&me, &namespace)?;
+    let recording = match kind.as_str() {
+        "alertrules" => false,
+        "recordingrules" => true,
+        _ => return Err(NOT_FOUND),
+    };
+    let trash = match params.get("labelSelector").map(String::as_str).unwrap_or("") {
+        "" => false,
+        "grafana.app/get-trash=true" => true,
+        _ => return Err(BAD),
+    };
+    if params
+        .iter()
+        .any(|(key, value)| !value.is_empty() && !matches!(key.as_str(), "labelSelector" | "limit" | "pretty"))
+    {
+        return Err(BAD);
+    }
+    if params
+        .get("limit")
+        .is_some_and(|value| !value.is_empty() && value.parse::<u64>().is_err())
+    {
+        return Err(BAD);
+    }
+    // The upstream legacy list may ignore limit and return all items without a continuation token.
+    let mut items = Vec::new();
+    if trash {
+        let Json(found) = versions::deleted(me, State(pool)).await?;
+        for version in found.as_array().into_iter().flatten() {
+            let rule: rules::Rule = serde_json::from_value(version["rule"].clone()).map_err(|_| BAD)?;
+            if rule.record.is_some() == recording {
+                let interval = version["interval"]
+                    .as_i64()
+                    .and_then(|n| i32::try_from(n).ok())
+                    .ok_or(BAD)?;
+                let mut item = resource(&namespace, rule, interval);
+                item["metadata"]["deletionTimestamp"] = version["at"].clone();
+                items.push(item);
+            }
+        }
+    } else {
+        let Json(found) = rules::list(me.clone(), State(pool.clone())).await?;
+        for rule in found.into_iter().filter(|rule| rule.record.is_some() == recording) {
+            let interval: i32 =
+                sqlx::query_scalar("SELECT interval_seconds FROM alert_rule WHERE org_id = $1 AND uid = $2")
+                    .bind(me.org_id)
+                    .bind(&rule.uid)
+                    .fetch_one(&pool)
+                    .await?;
+            items.push(resource(&namespace, rule, interval));
+        }
+    }
+    Ok(Json(
+        json!({"apiVersion":"rules.alerting.grafana.app/v0alpha1", "kind": if recording {"RecordingRuleList"} else {"AlertRuleList"}, "metadata": {}, "items": items}),
+    ))
+}
 
 pub async fn rule(
     me: Session,
@@ -24,6 +91,12 @@ pub async fn rule(
         .bind(&uid)
         .fetch_one(&pool)
         .await?;
+    Ok(Json(resource(&namespace, rule, interval)))
+}
+
+fn resource(namespace: &str, rule: rules::Rule, interval: i32) -> Value {
+    let recording = rule.record.is_some();
+    let uid = &rule.uid;
     let mut expressions = serde_json::Map::new();
     for query in &rule.data {
         expressions.insert(query.ref_id.clone(), json!({"model": query.model, "datasourceUID": query.datasource_uid, "queryType": query.query_type, "relativeTimeRange": {"from": format!("{}s", query.relative_time_range.from), "to": format!("{}s", query.relative_time_range.to)}, "source": query.ref_id == rule.result()}));
@@ -39,9 +112,7 @@ pub async fn rule(
         spec["noDataState"] = json!(rule.no_data_state);
         spec["execErrState"] = json!(rule.exec_err_state);
     }
-    Ok(Json(
-        json!({"apiVersion":"rules.alerting.grafana.app/v0alpha1", "kind": if recording {"RecordingRule"} else {"AlertRule"}, "metadata": {"name": uid, "namespace": namespace, "annotations": {"grafana.app/folder": rule.folder_uid}, "labels": {"grafana.com/group": rule.rule_group}}, "spec": spec}),
-    ))
+    json!({"apiVersion":"rules.alerting.grafana.app/v0alpha1", "kind": if recording {"RecordingRule"} else {"AlertRule"}, "metadata": {"name": uid, "namespace": namespace, "annotations": {"grafana.app/folder": rule.folder_uid}, "labels": {"grafana.com/group": rule.rule_group}}, "spec": spec})
 }
 
 #[cfg(test)]
@@ -61,7 +132,11 @@ mod tests {
             .unwrap();
         let resources = group["versions"][0]["resources"].as_array().unwrap();
         assert_eq!(resources.len(), 2);
-        assert!(resources.iter().all(|resource| resource["verbs"] == json!(["get"])));
+        assert!(
+            resources
+                .iter()
+                .all(|resource| resource["verbs"] == json!(["get", "list"]))
+        );
         let (status, group) = call(&pool, "GET", "/apis/rules.alerting.grafana.app", Some("user"), None).await;
         assert_eq!(status, 200);
         assert_eq!(group["preferredVersion"]["version"], "v0alpha1");
@@ -95,6 +170,22 @@ mod tests {
         assert_eq!(body["metadata"]["annotations"]["grafana.app/folder"], "infra");
         assert_eq!(body["metadata"]["labels"]["grafana.com/group"], "g");
         assert_eq!(body["spec"]["expressions"]["A"]["source"], true);
+        let list = "/apis/rules.alerting.grafana.app/v0alpha1/namespaces/default/alertrules";
+        let (status, body) = call(&pool, "GET", list, Some("user"), None).await;
+        assert_eq!(status, 200);
+        assert_eq!(body["items"][0]["metadata"]["name"], "r");
+        assert_eq!(
+            call(&pool, "GET", &format!("{list}?labelSelector=unknown"), admin, None)
+                .await
+                .0,
+            400
+        );
+        assert_eq!(
+            call(&pool, "GET", &list.replace("default", "org-2"), admin, None)
+                .await
+                .0,
+            403
+        );
         let (status, exported) = call(
             &pool,
             "GET",
@@ -117,5 +208,17 @@ mod tests {
                 .0,
             404
         );
+        assert_eq!(
+            call(&pool, "DELETE", "/api/v1/provisioning/alert-rules/r", admin, None)
+                .await
+                .0,
+            204
+        );
+        let trash = format!("{list}?labelSelector=grafana.app%2Fget-trash%3Dtrue&limit=40");
+        assert_eq!(call(&pool, "GET", &trash, Some("user"), None).await.0, 403);
+        let (status, deleted) = call(&pool, "GET", &trash, admin, None).await;
+        assert_eq!(status, 200);
+        assert_eq!(deleted["items"][0]["metadata"]["name"], "r");
+        assert!(deleted["items"][0]["metadata"]["deletionTimestamp"].is_string());
     }
 }

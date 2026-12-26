@@ -97,6 +97,10 @@ pub fn router() -> Router<AppState> {
             "/apis/rules.alerting.grafana.app/v0alpha1/namespaces/{namespace}/{kind}/{uid}",
             get(alert_rules::rule),
         )
+        .route(
+            "/apis/rules.alerting.grafana.app/v0alpha1/namespaces/{namespace}/{kind}",
+            get(alert_rules::list),
+        )
         .route("/apis/{group}", get(group))
         .route("/apis/{group}/", get(group))
         .route("/ofrep/v1/evaluate/flags", post(shell::flags))
@@ -243,7 +247,7 @@ async fn groups(_me: Session) -> Json<Value> {
                         .iter()
                         .map(|(plural, singular, kind)| {
                             let verbs = if *name == "rules.alerting.grafana.app" {
-                                vec!["get"]
+                                vec!["get", "list"]
                             } else {
                                 vec!["get", "list", "create", "update", "patch", "delete"]
                             };
