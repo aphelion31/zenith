@@ -79,6 +79,9 @@ async fn grafana_preview(
     }
     definition.insert("folderUID".into(), json!(folder));
     definition.insert("ruleGroup".into(), json!("preview"));
+    if definition.get("title").is_none_or(Value::is_null) {
+        definition.insert("title".into(), json!(""));
+    }
     for key in ["for", "labels", "annotations"] {
         if let Some(value) = item.get(key) {
             definition.insert(key.into(), value.clone());
@@ -568,9 +571,20 @@ mod frontend_tests {
                 "model":{"scenarioId":"csv_metric_values","stringInput":"1"}}]},
             "for":"0s", "labels":{"team":"ops"}, "annotations":{"summary":"value {{ $values.A.Value }}"}
         }});
-        let (status, out) = call(&pool, "POST", "/api/v1/rule/test/grafana", admin, Some(payload)).await;
+        let (status, out) = call(&pool, "POST", "/api/v1/rule/test/grafana", admin, Some(payload.clone())).await;
         assert_eq!(status, 200, "{out}");
         assert_eq!(out[0]["annotations"]["summary"], "value 1");
+        let mut unnamed = payload;
+        unnamed["rule"]["grafana_alert"]
+            .as_object_mut()
+            .unwrap()
+            .remove("title");
+        assert_eq!(
+            call(&pool, "POST", "/api/v1/rule/test/grafana", admin, Some(unnamed))
+                .await
+                .0,
+            200
+        );
         let (status, saved) = call(&pool, "GET", "/api/v1/provisioning/alert-rules", admin, None).await;
         assert_eq!(status, 200);
         assert!(saved.as_array().unwrap().is_empty());
