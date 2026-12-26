@@ -127,7 +127,7 @@ async fn crud_keeps_credentials_encrypted_and_private(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn writes_need_an_editor_and_input_is_checked(pool: PgPool) {
+async fn writes_need_an_admin_and_input_is_checked(pool: PgPool) {
     let body = json!({ "name": "T", "type": "testdata", "uid": "t1" });
     let viewer = call(&pool, "POST", "/api/datasources", Some("user"), Some(body.clone())).await;
     assert_eq!(viewer.0, 403);
@@ -139,6 +139,11 @@ async fn writes_need_an_editor_and_input_is_checked(pool: PgPool) {
     let put = json!({ "name": "T", "type": "testdata" });
     assert_eq!(call(&pool, "PUT", path, Some("user"), Some(put.clone())).await.0, 403);
     sqlx::query("UPDATE org_member SET role = 'Editor'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(call(&pool, "PUT", path, Some("user"), Some(put.clone())).await.0, 403);
+    sqlx::query("UPDATE org_member SET role = 'Admin'")
         .execute(&pool)
         .await
         .unwrap();
@@ -445,6 +450,10 @@ async fn loki_and_prometheus_resources_reach_their_api(pool: PgPool) {
     assert!(said(&seen).contains("/api/v1/query_exemplars"));
     let path = format!("/api/datasources/uid/{prom}/resources/api/v1/admin/tsdb/delete_series");
     let (status, out) = call(&pool, "POST", &path, Some("user"), None).await;
+    assert_eq!(status, 403, "{out}");
+    assert_eq!(said(&seen), "");
+    let path = format!("/api/datasources/uid/{prom}/resources/api/v1/status/tsdb");
+    let (status, out) = call(&pool, "GET", &path, ADMIN, None).await;
     assert_eq!(status, 403, "{out}");
     assert_eq!(said(&seen), "");
 }
@@ -1149,7 +1158,7 @@ async fn sql_expressions_join_query_results(pool: PgPool) {
     let ds = json!({ "uid": uid });
     let csv = |ref_id: &str, input: &str| json!({ "refId": ref_id, "datasource": ds, "scenarioId": "csv_metric_values", "stringInput": input });
     let sql = |ref_id: &str, text: &str| json!({ "refId": ref_id, "datasource": { "uid": "__expr__" }, "type": "sql", "expression": text });
-    let join = "SELECT A.time, A.value + B.value AS total, 'x' AS tag FROM A JOIN B ON A.time = B.time;";
+    let join = "SELECT A.time, A.\"A-series\" + B.\"B-series\" AS total, 'x' AS tag FROM A JOIN B ON A.time = B.time;";
     let (status, out) = query(&pool, json!([sql("C", join), csv("A", "1,2"), csv("B", "10,20")])).await;
     assert_eq!(status, 200, "{out}");
     let fields = &out["results"]["C"]["frames"][0]["schema"]["fields"];

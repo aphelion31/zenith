@@ -41,8 +41,7 @@ async fn secret_world(pool: &PgPool) -> (String, String) {
     let (status, made) = send(pool, "POST", "/api/annotations", note).await;
     assert_eq!(status, 200);
     let link = json!({ "isEnabled": true, "annotationsEnabled": true });
-    let (status, link) = send(pool, "POST", "/api/dashboards/uid/hidden/public-dashboards", link).await;
-    assert_eq!(status, 200);
+    let link = as_admin(pool, "POST", "/api/dashboards/uid/hidden/public-dashboards", link).await;
     let copy = json!({ "dashboard": { "uid": "hidden", "title": "classified" }, "name": "classified copy" });
     assert_eq!(send(pool, "POST", "/api/snapshots", copy).await.0, 200);
     let star = "/api/user/stars/dashboard/uid/hidden";
@@ -151,10 +150,13 @@ async fn a_restricted_folder_leaks_nothing(pool: PgPool) {
             "/api/library-elements",
             json!({ "name": "x", "kind": 1, "model": {}, "folderUid": "secret" }),
         ),
-        ("POST", "/api/dashboards/uid/hidden/public-dashboards", json!({})),
     ] {
         assert_eq!(send(&pool, method, path, body).await.0, 404, "{method} {path}");
     }
+
+    // Publishing is an Admin's.
+    let publish = "/api/dashboards/uid/hidden/public-dashboards";
+    assert_eq!(send(&pool, "POST", publish, json!({})).await.0, 403);
 
     // An org Admin still sees everything, but cannot publish what is restricted.
     set_role(&pool, "Admin").await;
@@ -322,8 +324,9 @@ async fn identical_variables_are_found_and_shared(pool: PgPool) {
     assert_eq!(send(&pool, "POST", path, promote.clone()).await.0, 403);
     set_role(&pool, "Editor").await;
 
-    let (status, done) = send(&pool, "POST", path, promote).await;
-    assert_eq!(status, 200, "{done}");
+    // A variable of the whole org is an Admin's.
+    assert_eq!(send(&pool, "POST", path, promote.clone()).await.0, 403);
+    let done = as_admin(&pool, "POST", path, promote).await;
     assert_eq!((&done["variableName"], &done["remaining"]), (&json!("env"), &json!(0)));
     assert_eq!(done["results"][0]["status"], "updated");
     let (_, elements) = get(&pool, "/api/library-elements?kind=2").await;
@@ -386,6 +389,7 @@ async fn a_public_panel_runs_the_stored_query_only(pool: PgPool) {
         ] }] }],
     } });
     assert_eq!(send(&pool, "POST", "/api/dashboards/db", body).await.0, 200);
+    set_role(&pool, "Admin").await;
     let base = "/api/dashboards/uid/d/public-dashboards";
     let (_, link) = send(&pool, "POST", base, json!({})).await;
     let token = link["accessToken"].as_str().unwrap().to_owned();

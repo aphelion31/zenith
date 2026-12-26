@@ -709,7 +709,7 @@ pub(super) fn timeline(
                     .collect(),
                 Values::Text(v) => v.clone(),
                 Values::Bool(v) => v.iter().map(|v| v.map(|v| v.to_string())).collect(),
-                Values::Time(_) | Values::Nested(_) => continue,
+                Values::Time(_) | Values::Json(_) | Values::Nested(_) => continue,
             };
             let name = field_name(frame, field);
             let numbers = frames.iter().flat_map(|f| &f.1.fields).flat_map(|f| match &f.values {
@@ -854,6 +854,16 @@ fn severity(line: &str) -> (&'static str, Level) {
     }
 }
 
+/// The labels a log line carries in the `labels` column.
+fn row_labels(frame: &Frame, row: usize) -> impl Iterator<Item = (String, String)> {
+    let column = frame.fields.iter().find_map(|f| match &f.values {
+        Values::Json(v) if f.name == "labels" => Some(v),
+        _ => None,
+    });
+    let own = column.and_then(|v| v.get(row)?.as_object()).into_iter().flatten();
+    own.filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned())))
+}
+
 /// The log lines a panel draws, newest first.
 pub(super) fn lines(frames: &[(String, Frame)]) -> Vec<Line> {
     let mut out = all_lines(frames);
@@ -878,13 +888,14 @@ pub(super) fn all_lines(frames: &[(String, Frame)]) -> Vec<Line> {
             continue;
         };
         let pairs: Vec<(String, String)> = labels.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
-        let labels: Vec<String> = labels.iter().map(|(k, v)| format!("{k}={v}")).collect();
         let exact = frame.fields.iter().find_map(|f| match &f.values {
             Values::Text(v) if f.name == "tsNs" => Some(v),
             _ => None,
         });
         for (row, (t, line)) in times.iter().zip(text).enumerate() {
             let (Some(t), Some(line)) = (t, line) else { continue };
+            let mut pairs = pairs.clone();
+            pairs.extend(row_labels(frame, row));
             // OpenTelemetry says how bad a line is in a label, the words of the line come second.
             let said = ["severity_text", "detected_level", "level"]
                 .iter()
@@ -897,14 +908,18 @@ pub(super) fn all_lines(frames: &[(String, Frame)]) -> Vec<Line> {
                 severity,
                 level: level.class(),
                 text: line.clone(),
-                labels: labels.join(", "),
+                labels: pairs
+                    .iter()
+                    .map(|(k, v)| format!("{k}={v}"))
+                    .collect::<Vec<_>>()
+                    .join(", "),
                 ms: *t,
                 ns: exact.and_then(|v| v.get(row)?.as_deref()?.parse().ok()),
                 exact: None,
                 fields: Vec::new(),
                 context: String::new(),
                 tokens: Vec::new(),
-                pairs: pairs.clone(),
+                pairs,
                 filters: Vec::new(),
                 from: (at, row),
                 followed: Vec::new(),

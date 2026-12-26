@@ -88,7 +88,16 @@ async fn uses(pool: &PgPool, org_id: i64) -> Result<(HashMap<String, i64>, HashM
     .bind(org_id)
     .fetch_all(pool)
     .await?;
-    Ok((routes.into_iter().collect(), rules.into_iter().collect()))
+    let mut routes: HashMap<String, i64> = routes.into_iter().collect();
+    // The tree nobody saved uses its contact point too.
+    let saved: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM notification_policy WHERE org_id = $1)")
+        .bind(org_id)
+        .fetch_one(pool)
+        .await?;
+    if !saved {
+        *routes.entry(policies::load(pool, org_id).await?.receiver).or_default() += 1;
+    }
+    Ok((routes, rules.into_iter().collect()))
 }
 
 async fn receivers(pool: &PgPool, me: &Session) -> Result<Vec<Value>, Error> {

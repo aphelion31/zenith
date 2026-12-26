@@ -92,8 +92,8 @@ GET	/api/convert/api/prom/rules/{namespace}	member	alert.rules:read
 POST	/api/convert/api/prom/rules/{namespace}	editor	alert.rules:create,alert.rules:write	{"groups":[]}
 DELETE	/api/convert/api/prom/rules/{namespace}/{group}	editor	alert.rules:delete
 GET	/api/convert/api/prom/rules/{namespace}/{group}	member	alert.rules:read
-POST	/api/convert/api/v1/alerts	editor	alert.notifications:write	{"alertmanager_config":"route:\n  receiver: mk\nreceivers:\n- name: mk\n"}
-POST	/api/convert/api/v1/alerts/{identifier}/promote	editor	alert.notifications:write
+POST	/api/convert/api/v1/alerts	admin	alert.notifications:write	{"alertmanager_config":"route:\n  receiver: mk\nreceivers:\n- name: mk\n"}
+POST	/api/convert/api/v1/alerts/{identifier}/promote	admin	alert.notifications:write
 GET	/api/convert/prometheus/config/v1/rules	member	alert.rules:read
 POST	/api/convert/prometheus/config/v1/rules	editor	alert.rules:create,alert.rules:write
 DELETE	/api/convert/prometheus/config/v1/rules/{namespace}	editor	alert.rules:delete
@@ -138,9 +138,9 @@ GET	/api/dashboards/uid/{uid}/insights	member	dashboards:read
 GET	/api/dashboards/uid/{uid}/permissions	admin	dashboards.permissions:read
 POST	/api/dashboards/uid/{uid}/permissions	admin	dashboards.permissions:write
 GET	/api/dashboards/uid/{uid}/public-dashboards	member	dashboards:read
-POST	/api/dashboards/uid/{uid}/public-dashboards	editor	dashboards.public:write
-DELETE	/api/dashboards/uid/{uid}/public-dashboards/{link}	editor	dashboards.public:write
-PATCH	/api/dashboards/uid/{uid}/public-dashboards/{link}	editor	dashboards.public:write
+POST	/api/dashboards/uid/{uid}/public-dashboards	admin	dashboards.public:write
+DELETE	/api/dashboards/uid/{uid}/public-dashboards/{link}	admin	dashboards.public:write
+PATCH	/api/dashboards/uid/{uid}/public-dashboards/{link}	admin	dashboards.public:write
 POST	/api/dashboards/uid/{uid}/restore	editor	dashboards:write
 GET	/api/dashboards/uid/{uid}/versions	member	dashboards:read
 GET	/api/dashboards/uid/{uid}/versions/{version}	member	dashboards:read
@@ -148,12 +148,12 @@ GET	/api/dashboards/uid/{uid}/versions/{version}/diff/{other}	member	dashboards:
 POST	/api/dashboards/variables/promote	editor	variables:write
 GET	/api/dashboards/variables/shared-clusters	member	variables:read
 GET	/api/dashboards/variables/shared-clusters/occurrences	member	variables:read
-POST	/api/dashboards/variables/shared-clusters/rescan	editor	variables:write
+POST	/api/dashboards/variables/shared-clusters/rescan	editor	-:zenith
 GET	/api/datasources	member	datasources:read
-POST	/api/datasources	editor	datasources:create
+POST	/api/datasources	admin	datasources:create
 GET	/api/datasources/correlations	member	datasources:read
 GET	/api/datasources/id/{name}	member	datasources:read
-DELETE	/api/datasources/name/{name}	editor	datasources:delete
+DELETE	/api/datasources/name/{name}	admin	datasources:delete
 GET	/api/datasources/name/{name}	member	datasources:read
 DELETE	/api/datasources/proxy/uid/{uid}/{*path}	editor	datasources:query
 GET	/api/datasources/proxy/uid/{uid}/{*path}	member	datasources:query
@@ -161,14 +161,14 @@ POST	/api/datasources/proxy/uid/{uid}/{*path}	editor	datasources:query
 DELETE	/api/datasources/proxy/{id}/{*path}	editor	datasources:query
 GET	/api/datasources/proxy/{id}/{*path}	member	datasources:query
 POST	/api/datasources/proxy/{id}/{*path}	editor	datasources:query
-DELETE	/api/datasources/uid/{uid}	editor	datasources:delete
+DELETE	/api/datasources/uid/{uid}	admin	datasources:delete
 GET	/api/datasources/uid/{uid}	member	datasources:read
-PUT	/api/datasources/uid/{uid}	editor	datasources:write
+PUT	/api/datasources/uid/{uid}	admin	datasources:write
 GET	/api/datasources/uid/{uid}/correlations	member	datasources:read
-POST	/api/datasources/uid/{uid}/correlations	editor	datasources:write
-DELETE	/api/datasources/uid/{uid}/correlations/{correlation}	editor	datasources:write
+POST	/api/datasources/uid/{uid}/correlations	admin	datasources:write
+DELETE	/api/datasources/uid/{uid}/correlations/{correlation}	admin	datasources:write
 GET	/api/datasources/uid/{uid}/correlations/{correlation}	member	datasources:read
-PATCH	/api/datasources/uid/{uid}/correlations/{correlation}	editor	datasources:write
+PATCH	/api/datasources/uid/{uid}/correlations/{correlation}	admin	datasources:write
 GET	/api/datasources/uid/{uid}/health	member	datasources:query
 GET	/api/datasources/uid/{uid}/lbac/teams	admin	datasources.permissions:read
 PUT	/api/datasources/uid/{uid}/lbac/teams	admin	datasources.permissions:write
@@ -239,7 +239,7 @@ POST	/api/org/banner/dismiss	member	-:own
 GET	/api/org/invites	admin	org.users:add
 POST	/api/org/invites	admin	org.users:add	{"loginOrEmail":"a@example.com","role":"Viewer"}
 PATCH	/api/org/invites/{code}/revoke	admin	org.users:add
-GET	/api/org/preferences	member	orgs.preferences:read
+GET	/api/org/preferences	admin	orgs.preferences:read
 PATCH	/api/org/preferences	admin	orgs.preferences:write
 PUT	/api/org/preferences	admin	orgs.preferences:write
 GET	/api/org/quotas	admin	orgs.quotas:read
@@ -430,3 +430,6 @@ PATCH	/apis/dashboard.grafana.app/v2beta1/namespaces/{namespace}/variables/{name
 DELETE	/apis/dashboard.grafana.app/v2beta1/namespaces/{namespace}/variables/{name}	member	variables:delete
 GET	/apis/rules.alerting.grafana.app/v0alpha1/namespaces/{namespace}/{kind}/{uid}	member	alert.rules:read
 GET	/api/ruler/grafana/api/v1/export/rules	member	alert.rules:read
+POST	/apis/historian.alerting.grafana.app/v0alpha1/namespaces/{namespace}/notifications/queryalerts	member	alert.instances:read	{"uuid":"1"}
+POST	/apis/historian.alerting.grafana.app/v0alpha1/namespaces/{namespace}/notification/query	member	alert.instances:read	{}
+GET	/apis/rules.alerting.grafana.app/v0alpha1/namespaces/{namespace}/{kind}	member	alert.rules:read
