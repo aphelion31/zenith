@@ -130,6 +130,47 @@ mod tests {
     }
 
     #[sqlx::test]
+    async fn an_admin_forgets_a_deleted_rule_for_good(pool: PgPool) {
+        let folder = json!({ "uid": "infra", "title": "Infra" });
+        assert_eq!(call(&pool, "POST", "/api/folders", ADMIN, Some(folder)).await.0, 200);
+        let rule = json!({ "uid": "r", "title": "gone", "folderUID": "infra", "ruleGroup": "g",
+            "condition": "A", "data": [{ "refId": "A", "datasourceUid": "x" }] });
+        assert_eq!(call(&pool, "POST", RULES, ADMIN, Some(rule)).await.0, 201);
+        let list = "/api/ruler/grafana/api/v1/rules/?deleted=true";
+        let trash = "/api/ruler/grafana/api/v1/trash/rule/guid";
+        // A rule that still exists keeps its history.
+        let kept: i64 = sqlx::query_scalar("SELECT max(id) FROM alert_rule_version")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        let path = format!("{trash}/{kept}");
+        assert_eq!(call(&pool, "DELETE", &path, ADMIN, None).await.0, 404);
+        assert_eq!(call(&pool, "DELETE", &format!("{RULES}/r"), ADMIN, None).await.0, 204);
+
+        let (status, found) = call(&pool, "GET", list, ADMIN, None).await;
+        assert_eq!(status, 200, "{found}");
+        let gone = &found[""][0]["rules"][0]["grafana_alert"];
+        assert_eq!(gone["title"], "gone");
+        let path = format!("{trash}/{}", gone["guid"].as_str().unwrap());
+        assert_eq!(call(&pool, "GET", list, Some("user"), None).await.0, 403);
+        assert_eq!(call(&pool, "DELETE", &path, Some("user"), None).await.0, 403);
+        // Nor does an Editor, who restores over the other list.
+        sqlx::query(
+            "UPDATE org_member SET role = 'Editor' WHERE account_id =
+             (SELECT id FROM account WHERE email = 'user@example.com')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        assert_eq!(call(&pool, "GET", list, Some("user"), None).await.0, 403);
+        assert_eq!(call(&pool, "DELETE", &path, Some("user"), None).await.0, 403);
+        assert_eq!(call(&pool, "DELETE", &path, ADMIN, None).await.0, 200);
+        assert_eq!(call(&pool, "GET", list, ADMIN, None).await.1, json!({}));
+        assert!(read(&pool, "/api/v1/rules/r/versions").await.is_empty());
+        assert_eq!(call(&pool, "DELETE", &path, ADMIN, None).await.0, 404);
+    }
+
+    #[sqlx::test]
     async fn changes_and_deletions_are_kept_for_those_who_may_see_the_folder(pool: PgPool) {
         let folder = json!({ "uid": "infra", "title": "Infra" });
         assert_eq!(call(&pool, "POST", "/api/folders", ADMIN, Some(folder)).await.0, 200);
