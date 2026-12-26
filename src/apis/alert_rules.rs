@@ -174,6 +174,32 @@ mod tests {
         let (status, body) = call(&pool, "GET", list, Some("user"), None).await;
         assert_eq!(status, 200);
         assert_eq!(body["items"][0]["metadata"]["name"], "r");
+        let recordings = list.replace("alertrules", "recordingrules");
+        assert!(
+            call(&pool, "GET", &recordings, admin, None).await.1["items"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
+        let permissions = json!({"items": []});
+        assert_eq!(
+            call(
+                &pool,
+                "POST",
+                "/api/folders/infra/permissions",
+                admin,
+                Some(permissions)
+            )
+            .await
+            .0,
+            200
+        );
+        assert!(
+            call(&pool, "GET", list, Some("user"), None).await.1["items"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
         assert_eq!(
             call(&pool, "GET", &format!("{list}?labelSelector=unknown"), admin, None)
                 .await
