@@ -27,7 +27,7 @@ if (missing.length || stale.length) {
   process.exit(1);
 }
 // The texts brand.mjs puts into upstream files.
-const branded = [...readFileSync(join(here, 'brand.mjs'), 'utf8').matchAll(/(?:said\(|\['[\w-]+', )'(\w+)', '[A-Z]/g)];
+const branded = [...readFileSync(join(here, 'brand.mjs'), 'utf8').matchAll(/(?:said\(|[[,] ?)'([a-z]\w*)', '[A-Z]/g)];
 const known = JSON.parse(readFileSync(join(here, 'locales/id-ID-upstream.json'), 'utf8')).zenithBrand;
 const untranslated = branded.map(([, key]) => key).filter((key) => !known[key]);
 if (!branded.length || untranslated.length) {
