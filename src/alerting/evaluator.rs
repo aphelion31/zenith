@@ -1050,6 +1050,9 @@ mod tests {
     #[sqlx::test]
     async fn instant_vectors_are_numbers_for_alert_conditions(pool: PgPool) {
         let app = axum::Router::new().fallback(|uri: axum::http::Uri| async move {
+            if uri.query().is_some_and(|query| query.contains("scalar")) {
+                return axum::Json(json!({"status":"success", "data":{"resultType":"scalar", "result":[1,"5"]}}));
+            }
             let kind = if uri.path().ends_with("query_range") {
                 "matrix"
             } else {
@@ -1097,6 +1100,12 @@ mod tests {
         }
         let (seen, _) = observe(&pool, 1, &rule(query(true), None), Utc::now(), TIMEOUT).await;
         assert_eq!(seen.unwrap().values().copied().collect::<Vec<_>>(), [Some(5.0)]);
+        let mut scalar = query(true);
+        scalar["model"]["expr"] = json!("scalar(up)");
+        for (condition, expected) in [(None, 5.0), (Some(threshold.clone()), 1.0)] {
+            let (seen, _) = observe(&pool, 1, &rule(scalar.clone(), condition), Utc::now(), TIMEOUT).await;
+            assert_eq!(seen.unwrap().values().copied().collect::<Vec<_>>(), [Some(expected)]);
+        }
         for (a, b) in [(query(false), None), (query(false), Some(threshold.clone()))] {
             let (seen, _) = observe(&pool, 1, &rule(a, b), Utc::now(), TIMEOUT).await;
             assert!(seen.unwrap_err().contains("looks like time series data"));
