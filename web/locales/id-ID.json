@@ -231,6 +231,17 @@
       "reset": "Kembalikan ke bawaan",
       "reset-body": "Semua peran dasar di organisasi ini mendapatkan kembali aksi bawaannya.",
       "reset-confirm": "Kembalikan"
+    },
+    "plugins": {
+      "choose": "Pilih ZIP",
+      "disable": "Nonaktifkan",
+      "enable": "Aktifkan",
+      "loading": "Memuat…",
+      "none": "Belum ada plugin yang terpasang.",
+      "remove": "Hapus",
+      "remove-title": "Hapus plugin",
+      "upload": "Pasang atau perbarui dari ZIP",
+      "upload-hint": "Panel, aplikasi, dan sumber data yang berjalan di browser. Tidak ada yang diunduh dari internet."
     }
   }
 }
