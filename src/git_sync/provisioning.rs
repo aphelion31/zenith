@@ -3,7 +3,7 @@
 //! Dependencies: git_sync, table git_sync.
 //! Main functions: router. Side effects: adds, changes, reads and removes repositories.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use axum::{
     Json, Router,
@@ -15,7 +15,10 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::{COLUMNS, New, Push, Repository, bad, check, contents, jobs, limits, owner, prune, switched_on, write};
+use super::{
+    COLUMNS, New, Push, Repository, bad, check, contents, jobs, limits, owner, prune, put_file, refused, switched_on,
+    tree, write,
+};
 use crate::{
     AppState, apis,
     data::{Key, Secrets},
@@ -40,6 +43,8 @@ const NAME: &str = "coalesce(name, 'repository-' || id)";
 
 /// The same where `git_sync s` is joined to another table with an id.
 const JOINED_NAME: &str = "coalesce(s.name, 'repository-' || s.id)";
+
+const PROTECTED: &str = "The branch is protected: turn off pushing to it and save through pull requests";
 
 type Answer = Result<Json<Value>, Error>;
 type Asked = Query<HashMap<String, String>>;
@@ -214,7 +219,7 @@ async fn shape(pool: &PgPool, me: &Session, kept: &Kept, found: &Repository) -> 
             "finalizers": finalizers.cloned().unwrap_or_else(|| json!(["cleanup", REMOVE])),
         },
         "spec": spec_of(kept, found),
-        "secure": if token { json!({ "token": { "name": "token" } }) } else { json!({}) },
+        "secure": secure_names(found, token),
         "status": {
             "observedGeneration": kept.generation,
             "health": { "healthy": !failed, "message": last.filter(|_| failed).map(|job| vec![job.2]) },
@@ -223,6 +228,19 @@ async fn shape(pool: &PgPool, me: &Session, kept: &Kept, found: &Repository) -> 
             "conditions": [],
         },
     }))
+}
+
+/// Which secrets are set, never what they are.
+fn secure_names(found: &Repository, token: bool) -> Value {
+    let mut names = json!({});
+    if token {
+        names["token"] = json!({ "name": "token" });
+    }
+    let secrets = Key::from_env().open(&owner(found.org_id), &found.token);
+    if secrets.is_ok_and(|secrets| secrets.contains_key(super::SIGNING_KEY)) {
+        names["commitSigningKey"] = json!({ "name": super::SIGNING_KEY });
+    }
+    names
 }
 
 fn token_is_empty(found: &Repository) -> bool {
@@ -271,8 +289,33 @@ fn stored(body: &Value) -> Value {
     spec
 }
 
-fn seal(org_id: i64, token: String) -> Result<Vec<u8>, Error> {
-    Key::from_env().seal(&owner(org_id), &Secrets::from([("token".to_owned(), token)]))
+/// The sealed secrets of a repository: what was typed, over what is already kept.
+fn seal(org_id: i64, kept: &[u8], token: &str, key: &str) -> Result<Vec<u8>, Error> {
+    let mut secrets = match kept {
+        [] => Secrets::new(),
+        kept => Key::from_env().open(&owner(org_id), kept)?,
+    };
+    for (name, typed) in [("token", token), (super::SIGNING_KEY, key)] {
+        if !typed.is_empty() {
+            secrets.insert(name.to_owned(), typed.to_owned());
+        }
+    }
+    Key::from_env().seal(&owner(org_id), &secrets)
+}
+
+/// The signing key that was typed, once it is one this server can sign with.
+fn typed_key(body: &Value) -> Result<&str, Error> {
+    let key = body["secure"]["commitSigningKey"]["create"]
+        .as_str()
+        .unwrap_or_default();
+    let method = body["spec"]["commit"]["signingMethod"].as_str().unwrap_or_default();
+    if !["", "ssh"].contains(&method) {
+        return Err(bad("Only SSH keys sign commits"));
+    }
+    if !key.is_empty() {
+        super::sign::Key::read(key).map_err(refused)?;
+    }
+    Ok(key)
 }
 
 async fn create(
@@ -313,7 +356,7 @@ async fn create(
     )
     .bind(me.org_id)
     .bind(&new.url)
-    .bind(seal(me.org_id, new.token.clone())?)
+    .bind(seal(me.org_id, &[], &new.token, typed_key(&body)?)?)
     .bind(if new.kind == "local" { "" } else { new.path.as_str() })
     .bind(&new.folder)
     .bind(new.interval_minutes)
@@ -343,11 +386,7 @@ async fn replace(
         return Err(bad("The type of a repository cannot be changed"));
     }
     let branch = check(&pool, &me, &limits, &new).await?;
-    let sealed = if new.token.is_empty() {
-        old.token
-    } else {
-        seal(me.org_id, new.token.clone())?
-    };
+    let sealed = seal(me.org_id, &old.token, &new.token, typed_key(&body)?)?;
     let done = sqlx::query(
         "UPDATE git_sync SET url = $3, token = $4, path = $5, folder = $6, interval_minutes = $7, branch = $8,
              name = $9, spec = $10, generation = generation + 1,
@@ -413,10 +452,11 @@ async fn test(
     let tried = async {
         let new = reading(&body["spec"], typed_token(&body))?;
         let branch = check(&pool, &me, &limits, &new).await?;
-        let token = match (new.token.is_empty(), find(&pool, &me, &name).await) {
-            (true, Ok((_, old))) => old.token,
-            _ => seal(me.org_id, new.token.clone())?,
-        };
+        let kept = find(&pool, &me, &name)
+            .await
+            .map(|(_, old)| old.token)
+            .unwrap_or_default();
+        let token = seal(me.org_id, &kept, &new.token, typed_key(&body)?)?;
         let sync = Repository {
             id: 0,
             org_id: me.org_id,
@@ -434,6 +474,18 @@ async fn test(
         contents(&pool, &sync, &limits)
             .await
             .map_err(|_| bad("The repository was not read"))?;
+        let writes = body["spec"]["workflows"]
+            .as_array()
+            .is_some_and(|all| all.iter().any(|one| one == "write"));
+        if writes && sync.kind == "github" {
+            let token = super::token(&pool, &sync).await.map_err(refused)?;
+            if super::hosts::protected(&sync.url, &token, &sync.branch)
+                .await
+                .map_err(refused)?
+            {
+                return Err(bad(PROTECTED));
+            }
+        }
         Ok::<_, Error>(())
     };
     let answer = |success: bool, code: u16, errors: Value| json!({ "apiVersion": VERSION, "kind": "TestResults", "success": success, "code": code, "errors": errors });
@@ -441,7 +493,11 @@ async fn test(
         Ok(()) => answer(true, 200, json!([])),
         Err(error) => {
             let kind = body["spec"]["type"].as_str().unwrap_or("git");
-            let errors = json!([{ "type": "FieldValueInvalid", "field": format!("spec.{kind}.url"),
+            let field = match error.to_string() == PROTECTED {
+                true => "branch",
+                false => "url",
+            };
+            let errors = json!([{ "type": "FieldValueInvalid", "field": format!("spec.{kind}.{field}"),
                                   "detail": error.to_string() }]);
             answer(false, error.status().as_u16(), errors)
         }
@@ -523,6 +579,82 @@ struct Export {
     resources: Vec<Value>,
 }
 
+/// A folder's title as the name of its directory.
+fn directory_name(title: &str) -> String {
+    let kept = |c: char| {
+        if c.is_alphanumeric() || " -_".contains(c) {
+            c
+        } else {
+            '-'
+        }
+    };
+    title.chars().map(kept).collect::<String>().trim().to_owned()
+}
+
+/// Writes the metadata files of the folders a dashboard is in, so that they keep their uids, and
+/// answers with its directory and each folder on the way with its own.
+async fn folders_of(
+    pool: &PgPool,
+    me: &Session,
+    found: &Repository,
+    uid: &str,
+    message: &str,
+    branch: Option<&str>,
+    written: &mut HashSet<String>,
+) -> Result<(String, Vec<(String, String)>), String> {
+    let database = |_| "The database did not answer".to_owned();
+    // The outermost first, without the folder the repository itself reads into.
+    let chain: Vec<(String, String)> = sqlx::query_as(
+        "WITH RECURSIVE up AS (
+             SELECT f.*, 1 AS depth FROM dashboard d JOIN folder f ON f.id = d.folder_id
+                 WHERE d.org_id = $1 AND d.uid = $2
+             UNION ALL SELECT f.*, up.depth + 1 FROM folder f JOIN up ON f.id = up.parent_id WHERE up.depth < 20)
+         SELECT uid, title FROM up
+         WHERE uid NOT IN (SELECT coalesce(name, '') FROM git_sync WHERE org_id = $1) ORDER BY depth DESC",
+    )
+    .bind(me.org_id)
+    .bind(uid)
+    .fetch_all(pool)
+    .await
+    .map_err(database)?;
+    let (mut directory, mut passed) = (String::new(), Vec::new());
+    for (folder, title) in chain {
+        let mut name = directory_name(&title);
+        // Folders may share a title, or differ in what a directory cannot keep.
+        let siblings: Vec<String> = sqlx::query_scalar(
+            "SELECT other.title FROM folder f JOIN folder other ON other.org_id = f.org_id
+                 AND other.parent_id IS NOT DISTINCT FROM f.parent_id AND other.id <> f.id
+                 WHERE f.org_id = $1 AND f.uid = $2",
+        )
+        .bind(me.org_id)
+        .bind(&folder)
+        .fetch_all(pool)
+        .await
+        .map_err(database)?;
+        let lower = name.to_lowercase();
+        let taken = siblings
+            .iter()
+            .any(|other| directory_name(other).to_lowercase() == lower);
+        if name.is_empty() || taken {
+            name = format!("{name}-{folder}");
+        }
+        directory = format!("{directory}{name}");
+        if written.insert(folder.clone()) {
+            let file = match found.path.as_str() {
+                "" => format!("{directory}/{}", tree::METADATA),
+                below => format!("{below}/{directory}/{}", tree::METADATA),
+            };
+            let content = format!("{:#}\n", tree::resource(&folder, &title));
+            put_file(pool, found, &file, Some(&content), message, branch)
+                .await
+                .map_err(|error| error.to_string())?;
+        }
+        passed.push((folder, directory.clone()));
+        directory.push('/');
+    }
+    Ok((directory, passed))
+}
+
 /// Writes dashboards no repository holds into this one, all of them or the named ones.
 async fn export(
     pool: &PgPool,
@@ -550,10 +682,17 @@ async fn export(
     .await
     .map_err(database)?;
     // ponytail: one commit and one read of the repository each. Batch them when an export is slow.
+    let mut folders = HashSet::new();
     for uid in &uids {
+        let message = match asked.message.trim() {
+            "" => format!("Add dashboard {uid}"),
+            message => message.to_owned(),
+        };
+        let (directory, passed) = folders_of(pool, me, found, uid, &message, branch, &mut folders).await?;
         let push = Push {
             message: asked.message.clone(),
             branch: branch.map(str::to_owned),
+            directory,
         };
         let written = write(pool, me, found.id, uid, push)
             .await
@@ -571,6 +710,17 @@ async fn export(
             .execute(pool)
             .await
             .map_err(database)?;
+            for (folder, directory) in passed {
+                sqlx::query(
+                    "INSERT INTO git_sync_folder (sync_id, uid, path) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
+                )
+                .bind(found.id)
+                .bind(folder)
+                .bind(directory)
+                .execute(pool)
+                .await
+                .map_err(database)?;
+            }
         }
     }
     Ok(format!("Pushed {} dashboards", uids.len()))

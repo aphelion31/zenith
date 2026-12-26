@@ -84,6 +84,21 @@ swap(
   `name={${said('managed', 'Zenith-managed')}}`
 );
 
+// A page that loads shows the mark of the Orbit tools, styled by static/loader.css.
+const loader = 'public/app/core/components/PageLoader/PageLoader.tsx';
+swap(loader, "import { Box, LoadingPlaceholder } from '@grafana/ui';", "import { Box } from '@grafana/ui';");
+swap(
+  loader,
+  '<LoadingPlaceholder text={loadingText} />',
+  `<div className="orbit-loader orbit-loader-sm" role="status">
+        <div className="orbit-loader-badge">
+          <div className="orbit-loader-ring" />
+          <img src="static/zenith-mark.svg" alt="" width={16} height={16} className="orbit-loader-logo" />
+        </div>
+        <span className="orbit-loader-label">{loadingText}</span>
+      </div>`
+);
+
 // The device id library reports how it is used to its maker. Zenith never calls out.
 swap('public/app/core/services/backend_srv.ts', 'FingerprintJS.load()', 'FingerprintJS.load({ monitoring: false })');
 

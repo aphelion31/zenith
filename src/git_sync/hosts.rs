@@ -7,7 +7,7 @@
 use crate::data::egress::Outgoing as _;
 use std::{
     collections::BTreeMap,
-    path::{Component, Path, PathBuf},
+    path::{Path, PathBuf},
 };
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
@@ -129,7 +129,7 @@ pub(super) async fn branches(address: &str, token: &str) -> Result<Vec<String>, 
 /// Asks the host to call `url` at every push, and returns the id of the hook.
 pub(super) async fn add_hook(address: &str, token: &str, url: &str, secret: &str) -> Result<i64, String> {
     let api = Api::open(address, token).await?;
-    let hook = json!({ "name": "web", "active": true, "events": ["push"],
+    let hook = json!({ "name": "web", "active": true, "events": ["push", "pull_request"],
                        "config": { "url": url, "secret": secret, "content_type": "json" } });
     let made = api.ask(Method::POST, "hooks", Some(hook)).await?;
     made["id"]
@@ -144,6 +144,57 @@ pub(super) async fn remove_hook(address: &str, token: &str, id: i64) -> Result<(
         200..300 | 404 => Ok(()),
         status => Err(format!("The repository host answered {status}")),
     }
+}
+
+/// The files a pull request adds or changes, the first hundred.
+pub(super) async fn changed(address: &str, token: &str, number: i64) -> Result<Vec<String>, String> {
+    let api = Api::open(address, token).await?;
+    let found = api
+        .ask(Method::GET, &format!("pulls/{number}/files?per_page=100"), None)
+        .await?;
+    let found = found.as_array().ok_or("The repository host sent no list")?;
+    Ok(found
+        .iter()
+        .filter(|file| file["status"] != "removed")
+        .filter_map(|file| file["filename"].as_str().map(str::to_owned))
+        .collect())
+}
+
+/// The text of a file as it is at a commit.
+pub(super) async fn content(address: &str, token: &str, path: &str, commit: &str) -> Result<String, String> {
+    let api = Api::open(address, token).await?;
+    let contents = contents_of(path)?;
+    let found = api.ask(Method::GET, &format!("{contents}?ref={commit}"), None).await?;
+    let encoded: String = found["content"]
+        .as_str()
+        .unwrap_or_default()
+        .split_whitespace()
+        .collect();
+    let bytes = STANDARD
+        .decode(encoded)
+        .map_err(|_| "The repository host sent no file")?;
+    String::from_utf8(bytes).map_err(|_| "The file is not text".into())
+}
+
+/// Says something on a pull request.
+pub(super) async fn comment(address: &str, token: &str, number: i64, text: &str) -> Result<(), String> {
+    let api = Api::open(address, token).await?;
+    api.ask(
+        Method::POST,
+        &format!("issues/{number}/comments"),
+        Some(json!({ "body": text })),
+    )
+    .await?;
+    Ok(())
+}
+
+/// The address of a file below the repository, its parts escaped.
+fn contents_of(path: &str) -> Result<String, String> {
+    let mut file = Url::parse("http://path").map_err(|_| "Not an address")?;
+    file.path_segments_mut()
+        .map_err(|()| "Not an address")?
+        .extend(path.split('/'));
+    Ok(format!("contents{}", file.path()))
 }
 
 /// What one write is: the file, its new content and where it goes.
@@ -175,11 +226,7 @@ pub(super) async fn put(address: &str, token: &str, change: Change<'_>) -> Resul
         }
     }
     let target = branch.unwrap_or(change.base);
-    let mut file = Url::parse("http://path").map_err(|_| "Not an address")?;
-    file.path_segments_mut()
-        .map_err(|()| "Not an address")?
-        .extend(change.path.split('/'));
-    let contents = format!("contents{}", file.path());
+    let contents = contents_of(change.path)?;
     let found = api.send(Method::GET, &format!("{contents}?ref={target}"), None).await?;
     let mut body = json!({ "message": change.message, "branch": target });
     if let Some((name, email)) = change.author {
@@ -200,7 +247,11 @@ pub(super) async fn put(address: &str, token: &str, change: Change<'_>) -> Resul
     let Some(branch) = branch else {
         return Ok(None);
     };
-    let request = json!({ "title": change.message, "head": branch, "base": change.base });
+    open_pull(&api, branch, change.base, change.message).await
+}
+
+async fn open_pull(api: &Api, branch: &str, base: &str, title: &str) -> Result<Option<String>, String> {
+    let request = json!({ "title": title, "head": branch, "base": base });
     let opened = api.send(Method::POST, "pulls", Some(request)).await?;
     // The branch has its pull request already.
     if opened.status().as_u16() == 422 {
@@ -211,6 +262,17 @@ pub(super) async fn put(address: &str, token: &str, change: Change<'_>) -> Resul
     }
     let opened: Value = opened.json().await.map_err(|_| "The repository host sent no JSON")?;
     Ok(opened["html_url"].as_str().map(str::to_owned))
+}
+
+/// A pull request for a branch that was pushed over git itself.
+pub(super) async fn pull_request(
+    address: &str,
+    token: &str,
+    head: &str,
+    base: &str,
+    title: &str,
+) -> Result<Option<String>, String> {
+    open_pull(&Api::open(address, token).await?, head, base, title).await
 }
 
 /// A branch offered for merging on GitLab or Bitbucket.
@@ -285,11 +347,10 @@ pub(super) async fn bitbucket_request(change: Request<'_>) -> Result<Option<Stri
 }
 
 /// Only plain names, so that nothing outside the folder can be named.
+/// Rights are looked up by the text of a path, so it has one spelling only: no empty part, `.`
+/// or `..`, which a file system would read past.
 pub(super) fn inside(name: &str) -> bool {
-    !name.is_empty()
-        && Path::new(name)
-            .components()
-            .all(|part| matches!(part, Component::Normal(_)))
+    !name.split('/').any(|part| matches!(part, "" | "." | ".."))
 }
 
 /// A folder name below `repositories` in the provisioning folder, or a whole path inside one of
@@ -314,7 +375,7 @@ pub(super) async fn folder(pool: &PgPool, name: &str) -> Result<PathBuf, String>
     let root = platform::stored(pool, "paths.provisioning")
         .await
         .ok_or("paths.provisioning is not set")?;
-    if !inside(name) {
+    if !inside(name.strip_suffix('/').unwrap_or(name)) {
         return Err("That is not a folder name".into());
     }
     Ok(Path::new(&root).join("repositories").join(name))
@@ -367,6 +428,29 @@ pub(super) async fn write_folder(pool: &PgPool, name: &str, file: &str, content:
         None => std::fs::remove_file(&path),
     };
     written.map_err(|_| "The file cannot be written".into())
+}
+
+/// Whether GitHub refuses a direct push to the branch: a ruleset that asks for a pull request or
+/// closes it, or a protection rule that asks for reviews. Rules the token may not read do not count.
+pub(super) async fn protected(address: &str, token: &str, branch: &str) -> Result<bool, String> {
+    let api = Api::open(address, token).await?;
+    let rules = api
+        .ask(Method::GET, &format!("rules/branches/{branch}"), None)
+        .await
+        .unwrap_or_default();
+    let closed = rules.as_array().is_some_and(|rules| {
+        rules
+            .iter()
+            .any(|rule| matches!(rule["type"].as_str(), Some("pull_request" | "update")))
+    });
+    if closed {
+        return Ok(true);
+    }
+    let classic = api
+        .ask(Method::GET, &format!("branches/{branch}/protection"), None)
+        .await
+        .unwrap_or_default();
+    Ok(!classic["required_pull_request_reviews"].is_null())
 }
 
 /// The latest commits that touched one file, as (when, who, first line of the message).
