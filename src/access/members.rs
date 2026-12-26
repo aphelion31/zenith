@@ -39,21 +39,18 @@ pub fn router() -> Router<AppState> {
         .route("/api/admin/users/{id}/revoke-auth-token", post(sessions_elsewhere))
 }
 
-/// How long ago a person was last seen, such as `5d`, empty if never.
+/// How long ago a person was last seen, worded as upstream words it, such as `5 days`.
 macro_rules! seen_age {
     () => {
-        r#"coalesce(CASE
-               WHEN last_seen_at < now() - interval '1 year'
-                   THEN floor(extract(epoch FROM now() - last_seen_at) / 31536000) || 'y'
-               WHEN last_seen_at < now() - interval '30 days'
-                   THEN floor(extract(epoch FROM now() - last_seen_at) / 2592000) || 'M'
-               WHEN last_seen_at < now() - interval '1 day'
-                   THEN floor(extract(epoch FROM now() - last_seen_at) / 86400) || 'd'
-               WHEN last_seen_at < now() - interval '1 hour'
-                   THEN floor(extract(epoch FROM now() - last_seen_at) / 3600) || 'h'
-               WHEN last_seen_at < now() - interval '1 minute'
-                   THEN floor(extract(epoch FROM now() - last_seen_at) / 60) || 'm'
-               WHEN last_seen_at IS NOT NULL THEN '< 1m' END, '') AS "lastSeenAtAge""#
+        r#"coalesce((SELECT CASE
+               WHEN count = 0 THEN '< 1 minute'
+               ELSE count || ' ' || unit || CASE WHEN count > 1 THEN 's' ELSE '' END END
+             FROM (SELECT floor(minutes / size)::bigint AS count, unit
+                   FROM (SELECT extract(epoch FROM now() - last_seen_at) / 60 AS minutes) age,
+                        (VALUES (525600, 'year'), (43800, 'month'), (1440, 'day'), (60, 'hour'),
+                                (1, 'minute')) units (size, unit)
+                   WHERE minutes IS NOT NULL
+                   ORDER BY floor(minutes / size) = 0, size DESC LIMIT 1) largest), '') AS "lastSeenAtAge""#
     };
 }
 
