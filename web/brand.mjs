@@ -1,7 +1,9 @@
 // Purpose: Put Zenith's name where the interface's texts name the running product. Names of other
-// Grafana products and of the company stay, and so do keys.
+// Grafana products and of the company stay, and so do keys. Also takes out the mascot and the
+// advertisements, and lets the texts upstream left in English be translated.
 // Caller: web/build.sh <upstream source>. Dependencies: Node.
-// Side effects: Rewrites public/locales/*/grafana.json and the English texts inside `t()` calls.
+// Side effects: Rewrites public/locales/*/grafana.json, the English texts inside `t()` calls, the
+// mascot pictures and the files named below. Fails when upstream no longer has what is replaced.
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -20,12 +22,73 @@ for (const locale of readdirSync(locales)) {
 
 // English is not read from those files: each `t('key', 'text')` carries its own.
 const call = /(\bt\(\s*'[\w.-]+',\s*)('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")/g;
+const trans = /<Trans\b[\s\S]*?<\/Trans>/g;
 for (const root of ['public/app', 'packages/grafana-ui/src']) {
   for (const name of readdirSync(join(process.argv[2], root), { recursive: true })) {
     if (!/\.tsx?$/.test(name) || /\.test\./.test(name)) continue;
     const file = join(process.argv[2], root, name);
     const before = readFileSync(file, 'utf8');
-    const after = before.replace(call, (_, head, text) => head + text.replace(product, 'Zenith'));
+    const after = before
+      .replace(call, (_, head, text) => head + text.replace(product, 'Zenith'))
+      .replace(trans, (block) => block.replace(product, 'Zenith'));
     if (after !== before) writeFileSync(file, after);
+  }
+}
+
+// Exact replacements. A miss means upstream moved and the advertisement or English is back.
+const swap = (path, from, to) => {
+  const file = join(process.argv[2], path);
+  let text = readFileSync(file, 'utf8');
+  if (!text.includes(from)) throw new Error(`${path}: no ${from}`);
+  text = text.replaceAll(from, to);
+  if (to.includes("t('zenithBrand.") && !/import \{[^}]*\bt\b[^}]*\} from '@grafana\/i18n'/.test(text)) {
+    text = `import { t } from '@grafana/i18n';\n${text}`;
+  }
+  writeFileSync(file, text);
+};
+const said = (key, english) => `t('zenithBrand.${key}', '${english}')`;
+
+// Every advertisement for the paid editions asks this first.
+const gate = 'export function isOpenSourceBuildOrUnlicenced() {\n';
+swap('public/app/features/admin/EnterpriseAuthFeaturesCard.tsx', gate, `${gate}  return false;\n`);
+
+const header = 'public/app/features/datasources/components/DataSourcesListHeader.tsx';
+for (const [key, english] of [['sortAsc', 'Sort by A–Z'], ['sortDesc', 'Sort by Z–A']]) {
+  swap(header, `label: '${english}',`, `get label() { return ${said(key, english)}; },`);
+}
+swap(
+  'public/app/core/components/PageActionBar/PageActionBar.tsx',
+  "placeholder = 'Search by name or type',",
+  `placeholder = ${said('search', 'Search by name or type')},`
+);
+
+const columns = [['name', 'Name'], ['lastActive', 'Last active'], ['origin', 'Origin'], ['provisioned', 'Provisioned']];
+for (const [table, more] of [['UsersTable', [['belongsTo', 'Belongs to']]], ['OrgUsersTable', [['role', 'Role']]]]) {
+  const path = `public/app/features/admin/Users/${table}.tsx`;
+  for (const [key, english] of [...columns, ...more]) {
+    swap(path, `header: '${english}',`, `header: ${said(key, english)},`);
+  }
+  swap(path, "name={'Provisioned'}", `name={${said('provisioned', 'Provisioned')}}`);
+}
+
+// The menu entries of pages only Zenith has, which the server names in English.
+const cases = [['secrets', 'secrets', 'Secrets'], ['custom-kinds', 'customKinds', 'Custom kinds']]
+  .map(([id, key, english]) => `    case '${id}':\n      return ${said(key, english)};\n`)
+  .join('');
+const home = "    case 'home':\n      return t('nav.home.title', 'Home');\n";
+swap('public/app/core/utils/navBarItem-translations.ts', home, cases + home);
+
+swap(
+  'public/app/features/alerting/unified/rule-list/PaginatedGrafanaLoader.tsx',
+  'name="Grafana-managed"',
+  `name={${said('managed', 'Zenith-managed')}}`
+);
+
+// The mascot wears the upstream logo, so every picture of it becomes Zenith's mark.
+const mark = readFileSync(join(import.meta.dirname, '../static/zenith-mark.svg'), 'utf8')
+  .replace('<svg ', '<svg width="120" height="120" ');
+for (const root of ['public/img', 'packages/grafana-ui/src']) {
+  for (const name of readdirSync(join(process.argv[2], root), { recursive: true })) {
+    if (/grot[^/]*\.svg$/i.test(name)) writeFileSync(join(process.argv[2], root, name), mark);
   }
 }

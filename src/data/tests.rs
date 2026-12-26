@@ -405,6 +405,31 @@ async fn prometheus_heatmaps_stay_cumulative_for_the_frontend(pool: PgPool) {
     );
 }
 
+/// The shape of upstream's `range_infinity` and `range_nan` golden files.
+#[sqlx::test]
+async fn prometheus_infinity_and_nan_are_told_apart(pool: PgPool) {
+    let (url, _) = stub(
+        json!({ "status": "success", "data": { "resultType": "matrix", "result": [
+        { "metric": {}, "values": [[1641889530, "+Inf"], [1641889531, "NaN"], [1641889532, "-Inf"]] }
+    ] } }),
+    )
+    .await;
+    let uid = create(&pool, json!({ "name": "P", "type": "prometheus", "url": url })).await;
+    let (status, out) = query(
+        &pool,
+        json!([{ "refId": "A", "datasource": { "uid": uid }, "expr": "x" }]),
+    )
+    .await;
+    assert_eq!(status, 200, "{out}");
+    let data = &out["results"]["A"]["frames"][0]["data"];
+    assert_eq!(data["values"][1], json!([null, null, null]), "{out}");
+    assert_eq!(
+        data["entities"],
+        json!([null, { "Inf": [0], "NaN": [1], "NegInf": [2] }]),
+        "{out}"
+    );
+}
+
 #[sqlx::test]
 async fn loki_and_prometheus_resources_reach_their_api(pool: PgPool) {
     let (url, seen) = stub(json!({ "status": "success", "data": [] })).await;

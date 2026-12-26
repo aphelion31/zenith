@@ -599,6 +599,7 @@ pub(crate) async fn list(
             views.push(row.view(&key)?);
         }
     }
+    crate::boot::type_logos(&mut views);
     Ok(Json(Value::Array(views)))
 }
 
