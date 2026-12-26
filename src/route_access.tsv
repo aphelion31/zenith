@@ -395,3 +395,4 @@ PUT	/api/v1/provisioning/templates/{name}	editor
 GET	/api/v1/rules/deleted	editor
 GET	/api/v1/rules/history	member
 GET	/api/v1/rules/{uid}/versions	member
+GET	/apis/rules.alerting.grafana.app/v0alpha1/namespaces/{namespace}/{kind}/{uid}	member
