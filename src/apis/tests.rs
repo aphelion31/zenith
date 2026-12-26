@@ -260,6 +260,8 @@ async fn folders_are_resources_and_search_lists_them_with_dashboards(pool: PgPoo
     assert_eq!(parents["items"][1]["parent"], "outer");
     let access = ok(&pool, "GET", &format!("{base}/general/access"), Value::Null).await;
     assert_eq!(access["accessControl"]["folders:create"], true);
+    // The rule editor asks the folder before it shows its form.
+    assert_eq!(access["accessControl"]["alert.rules:write"], true);
     let counts = ok(&pool, "GET", &format!("{base}/outer/counts"), Value::Null).await;
     assert_eq!(counts["counts"][0]["count"], 1);
 
@@ -351,6 +353,24 @@ async fn every_page_finds_what_it_asks_for_on_the_side(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_playlist_is_made_read_changed_and_deleted_as_a_resource(pool: PgPool) {
+    let base = "/apis/playlist.grafana.app/v1/namespaces/default/playlists";
+    let mut spec = json!({ "title": "Wall", "interval": "5m",
+        "items": [{ "type": "dashboard_by_uid", "value": "a" }] });
+    let body = json!({ "metadata": { "generateName": "su" }, "spec": spec });
+    let made = ok(&pool, "POST", base, body).await;
+    let one = format!("{base}/{}", made["metadata"]["name"].as_str().unwrap());
+    spec["title"] = json!("Hall");
+    ok(&pool, "PUT", &one, json!({ "spec": spec })).await;
+    let all = ok(&pool, "GET", base, Value::Null).await;
+    assert_eq!(all["items"][0]["spec"], spec, "{all}");
+    let elsewhere = base.replace("/default/", "/org-9/");
+    assert_eq!(call(&pool, "GET", &elsewhere, ME, None).await.0, 403);
+    ok(&pool, "DELETE", &one, Value::Null).await;
+    assert_eq!(call(&pool, "GET", &one, ME, None).await.0, 404);
+}
+
+#[sqlx::test]
 async fn a_team_folder_is_made_found_and_given_away(pool: PgPool) {
     let mut teams = Vec::new();
     for name in ["web", "ops"] {
@@ -387,4 +407,17 @@ async fn a_team_folder_is_made_found_and_given_away(pool: PgPool) {
     assert_eq!(now["metadata"].get("ownerReferences"), None, "{now}");
     let hits = call(&pool, "GET", &found(&teams[1]), ME, None).await.1;
     assert_eq!(hits["hits"], json!([]));
+}
+
+#[sqlx::test]
+async fn a_viewer_is_not_told_they_may_write_rules(pool: PgPool) {
+    let folders = "/apis/folder.grafana.app/v1beta1/namespaces/default/folders";
+    let made = ok(&pool, "POST", folders, json!({ "spec": { "title": "Read" } })).await;
+    let access = format!("{folders}/{}/access", made["metadata"]["name"].as_str().unwrap());
+    let (status, found) = call(&pool, "GET", &access, Some("user"), None).await;
+    assert_eq!(status, 200, "{found}");
+    assert_eq!(found["accessControl"]["alert.rules:read"], true, "{found}");
+    for action in ["alert.rules:create", "alert.rules:write", "alert.rules:delete"] {
+        assert_eq!(found["accessControl"].get(action), None, "{action}: {found}");
+    }
 }

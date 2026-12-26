@@ -358,6 +358,8 @@ pub(super) async fn dispatch(
             .parse()
             .map_err(|_| "The token is not valid")?;
         request.headers_mut().insert(reqwest::header::AUTHORIZATION, bearer);
+        // The list also takes off what was just added.
+        egress::clean(&mut request);
     }
     // Last, so that everything signed above still names the real host.
     rename_host(source, &mut request)?;

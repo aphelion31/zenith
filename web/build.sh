@@ -22,11 +22,11 @@ git -C "$src" apply --verbose "$here"/patches/*.patch
 # The Indonesian of our own pages, English being written where each text is used.
 node -e '
 const fs = require("fs");
-const [ours, theirs] = process.argv.slice(1).map((file) => JSON.parse(fs.readFileSync(file, "utf8")));
-fs.writeFileSync(process.argv[2], JSON.stringify({ ...theirs, ...ours }, null, 2) + "\n");
-' "$here/locales/id-ID.json" "$src/public/locales/id-ID/grafana.json"
+const [ours, theirs, more] = process.argv.slice(1).map((file) => JSON.parse(fs.readFileSync(file, "utf8")));
+fs.writeFileSync(process.argv[2], JSON.stringify({ ...theirs, ...ours, ...more }, null, 2) + "\n");
+' "$here/locales/id-ID.json" "$src/public/locales/id-ID/grafana.json" "$here/locales/id-ID-upstream.json"
 # Zenith's mark wherever the interface draws the product's.
-for icon in grafana_icon grafana_mask_icon grafana_mask_icon_white; do
+for icon in grafana_icon grafana_mask_icon grafana_mask_icon_white icons/mono/grafana; do
   cp "$here/../static/zenith-mark.svg" "$src/public/img/$icon.svg"
 done
 rsvg-convert -w 32 -h 32 "$here/../static/zenith-mark.svg" -o "$src/public/img/fav32.png"
@@ -82,9 +82,12 @@ for (const root of [path.join(src, 'public/app/plugins/panel'), path.join(src, '
         // frontend only looks the strategy up for a plugin that names a version.
         plugin.loadingStrategy = 'script';
         if (!plugin.info.version || plugin.info.version.startsWith('%')) plugin.info.version = require(path.join(src, 'package.json')).version;
-        for (const [size, logo] of Object.entries(plugin.info?.logos ?? {})) {
-          if (logo) plugin.info.logos[size] = `${plugin.baseUrl}/${logo}`;
-        }
+      } else {
+        plugin.baseUrl = `public/app/plugins/panel/${name}`;
+      }
+      // A logo is named relative to its plugin.
+      for (const [size, logo] of Object.entries(plugin.info?.logos ?? {})) {
+        if (logo) plugin.info.logos[size] = `${plugin.baseUrl}/${logo}`;
       }
       plugins.set(plugin.id, plugin);
     }

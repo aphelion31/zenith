@@ -205,7 +205,7 @@ pub fn mail(start: SystemTime, sent: bool) {
 
 /// Follows the share that a sampling server names.
 async fn follow_sampling(url: String, share: Arc<AtomicU64>) {
-    let client = reqwest::Client::new();
+    let client = no_redirects();
     let mut every = tokio::time::interval(Duration::from_secs(60));
     loop {
         every.tick().await;
@@ -228,6 +228,14 @@ async fn follow_sampling(url: String, share: Arc<AtomicU64>) {
             Err(error) => tracing::warn!(%error, "the sampling server did not answer"),
         }
     }
+}
+
+/// A redirect would lead to a host the deny list was never asked about.
+fn no_redirects() -> reqwest::Client {
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .build();
+    client.expect("a client without redirects builds")
 }
 
 /// What the server holds, counted now and then for the metrics.
@@ -659,7 +667,7 @@ fn span(
 /// Hands spans to the collector or the file in batches.
 // ponytail: spans still queued at shutdown are lost, flush them if that ever matters.
 async fn export(sink: Sink, mut spans: mpsc::Receiver<Value>) {
-    let client = reqwest::Client::new();
+    let client = no_redirects();
     let mut batch = Vec::new();
     let mut tick = tokio::time::interval(FLUSH);
     loop {

@@ -16,8 +16,10 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest as _, Sha256};
 use sqlx::PgPool;
 
+mod alert_rules;
 mod folders;
 mod notifications;
+mod playlists;
 mod search;
 mod shell;
 mod status;
@@ -39,7 +41,7 @@ type Group = (
     &'static [(&'static str, &'static str, &'static str)],
 );
 
-const GROUPS: [Group; 6] = [
+const GROUPS: [Group; 7] = [
     (
         "dashboard.grafana.app",
         &["v1", "v2"],
@@ -57,6 +59,11 @@ const GROUPS: [Group; 6] = [
         &[("user-storage", "user-storage", "UserStorage")],
     ),
     ("iam.grafana.app", &["v0alpha1"], &[("display", "display", "Display")]),
+    (
+        "playlist.grafana.app",
+        &["v1"],
+        &[("playlists", "playlist", "Playlist")],
+    ),
     (
         "notifications.alerting.grafana.app",
         &["v1beta1"],
@@ -77,6 +84,10 @@ const BAD: Error = Error::new(StatusCode::BAD_REQUEST, "The request is not one t
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/apis", get(groups))
+        .route(
+            "/apis/rules.alerting.grafana.app/v0alpha1/namespaces/{namespace}/{kind}/{uid}",
+            get(alert_rules::rule),
+        )
         .route("/apis/{group}", get(group))
         .route("/apis/{group}/", get(group))
         .route("/ofrep/v1/evaluate/flags", post(shell::flags))
@@ -169,6 +180,7 @@ pub fn router() -> Router<AppState> {
             get(display),
         )
         .merge(notifications::router())
+        .merge(playlists::router())
         .layer(axum::middleware::map_response(status::refusals))
 }
 
