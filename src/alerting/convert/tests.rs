@@ -538,3 +538,48 @@ async fn a_staged_import_is_shown_and_reverted(pool: PgPool) {
             .unwrap();
     assert_eq!(left, 0);
 }
+
+#[sqlx::test]
+async fn a_revert_that_cannot_finish_changes_nothing(pool: PgPool) {
+    const CONFIG: &str = "/api/alertmanager/grafana/config/api/v1/alerts";
+    let headers = [
+        ("content-type", "application/json"),
+        ("x-grafana-alerting-config-identifier", "old"),
+    ];
+    let file = json!({
+        "alertmanager_config": "route: { receiver: hook }\nreceivers: [{ name: spare, webhook_configs: [{ url: 'http://x.test' }] }, { name: hook, webhook_configs: [{ url: 'http://x.test' }] }]\ntime_intervals: [{ name: nights, time_intervals: [] }]\ninhibit_rules: [{ source_matchers: ['a=b'], target_matchers: ['c=d'] }]\n",
+        "template_files": { "greeting": "{{ define \"g\" }}hi{{ end }}" },
+    });
+    let path = "/api/convert/api/v1/alerts";
+    let (status, reply) = send(&pool, "POST", path, &headers, &file.to_string()).await;
+    assert_eq!(status, 202, "{reply}");
+    let new = json!({ "name": "Test", "uid": "x", "type": "testdata" });
+    assert_eq!(call(&pool, "POST", "/api/datasources", ADMIN, Some(new)).await.0, 200);
+    let folder = json!({ "uid": "infra", "title": "Infra" });
+    assert_eq!(call(&pool, "POST", "/api/folders", ADMIN, Some(folder)).await.0, 200);
+    let before = call(&pool, "GET", CONFIG, ADMIN, None).await.1;
+    for (uid, settings) in [
+        ("by-name", json!({ "receiver": "hook" })),
+        (
+            "by-time",
+            json!({ "receiver": "grafana-default-email", "mute_time_intervals": ["nights"] }),
+        ),
+    ] {
+        let rule = json!({ "uid": uid, "title": uid, "folderUID": "infra", "ruleGroup": "g", "condition": "A",
+            "data": [{ "refId": "A", "datasourceUid": "x" }], "notification_settings": settings });
+        let (status, reply) = call(&pool, "POST", "/api/v1/provisioning/alert-rules", ADMIN, Some(rule)).await;
+        assert_eq!(status, 201, "{reply}");
+        let (status, reply) = send(&pool, "DELETE", path, &headers, "").await;
+        assert_eq!(status, 409, "{reply}");
+        assert_eq!(call(&pool, "GET", CONFIG, ADMIN, None).await.1, before);
+        let rules: i64 = sqlx::query_scalar("SELECT count(*) FROM inhibition_rule")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(rules, 1);
+        let rule = format!("/api/v1/provisioning/alert-rules/{uid}");
+        assert_eq!(call(&pool, "DELETE", &rule, ADMIN, None).await.0, 204);
+    }
+    let (status, reply) = send(&pool, "DELETE", path, &headers, "").await;
+    assert_eq!(status, 202, "{reply}");
+}
