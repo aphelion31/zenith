@@ -135,8 +135,8 @@ fn spec_of(kept: &Kept, found: &Repository) -> Value {
 fn reading(spec: &Value, token: &str) -> Result<New, Error> {
     let text = |value: &Value| value.as_str().unwrap_or_default().trim().to_owned();
     let kind = text(&spec["type"]);
-    if !["git", "github", "local"].contains(&kind.as_str()) {
-        return Err(bad("A repository is git, github or local"));
+    if !["git", "github", "gitlab", "bitbucket", "local"].contains(&kind.as_str()) {
+        return Err(bad("A repository is git, github, gitlab, bitbucket or local"));
     }
     let at = &spec[kind.as_str()];
     let seconds = spec["sync"]["intervalSeconds"].as_i64().unwrap_or(0);
@@ -640,7 +640,7 @@ async fn settings(me: Session, State(pool): State<PgPool>, Path(namespace): Path
     let split = |list: &str| -> Vec<String> { list.split(['|', ',']).map(|one| one.trim().to_owned()).collect() };
     let types: Vec<String> = split(&limits.types)
         .into_iter()
-        .filter(|kind| ["git", "github", "local"].contains(&kind.as_str()))
+        .filter(|kind| ["git", "github", "gitlab", "bitbucket", "local"].contains(&kind.as_str()))
         .collect();
     Ok(Json(json!({
         "apiVersion": VERSION,
