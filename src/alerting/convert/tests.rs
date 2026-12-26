@@ -410,7 +410,7 @@ templates: ["*.tmpl"]
         .iter()
         .find(|p| p["type"] == "webhook")
         .unwrap();
-    assert_eq!(hook["settings"]["http_config"]["oauth2"]["client_id"], "id", "{found}");
+    assert_eq!(hook["settings"]["oauth2"]["client_id"], "id", "{found}");
     assert!(!found.to_string().contains("s3cret"));
     let tree = call(&pool, "GET", "/api/v1/provisioning/policies", ADMIN, None).await.1;
     assert_eq!(tree["routes"][0]["receiver"], "empty", "{tree}");
