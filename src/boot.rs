@@ -695,11 +695,13 @@ pub(crate) async fn bootdata(me: Session, State(pool): State<PgPool>) -> Result<
     let language = language.filter(|tag| tag != "detect").unwrap_or_else(|| "en-US".into());
     let theme = setting("theme", "dark");
     let locale = setting("language", &language);
+    let configured = std::env::var("ZENITH_BASE_PATH").unwrap_or_default();
+    let avatar = format!("{}/static/user-avatar.svg", base_path(&configured));
     let user = json!({"isSignedIn":true,"id":me.account_id,"uid":me.account_id.to_string(),"externalUserId":"",
         "login":me.email,"email":me.email,"name":me.name,"orgId":me.org_id,"orgName":org_name,"orgCount":orgs.len(),
         "orgRole":me.org_role,"isGrafanaAdmin":me.is_admin,"theme":theme,"lightTheme":theme == "light",
         "timezone":setting("timezone","browser"),"weekStart":setting("weekStart","monday"),
-        "language":locale,"locale":locale,"gravatarUrl":"","permissions":permissions,"analytics":{},"authenticatedBy":"Orbit"});
+        "language":locale,"locale":locale,"gravatarUrl":avatar,"permissions":permissions,"analytics":{},"authenticatedBy":"Orbit"});
     let settings = settings(&pool, &me, &key).await?;
     let prefix = settings["appSubUrl"].as_str().unwrap_or_default();
     let nav = navigation(prefix, &me.org_role, me.is_admin, &me.name, org_name);
@@ -870,6 +872,12 @@ mod tests {
         let (status, boot) = call(&pool, "GET", "/bootdata", Some("user"), None).await;
         assert_eq!(status, 200);
         assert_eq!(boot["user"]["isSignedIn"], true);
+        assert!(
+            boot["user"]["gravatarUrl"]
+                .as_str()
+                .unwrap()
+                .ends_with("/static/user-avatar.svg")
+        );
         assert_eq!(boot["user"]["orgRole"], "Viewer");
         let may = &boot["user"]["permissions"];
         assert_eq!(may["dashboards:read"], true);
@@ -952,6 +960,88 @@ mod tests {
         let boot = call(&pool, "GET", "/bootdata", Some("user"), None).await.1;
         assert_eq!(boot["user"]["language"], "id-ID");
         assert_eq!(boot["user"]["permissions"]["datasources:write"], true);
+    }
+
+    #[sqlx::test]
+    async fn boot_user_matches_recorded_types_and_role_permissions(pool: PgPool) {
+        for (who, role, fixture, extras, omitted) in [
+            (
+                "user",
+                "Viewer",
+                include_str!("../tests/grafana-fixtures/recorded/viewer.json"),
+                &["dashboards:read"][..],
+                &[][..],
+            ),
+            (
+                "user",
+                "Editor",
+                include_str!("../tests/grafana-fixtures/recorded/editor.json"),
+                &[
+                    "dashboards:delete",
+                    "dashboards:read",
+                    "dashboards:write",
+                    "folders:delete",
+                    "folders:write",
+                ][..],
+                &[][..],
+            ),
+            (
+                "user",
+                "Admin",
+                include_str!("../tests/grafana-fixtures/recorded/org-admin.json"),
+                &[][..],
+                &[][..],
+            ),
+            (
+                "superadmin",
+                "Admin",
+                include_str!("../tests/grafana-fixtures/recorded/server-admin.json"),
+                &[][..],
+                &[
+                    "ldap.config:reload",
+                    "ldap.status:read",
+                    "ldap.user:read",
+                    "ldap.user:sync",
+                    "migrationassistant:migrate",
+                    "plugins:install",
+                    "support.bundles:create",
+                    "support.bundles:delete",
+                    "support.bundles:read",
+                ][..],
+            ),
+        ] {
+            sqlx::query(
+                "UPDATE org_member SET role = $1 WHERE account_id = (SELECT id FROM account WHERE NOT is_admin)",
+            )
+            .bind(role)
+            .execute(&pool)
+            .await
+            .unwrap();
+            let actual = call(&pool, "GET", "/bootdata", Some(who), None).await.1;
+            let reference: Value = serde_json::from_str(fixture).unwrap();
+            for (key, expected) in reference["user"].as_object().unwrap() {
+                let value = actual["user"]
+                    .get(key)
+                    .unwrap_or_else(|| panic!("missing {role} user field {key}"));
+                assert_eq!(
+                    std::mem::discriminant(value),
+                    std::mem::discriminant(expected),
+                    "{role} user {key}"
+                );
+            }
+            let mut permissions = reference["user"]["permissions"].clone();
+            for action in extras {
+                permissions[*action] = true.into();
+            }
+            for action in omitted {
+                permissions.as_object_mut().unwrap().remove(*action);
+            }
+            assert_eq!(actual["user"]["permissions"], permissions, "{who} {role}");
+            assert_eq!(actual["user"]["orgRole"], role);
+            assert_eq!(actual["user"]["isGrafanaAdmin"], who == "superadmin");
+            assert!(actual["user"]["orgCount"].as_u64().unwrap() > 0);
+            assert!(!actual["user"]["theme"].as_str().unwrap().is_empty());
+        }
     }
 
     #[test]
