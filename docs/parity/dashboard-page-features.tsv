@@ -19,7 +19,7 @@ create	move and resize a panel	done
 create	copy a panel to the same or another dashboard	todo	
 create	group, move and remove several panels at once	todo	
 create	take back and redo changes	todo	versions can be restored, single changes cannot
-create	contents list to jump to a panel	todo	
+create	contents list to jump to a panel	done	tests: tests/ui-compare/flows.mjs 'jump to a panel from the content outline'
 create	variables and filters of one row or tab	todo	
 links	links of a dashboard, to addresses and by tag	done	
 links	links of a panel	done	
@@ -90,7 +90,7 @@ variables	$__theme, $__namespace, $__rate_interval_ms	todo	$__theme is missing, 
 variables	$__dashboard, $__org, $__user, $__from, $__to with formats	done	
 variables	$__timezone and $__url_time_range	done	
 variables	shared variables, by folder and everywhere	done	
-variables	find equal variables of several dashboards and share them	todo	one variable at a time can be shared
+variables	find equal variables of several dashboards and share them	n/a	no interface upstream: the grafana.dashboardVariablesMigration toggle has no reader under public/app, only generated flag types
 variables	where a variable is used	done	tests: ui::variables::tests::the_places_that_use_a_variable_are_found
 variables	change variables from a link	done	
 queries	saved queries: save, find, use, variables in them	done	

@@ -25,7 +25,7 @@ async function until(check, what) {
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 
 // A dashboard of its own for each flow, so that one flow does not see what another changed.
-async function board(page, uid, panel) {
+async function board(page, uid, panel, extra) {
   await json(page, '/api/dashboards/db', { method: 'POST', data: { overwrite: true, dashboard: {
     uid, title: uid, schemaVersion: 39, timezone: 'utc',
     time: { from: '2024-01-01T00:00:00Z', to: '2024-01-01T01:00:00Z' },
@@ -34,6 +34,7 @@ async function board(page, uid, panel) {
       targets: [{ refId: 'A', scenarioId: 'csv_content',
         csvContent: 'time,low,high\n2024-01-01T00:00:00Z,1,8\n2024-01-01T00:30:00Z,2,9' }],
       ...panel }],
+    ...extra,
   } } });
   await page.goto(`/d/${uid}`);
 }
@@ -45,7 +46,112 @@ async function save(page) {
   await page.getByRole('dialog').getByRole('button', { name: /^Save$/ }).click();
 }
 
+const panels = (page) => page.locator('[data-testid^="data-testid Panel header"]');
+
+async function counts(page, wanted) {
+  await until(async () => (await panels(page).count()) === wanted, `${wanted} panels`);
+}
+
+// Copies the only panel with the keyboard shortcut of the panel under the pointer.
+async function duplicate(page, uid) {
+  await board(page, uid, {});
+  await page.getByTestId('data-testid Edit dashboard button').click();
+  await panels(page).first().hover();
+  await page.keyboard.press('p');
+  await page.keyboard.press('d');
+  await counts(page, 2);
+}
+
+const header = (page, title) => page.getByTestId(`data-testid Panel header ${title}`);
+const note = (id, title, y, content = title) =>
+  ({ id, title, type: 'text', gridPos: { h: 6, w: 12, x: 0, y }, options: { content, mode: 'markdown' } });
+const rowOf = (id, title, y) => ({ id, title, type: 'row', collapsed: false, panels: [], gridPos: { h: 1, w: 24, x: 0, y } });
+
+async function edit(page) {
+  await page.getByTestId('data-testid Edit dashboard button').click();
+}
+
+async function drag(page, from, to) {
+  const a = await from.boundingBox();
+  const b = await to.boundingBox();
+  await page.mouse.move(a.x + a.width / 2, a.y + Math.min(a.height / 2, 12));
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 20 });
+  await page.mouse.up();
+}
+
+// A dashboard with one row that carries its own variable and annotation query.
+async function sectioned(page, uid) {
+  const name = uid;
+  const path = '/apis/dashboard.grafana.app/v2/namespaces/default/dashboards';
+  await page.request.delete(`${path}/${name}`);
+  const series = { kind: 'Panel', spec: { id: 1, title: 'In the row', description: '', links: [],
+    data: { kind: 'QueryGroup', spec: { transformations: [], queryOptions: {}, queries: [{ kind: 'PanelQuery', spec: {
+      refId: 'A', hidden: false, query: { kind: 'DataQuery', group: 'grafana-testdata-datasource', version: 'v0',
+        datasource: { name: 'compare-testdata' }, spec: { scenarioId: 'random_walk', alias: '${colour}' } } } }] } },
+    vizConfig: { kind: 'VizConfig', group: 'timeseries', version: '', spec: { options: {}, fieldConfig: { defaults: {}, overrides: [] } } } } };
+  await json(page, path, { method: 'POST', data: { apiVersion: 'dashboard.grafana.app/v2', kind: 'Dashboard',
+    metadata: { name }, spec: { title: name, tags: [], links: [], annotations: [], variables: [], cursorSync: 'Off',
+      liveNow: false, preload: false, elements: { one: series },
+      timeSettings: { timezone: 'utc', from: '2024-01-01T00:00:00Z', to: '2024-01-01T01:00:00Z', autoRefresh: '',
+        autoRefreshIntervals: ['5s'], hideTimepicker: false, fiscalYearStartMonth: 0 },
+      layout: { kind: 'RowsLayout', spec: { rows: [{ kind: 'RowsLayoutRow', spec: { title: 'Painted', collapse: false,
+        variables: [{ kind: 'CustomVariable', spec: { name: 'colour', query: 'teal', current: { text: 'teal', value: 'teal' },
+          options: [], multi: false, includeAll: false, hide: 'dontHide', skipUrlSync: false, allowCustomValue: true } }],
+        annotations: [{ kind: 'AnnotationQuery', spec: { name: 'row marks', enable: true, hide: false, iconColor: 'red',
+          query: { kind: 'DataQuery', group: 'grafana-testdata-datasource', version: 'v0',
+            datasource: { name: 'compare-testdata' }, spec: { scenarioId: 'annotations', lines: 4 } } } }],
+        layout: { kind: 'GridLayout', spec: { items: [{ kind: 'GridLayoutItem', spec: { x: 0, y: 0, width: 24, height: 8,
+          element: { kind: 'ElementReference', name: 'one' } } }] } } } }] } } } } });
+  await page.goto(`/d/${name}`);
+}
+
 const flows = {
+  async 'open the panel editor'(page) {
+    await board(page, 'flow-editor', {});
+    await header(page, 'Two series').hover();
+    await page.keyboard.press('e');
+    await page.getByTestId('data-testid toggle-viz-picker').waitFor({ timeout: 60000 });
+  },
+  async 'copy a panel and save'(page) {
+    await duplicate(page, 'flow-copy');
+    await save(page);
+    await until(async () => (await stored(page, 'flow-copy')).panels.length === 2, 'two stored panels');
+  },
+  async 'take back and redo a change'(page) {
+    await duplicate(page, 'flow-undo');
+    await page.getByTestId('data-testid dashboard undo button').click();
+    await counts(page, 1);
+    await page.getByTestId('data-testid dashboard redo button').click();
+    await counts(page, 2);
+  },
+  async 'jump to a panel from the content outline'(page) {
+    const place = (id, title, y) => ({ id, title, type: 'text', gridPos: { h: 10, w: 24, x: 0, y }, options: { content: title } });
+    await board(page, 'flow-outline', {}, { panels: [place(1, 'First panel', 0), place(2, 'Middle panel', 40), place(3, 'Last panel', 80)] });
+    await page.getByRole('button', { name: /Content outline|^Outline$/ }).first().click();
+    await page.getByText('Last panel', { exact: true }).first().click();
+    const last = page.getByTestId('data-testid Panel header Last panel');
+    await until(async () => {
+      const at = await last.boundingBox().catch(() => null);
+      return at !== null && at.y >= 0 && at.y < 900;
+    }, 'the last panel in view');
+  },
+  async 'use a variable in a transformation'(page) {
+    await board(page, 'flow-transform',
+      { type: 'table', transformations: [{ id: 'filterFieldsByName', options: { include: { pattern: '^$series$' } } }] },
+      { templating: { list: [{ name: 'series', type: 'custom', query: 'low,high', current: { text: 'low', value: 'low' } }] } });
+    await page.getByRole('columnheader', { name: 'low' }).waitFor();
+    if (await page.getByRole('columnheader', { name: 'high' }).count()) throw new Error('the other column is still shown');
+  },
+  async 'pan the time range on a panel'(page) {
+    await board(page, 'flow-pan', {});
+    const axis = await page.locator('.u-axis').first().boundingBox();
+    await page.mouse.move(axis.x + axis.width * 0.5, axis.y + axis.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(axis.x + axis.width * 0.25, axis.y + axis.height / 2, { steps: 10 });
+    await page.mouse.up();
+    await page.waitForURL(/from=2024-01-01T00(%3A|:)1/);
+  },
   async 'isolate a series from the legend'(page) {
     await board(page, 'flow-isolate', {});
     const item = (name) => page.getByTestId(`data-testid VizLegend series ${name}`);
@@ -158,6 +264,99 @@ const flows = {
     await until(async () => (await json(page, '/api/access-control/folders/compare-folder'))
       .some((entry) => entry.team === 'Flow team'), 'the team permission');
   },
+  async 'use a variable of one row'(page) {
+    await sectioned(page, 'flow-row-variable');
+    await page.getByText('teal', { exact: true }).first().waitFor();
+  },
+  async 'show the annotations of one row'(page) {
+    await sectioned(page, 'flow-row-annotation');
+    await page.getByTestId('data-testid annotation-marker').first().waitFor();
+  },
+  async 'move a panel between rows'(page) {
+    await board(page, 'flow-move', {}, { panels: [rowOf(1, 'Upper row', 0), note(2, 'Traveller', 1),
+      rowOf(3, 'Lower row', 7), note(4, 'Resident', 8)] });
+    await edit(page);
+    await drag(page, header(page, 'Traveller'), header(page, 'Resident'));
+    await save(page);
+    await page.reload();
+    await header(page, 'Traveller').waitFor();
+    const lower = await page.getByText('Lower row', { exact: true }).first().boundingBox();
+    const moved = await header(page, 'Traveller').boundingBox();
+    if (moved.y <= lower.y) throw new Error('the panel is still above the lower row');
+  },
+  async 'select two panels and remove them'(page) {
+    await board(page, 'flow-remove', {}, { panels: [note(1, 'Going', 0), note(2, 'Gone', 6), note(3, 'Staying', 12)] });
+    await edit(page);
+    await header(page, 'Going').click();
+    await header(page, 'Gone').click({ modifiers: ['Shift'] });
+    await page.getByTestId('data-testid EditPaneHeader delete panel').click();
+    const confirm = page.getByTestId('data-testid Confirm Modal Danger Button');
+    if (await confirm.isVisible().catch(() => false)) await confirm.click();
+    await counts(page, 1);
+    await header(page, 'Staying').waitFor();
+  },
+  async 'copy a panel to another dashboard'(page) {
+    await board(page, 'flow-paste-to', {}, { panels: [note(1, 'Already here', 0)] });
+    await board(page, 'flow-paste-from', {}, { panels: [note(1, 'Carried over', 0)] });
+    await edit(page);
+    await header(page, 'Carried over').hover();
+    await page.keyboard.press('p');
+    await page.keyboard.press('c');
+    await page.goto('/d/flow-paste-to');
+    await edit(page);
+    await page.keyboard.press('p');
+    await page.keyboard.press('v');
+    await header(page, 'Carried over').waitFor();
+    await counts(page, 2);
+  },
+  async 'write the built-in variables'(page) {
+    await board(page, 'flow-builtin', {}, { panels: [note(1, 'Built in', 0, 'mode ${__theme.colors.mode} ns ${__namespace}')] });
+    await page.getByText(/mode (light|dark) ns default/).waitFor();
+    const answer = await json(page, '/api/ds/query', { method: 'POST', data: { from: 'now-1h', to: 'now', queries: [{
+      refId: 'A', datasource: { type: 'prometheus', uid: 'compare-prometheus' }, instant: true,
+      expr: 'vector($__rate_interval_ms)', intervalMs: 15000, maxDataPoints: 500 }] } });
+    const [value] = answer.results.A.frames[0].data.values[1];
+    if (value !== 60000) throw new Error(`the rate interval is ${value} ms`);
+  },
+  async 'filter a dashboard source'(page) {
+    await board(page, 'flow-shared-filter', {}, {
+      templating: { list: [{ name: 'filters', type: 'adhoc', datasource: { type: 'datasource', uid: '-- Dashboard --' },
+        filters: [{ key: 'host', operator: '=', value: 'beta' }] }] },
+      panels: [
+        { id: 1, title: 'Source', type: 'table', gridPos: { h: 8, w: 12, x: 0, y: 0 },
+          datasource: { type: 'testdata', uid: 'compare-testdata' },
+          targets: [{ refId: 'A', scenarioId: 'csv_content', csvContent: 'host,value\nalpha,1\nbeta,2' }] },
+        { id: 2, title: 'Reader', type: 'table', gridPos: { h: 8, w: 12, x: 12, y: 0 },
+          datasource: { type: 'datasource', uid: '-- Dashboard --' },
+          targets: [{ refId: 'A', panelId: 1, adHocFiltersEnabled: true }] },
+      ] });
+    const reader = page.locator('[data-viz-panel-key="panel-2"]');
+    await reader.getByText('beta', { exact: true }).waitFor();
+    await until(async () => (await reader.getByText('alpha', { exact: true }).count()) === 0, 'the other host gone');
+  },
+  async 'fan a panel out by series'(page) {
+    const only = (refId, name) => ({ refId, scenarioId: 'csv_content',
+      csvContent: `time,${name}\n2024-01-01T00:00:00Z,1\n2024-01-01T00:30:00Z,2` });
+    await board(page, 'flow-fanout', { targets: [only('A', 'low'), only('B', 'high')] });
+    await header(page, 'Two series').hover();
+    await page.keyboard.press('v');
+    await page.getByRole('radio', { name: 'By series' }).check({ force: true });
+    await until(async () => (await page.locator('.u-wrap').count()) >= 2, 'one chart for each series');
+  },
+  async 'filter from the tooltip of a data point'(page) {
+    await board(page, 'flow-point', { datasource: { type: 'prometheus', uid: 'compare-prometheus' },
+      fieldConfig: { defaults: { filterable: true }, overrides: [] },
+      targets: [{ refId: 'A', expr: 'up', range: true }] }, { time: { from: 'now-5m', to: 'now' },
+      templating: { list: [{ name: 'filters', type: 'adhoc', enableGroupBy: true,
+        filters: [{ key: 'job', operator: 'groupBy', value: '' }],
+        datasource: { type: 'prometheus', uid: 'compare-prometheus' } }] } });
+    const plot = page.locator('.u-over').first();
+    const area = await plot.boundingBox();
+    await plot.click({ position: { x: area.width - 8, y: area.height / 2 } });
+    await page.getByTestId('data-testid viz-tooltip-footer-apply-filters-button').click();
+    // The point's own value becomes a filter of the dashboard, which every panel on the source reads.
+    await page.waitForURL(/var-filters=[^&]*job(%7C|\|)(%3D|=)(%7C|\|)/);
+  },
 };
 
 const browser = await chromium.launch({ headless: true, channel: 'chrome' });
@@ -191,6 +390,12 @@ try {
       } catch (error) {
         result.outcome.push(error.message.split('\n').slice(0, 3).join(' '));
         await page.screenshot({ path: `${output}/flow-${name.replaceAll(' ', '-')}-${side}.png` }).catch(() => {});
+        const uid = /\/d\/([^/?]+)/.exec(page.url())?.[1];
+        if (uid) {
+          const stored = await page.request.get(`/apis/dashboard.grafana.app/v1/namespaces/default/dashboards/${uid}/dto`)
+            .then((response) => response.json()).catch(() => null);
+          (result.stored ??= [])[side] = stored?.spec?.templating;
+        }
       }
       result.requests.push(failed);
       await page.close();
@@ -205,7 +410,7 @@ const cell = (text) => text.replaceAll('|', '/');
 const report = ['| Flow | Reference | Zenith |', '| --- | --- | --- |',
   ...results.map((r) => `| ${r.name} | ${cell(r.outcome[0])} | ${cell(r.outcome[1])} |`)].join('\n') + '\n';
 await writeFile(`${output}/flows.json`, JSON.stringify(results, null, 2));
-await writeFile(`${output}/flows.md`, report);
+await writeFile(`${output}/flows.md`, `${report}\nPanel editor, from the key to the visualization picker:\n\n${timings.join('\n\n')}\n`);
 if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, report);
 // A failure on the reference is a broken script, which proves nothing about Zenith.
 if (results.some((r) => r.outcome.some((outcome) => outcome !== 'pass'))) process.exitCode = 1;

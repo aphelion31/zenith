@@ -1189,6 +1189,12 @@ mod tests {
         assert!(age().await, "written again within the interval");
         configure(&pool, &[]).await;
         viewer(&pool).await;
+        assert!(age().await, "written again within the default interval");
+        sqlx::query("UPDATE account SET last_seen_at = now() - interval '16 minutes'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        viewer(&pool).await;
         assert!(!age().await);
     }
 
