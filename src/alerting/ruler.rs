@@ -8,7 +8,7 @@ use axum::{
     Json, Router,
     extract::{Path, Query, State},
     http::StatusCode,
-    routing::{delete, get},
+    routing::get,
 };
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -37,7 +37,10 @@ pub fn router() -> Router<AppState> {
         .route("/api/ruler/grafana/api/v1/rules", get(grafana_all))
         // The page of deleted rules asks with the trailing slash.
         .route("/api/ruler/grafana/api/v1/rules/", get(grafana_all))
-        .route("/api/ruler/grafana/api/v1/trash/rule/guid/{guid}", delete(forget))
+        .route(
+            "/api/ruler/grafana/api/v1/trash/rule/guid/{guid}",
+            axum::routing::delete(forget),
+        )
         .route(
             "/api/ruler/grafana/api/v1/rules/{namespace}",
             get(grafana_namespace).post(grafana_save),
@@ -839,5 +842,35 @@ mod frontend_tests {
         let (status, saved) = call(&pool, "GET", "/api/v1/provisioning/alert-rules", admin, None).await;
         assert_eq!(status, 200);
         assert!(saved.as_array().unwrap().is_empty());
+    }
+
+    #[sqlx::test]
+    async fn every_version_of_a_rule_has_a_number_to_compare_by(pool: PgPool) {
+        let admin = Some("superadmin");
+        let folder = json!({ "uid": "infra", "title": "Infra" });
+        assert_eq!(call(&pool, "POST", "/api/folders", admin, Some(folder)).await.0, 200);
+        let mut rule = json!({ "uid": "r", "title": "one", "folderUID": "infra", "ruleGroup": "g",
+            "condition": "A", "data": [{ "refId": "A", "datasourceUid": "x" }] });
+        let rules = "/api/v1/provisioning/alert-rules";
+        assert_eq!(call(&pool, "POST", rules, admin, Some(rule.clone())).await.0, 201);
+        for title in ["two", "three"] {
+            rule["title"] = json!(title);
+            let one = format!("{rules}/r");
+            assert_eq!(call(&pool, "PUT", &one, admin, Some(rule.clone())).await.0, 200);
+        }
+        let (status, found) = call(&pool, "GET", "/api/ruler/grafana/api/v1/rule/r/versions", admin, None).await;
+        assert_eq!(status, 200, "{found}");
+        let found = found.as_array().unwrap();
+        let titles: Vec<&str> = found
+            .iter()
+            .filter_map(|v| v["grafana_alert"]["title"].as_str())
+            .collect();
+        assert_eq!(titles, ["three", "two", "one"]);
+        // The page picks any two by these numbers, so each has its own.
+        let numbers: std::collections::BTreeSet<i64> = found
+            .iter()
+            .filter_map(|v| v["grafana_alert"]["version"].as_i64())
+            .collect();
+        assert_eq!(numbers.len(), 3);
     }
 }
