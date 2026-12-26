@@ -12,10 +12,10 @@
   "/dashboards": {"1440": 600, "390": 600, "reason": "avatar and Zenith menu entries"},
   "/dashboards/f/compare-folder": {"1440": 600, "390": 600, "reason": "avatar and Zenith menu entries"},
   "/explore": {"1440": 900, "390": 900, "reason": "avatar and Zenith menu entries"},
-  "/library-panels": {"1440": 9700, "390": 600, "reason": "avatar and Zenith menu entries"},
+  "/library-panels": {"1440": 9700, "390": 600, "reason": "avatar, and the Reporting menu entry shifts the open menu"},
   "/org": {"1440": 13000, "390": 600, "reason": "Zenith menu entries in place of Stats and Cloud"},
   "/org/teams": {"1440": 342400, "390": 207600, "reason": "own empty-state art, upstream ad removed (#312), Zenith menu entries"},
-  "/playlists": {"1440": 9700, "390": 600, "reason": "avatar and Zenith menu entries"},
-  "/playlists/new": {"1440": 9700, "390": 600, "reason": "avatar and Zenith menu entries"},
+  "/playlists": {"1440": 9700, "390": 600, "reason": "avatar, and the Reporting menu entry shifts the open menu"},
+  "/playlists/new": {"1440": 9700, "390": 600, "reason": "avatar, and the Reporting menu entry shifts the open menu"},
   "/profile": {"1440": 78300, "390": 40300, "reason": "known difference of this run, owner has not closed it"}
 }
