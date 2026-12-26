@@ -73,9 +73,10 @@ cdp.on('Page.screencastFrame', async ({ data, metadata, sessionId }) => {
 });
 const wait = (time) => page.waitForTimeout(time);
 // Moves inside the running app, as a click on a link does, so that no blank page is recorded.
-const go = async (path) => {
+const go = async (path, shown) => {
   await page.evaluate((to) => { history.pushState({}, '', to); dispatchEvent(new PopStateEvent('popstate', { state: {} })); }, path);
-  await settled(page);
+  await shown.first().waitFor({ timeout: 20000 });
+  await wait(1500);
 };
 const move = async (target) => {
   const box = await target.first().boundingBox({ timeout: 8000 });
@@ -87,8 +88,14 @@ const scroll = async (by) => { for (let i = 0; i < 24; i++) { await page.mouse.w
 // One step that fails is reported at the end, the others are still recorded.
 const chapter = async (name, steps) => { try { await steps(); } catch (error) { failures.push(`${name}: ${error.message.split('\n')[0]}`); } };
 
-await page.goto(`${base}/d/demo-shop`);
-await settled(page);
+// Every page is opened once before, so that the video does not wait for scripts the browser has not read yet.
+const logs = explore({ scenarioId: 'logs', lines: 40, labels: 'service=shop' });
+for (const path of ['/d/demo-shop?editPanel=5', '/d/demo-hosts', logs, '/alerting/list', '/alerting/notifications', '/d/demo-map', '/d/demo-shop']) {
+  await page.goto(base + path);
+  await settled(page);
+  const slow = await page.evaluate(() => performance.getEntriesByType('resource').filter((one) => one.duration > 1000).map((one) => `${Math.round(one.duration)} ms ${one.name}`));
+  if (slow.length) console.log(`slow on ${path.slice(0, 40)}:\n  ${slow.join('\n  ')}`);
+}
 await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, everyNthFrame: 1 });
 await chapter('dashboard', async () => {
   await wait(1000);
@@ -102,18 +109,21 @@ await chapter('dashboard', async () => {
 await chapter('panel editor', async () => {
   await move(page.getByText('Requests per second in Jakarta'));
   await page.keyboard.press('e');
-  await settled(page);
+  const picker = page.getByTestId('data-testid toggle-viz-picker');
+  const pressed = Date.now();
+  await picker.waitFor({ timeout: 30000 });
+  console.log(`panel editor open after ${Date.now() - pressed} ms`);
   await wait(1500);
-  await click(page.getByTestId('data-testid toggle-viz-picker'));
+  await click(picker);
   await wait(1200);
   await page.keyboard.press('Escape');
 });
 // A full load leaves the editor without the question about unsaved changes.
 page.on('dialog', (dialog) => dialog.accept());
 await chapter('hosts', async () => { await page.goto(`${base}/d/demo-hosts`); await settled(page); await scroll(700); });
-await chapter('explore', async () => { await go(explore({ scenarioId: 'logs', lines: 40, labels: 'service=shop' })); await scroll(400); await wait(800); });
-await chapter('alerting', async () => { await go('/alerting/list'); await wait(1800); await go('/alerting/notifications'); await wait(1500); });
-await chapter('map', async () => { await go('/d/demo-map'); await wait(1500); });
+await chapter('explore', async () => { await go(logs, page.getByText('Logs volume')); await scroll(400); await wait(800); });
+await chapter('alerting', async () => { await go('/alerting/list', page.getByText('Zenith-managed')); await wait(800); await go('/alerting/notifications', page.getByText('Shop on call')); await wait(500); });
+await chapter('map', async () => { await go('/d/demo-map', page.locator('.ol-viewport canvas')); await wait(2500); });
 await chapter('light', async () => { await theme('light'); await page.goto(`${base}/d/demo-shop`); await settled(page); await wait(2000); });
 await cdp.send('Page.stopScreencast');
 await browser.close();
