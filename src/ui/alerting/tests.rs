@@ -677,6 +677,45 @@ async fn sent_notifications_are_listed_only_for_folders_one_may_see(pool: PgPool
             .0,
         403
     );
+    let matched = crate::tests::call(
+        &pool,
+        "POST",
+        listing,
+        ADMIN,
+        Some(json!({"outcome":"error", "status":"firing", "receiver":"ops", "ruleUID":"full"})),
+    )
+    .await;
+    assert_eq!(matched.1["entries"].as_array().unwrap().len(), 1);
+    let missed = crate::tests::call(&pool, "POST", listing, ADMIN, Some(json!({"outcome":"success"}))).await;
+    assert_eq!(missed.1["entries"], json!([]));
+    let labels = crate::tests::call(
+        &pool,
+        "POST",
+        listing,
+        ADMIN,
+        Some(json!({"labels":[{"label":"alertname","type":"=","value":"Disk <full>"}]})),
+    )
+    .await;
+    assert_eq!(labels.1["entries"].as_array().unwrap().len(), 1);
+    let range = crate::tests::call(
+        &pool,
+        "POST",
+        listing,
+        ADMIN,
+        Some(json!({"type":"range_counts", "step":60})),
+    )
+    .await;
+    assert_eq!(range.1["counts"][0]["count"], 1);
+    assert_eq!(range.1["counts"][0]["values"].as_array().unwrap().len(), 1);
+    let bad = crate::tests::call(
+        &pool,
+        "POST",
+        listing,
+        ADMIN,
+        Some(json!({"type":"range_counts", "step":0})),
+    )
+    .await;
+    assert_eq!(bad.0, 400);
     let counts = crate::tests::call(&pool, "POST", listing, ADMIN, Some(json!({"type":"counts"}))).await;
     assert_eq!(counts.1["counts"][0]["count"], 1);
     let (_, _, html) = send(&pool, "superadmin", "/alerting/notifications", None).await;
