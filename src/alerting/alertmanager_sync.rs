@@ -7,6 +7,7 @@ use std::time::Duration;
 use axum::{
     Json,
     extract::{Path, State},
+    http::StatusCode,
 };
 use sha2::{Digest as _, Sha256};
 use sqlx::PgPool;
@@ -50,10 +51,12 @@ pub async fn set(pool: &PgPool, me: &Session, source: &str) -> Result<(), sqlx::
 }
 
 /// Takes away the imported policy, contact points and mute timings, not the inhibition rules.
+/// `picked` are the `label=value` pairs of the imported routes. When something else still uses a
+/// contact point or mute timing of the import, nothing is changed.
 pub(super) async fn remove(
     pool: &PgPool,
     me: &Session,
-    (label, imported): (&str, &str),
+    picked: &[(&str, &str)],
     points: &[String],
     timings: &[String],
 ) -> Result<(), Error> {
@@ -61,8 +64,22 @@ pub(super) async fn remove(
     let before = tree.routes.len();
     tree.routes.retain(|route| {
         let first = route.object_matchers.first();
-        first.is_none_or(|(of, _, value)| of != label || value != imported)
+        first.is_none_or(|(label, _, value)| !picked.contains(&(label.as_str(), value.as_str())))
     });
+    // All of it is checked before the first write.
+    let names: Vec<String> = sqlx::query_scalar("SELECT name FROM contact_point WHERE org_id = $1 AND uid = ANY($2)")
+        .bind(me.org_id)
+        .bind(points)
+        .fetch_all(pool)
+        .await?;
+    let remaining = serde_json::to_value(&tree)
+        .map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR, "The policy tree cannot be written"))?;
+    for name in &names {
+        contact_points::keep_routed_without(pool, me.org_id, points, name, Some(&remaining)).await?;
+    }
+    for name in timings {
+        mute_timings::keep_used(pool, me.org_id, name, &tree).await?;
+    }
     if tree.routes.len() != before {
         let _ = policies::save(me.clone(), State(pool.clone()), Json(tree)).await?;
     }
@@ -103,7 +120,7 @@ async fn sync(pool: &PgPool, me: &Session, source: &str) -> Result<(), String> {
         .first()
         .map(|state| state.id);
     let done = async {
-        remove(pool, me, (LABEL, &imported), &points, &timings).await?;
+        remove(pool, me, &[(LABEL, &imported)], &points, &timings).await?;
         convert::alertmanager::import(me.clone(), pool.clone(), file, LABEL, source).await
     };
     match done.await {

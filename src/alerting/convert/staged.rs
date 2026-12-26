@@ -152,8 +152,12 @@ pub(super) async fn revert(
     let points = marked(&pool, me.org_id, identifier, "contact").await?;
     let timings = marked(&pool, me.org_id, identifier, "mute").await?;
     // The route goes first, so nothing sends to what is taken away after it.
-    for (label, value) in &routes {
-        alertmanager_sync::remove(&pool, &me, (label, value), &points, &timings).await?;
+    let picked: Vec<(&str, &str)> = routes
+        .iter()
+        .map(|(label, value)| (label.as_str(), value.as_str()))
+        .collect();
+    alertmanager_sync::remove(&pool, &me, &picked, &points, &timings).await?;
+    for (_, value) in &routes {
         inhibitions::replace(&pool, me.org_id, value, &[]).await?;
     }
     for name in marked(&pool, me.org_id, identifier, "template").await? {
