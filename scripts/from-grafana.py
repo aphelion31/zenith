@@ -111,6 +111,14 @@ def dashboards(source, target):
         page += 1
 
 
+def renamed(route, names):
+    """Grafana's built in receiver is listed under the name of its one integration."""
+    if route.get("receiver") == "grafana-default-email" and route["receiver"] not in names:
+        route["receiver"] = "email receiver"
+    for child in route.get("routes") or []:
+        renamed(child, names)
+
+
 def alerting(source, target):
     base = "/api/v1/provisioning"
     for template in source.call("GET", f"{base}/templates") or []:
@@ -140,6 +148,7 @@ def alerting(source, target):
         put(f"rule group {name}", lambda: target.call("PUT", path, group))
     policies = source.call("GET", f"{base}/policies")
     policies.pop("provenance", None)
+    renamed(policies, {contact["name"] for contact in exported.get("contactPoints") or []})
     put("notification policies", lambda: target.call("PUT", f"{base}/policies", policies))
 
 
