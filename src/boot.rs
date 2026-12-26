@@ -109,6 +109,23 @@ fn plugin_catalog(input: &Value) -> Vec<Value> {
         .collect()
 }
 
+/// The picture the list of data sources draws beside each one.
+pub(crate) fn type_logos(sources: &mut [Value]) {
+    logos_from(&installed_plugins(), sources);
+}
+
+fn logos_from(plugins: &[Value], sources: &mut [Value]) {
+    for source in sources {
+        let kind = match source["type"].as_str() {
+            Some("testdata") => "grafana-testdata-datasource",
+            kind => kind.unwrap_or_default(),
+        };
+        if let Some(plugin) = plugins.iter().find(|p| p["id"] == kind) {
+            source["typeLogoUrl"] = plugin["info"]["logos"]["small"].clone();
+        }
+    }
+}
+
 fn installed_plugins() -> Vec<Value> {
     let data = std::env::var_os("ZENITH_FRONTEND")
         .and_then(|root| std::fs::read(std::path::Path::new(&root).join("plugin-metadata.json")).ok())
@@ -940,6 +957,19 @@ mod tests {
                 "frontend setting {key}"
             );
         }
+    }
+
+    #[test]
+    fn a_listed_source_carries_the_logo_of_its_type() {
+        let logo = "public/app/plugins/datasource/loki/img/loki.svg";
+        let plugins = plugin_catalog(&json!([{"id":"loki","type":"datasource","info":{"logos":{"small":logo}}}]));
+        let mut sources = vec![
+            json!({"type":"loki","typeLogoUrl":""}),
+            json!({"type":"other","typeLogoUrl":""}),
+        ];
+        logos_from(&plugins, &mut sources);
+        assert_eq!(sources[0]["typeLogoUrl"], logo);
+        assert_eq!(sources[1]["typeLogoUrl"], "");
     }
 
     #[sqlx::test]

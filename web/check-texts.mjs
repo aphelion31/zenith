@@ -26,4 +26,12 @@ if (missing.length || stale.length) {
   console.error({ missing, stale });
   process.exit(1);
 }
+// The texts brand.mjs puts into upstream files.
+const branded = [...readFileSync(join(here, 'brand.mjs'), 'utf8').matchAll(/(?:said\(|\['[\w-]+', )'(\w+)', '[A-Z]/g)];
+const known = JSON.parse(readFileSync(join(here, 'locales/id-ID-upstream.json'), 'utf8')).zenithBrand;
+const untranslated = branded.map(([, key]) => key).filter((key) => !known[key]);
+if (!branded.length || untranslated.length) {
+  console.error({ untranslated });
+  process.exit(1);
+}
 console.log(`${used.size} texts, all in Indonesian`);
