@@ -158,6 +158,10 @@ impl Shape {
             meta["custom"]["resultType"] = json!(if self.instant() { "vector" } else { "matrix" });
             meta["custom"]["calculatedMinStep"] = json!(self.step * 1000);
         }
+        // The counts stay as they are, the frontend takes the bounds apart.
+        if format == Some("heatmap") {
+            out["schema"]["meta"]["preferredVisualisationType"] = json!("heatmap");
+        }
         if !self.instant() {
             out["schema"]["fields"][0]["config"]["interval"] = json!(self.step * 1000);
         }
