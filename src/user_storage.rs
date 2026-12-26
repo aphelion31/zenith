@@ -179,6 +179,40 @@ mod tests {
     use crate::tests::call;
 
     #[sqlx::test]
+    async fn concurrent_new_services_respect_the_quota(pool: PgPool) {
+        call(&pool, "GET", "/api/user", Some("user"), None).await;
+        let account: i64 = sqlx::query_scalar("SELECT id FROM account WHERE NOT is_admin LIMIT 1")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO user_storage (org_id, account_id, service, data) SELECT 1, $1, 'existing-' || n, '{}'::jsonb FROM generate_series(1, 49) n")
+            .bind(account).execute(&pool).await.unwrap();
+        let first = call(
+            &pool,
+            "PUT",
+            "/api/user/storage/new-a",
+            Some("user"),
+            Some(json!({"data":{}})),
+        );
+        let second = call(
+            &pool,
+            "PUT",
+            "/api/user/storage/new-b",
+            Some("user"),
+            Some(json!({"data":{}})),
+        );
+        let (a, b) = tokio::join!(first, second);
+        assert_eq!([a.0, b.0].into_iter().filter(|status| *status == 200).count(), 1);
+        let count: i64 = sqlx::query_scalar("SELECT count(*) FROM user_storage WHERE org_id = $1 AND account_id = $2")
+            .bind(1_i64)
+            .bind(account)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(count, 50);
+    }
+
+    #[sqlx::test]
     async fn everyone_has_their_own_storage(pool: PgPool) {
         let path = "/api/user/storage/notes";
         let user = Some("user");
