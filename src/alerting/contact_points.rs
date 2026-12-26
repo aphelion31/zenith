@@ -1,5 +1,7 @@
 //! Contact points over the provisioning API. Credentials are sealed at rest and never sent back.
 
+use std::collections::BTreeMap;
+
 use axum::{
     Json, Router,
     extract::{Path, Query, State},
@@ -382,6 +384,38 @@ pub async fn remove(me: Session, State(pool): State<PgPool>, Path(uid): Path<Str
         .execute(&pool)
         .await?;
     Ok(StatusCode::ACCEPTED)
+}
+
+/// The integrations of every receiver by name, as the pages of the frontend read them: a credential
+/// is left out of `settings` and only named in `secureFields`.
+pub async fn receivers(pool: &PgPool, org_id: i64) -> Result<BTreeMap<String, Vec<Value>>, Error> {
+    let key = Key::from_env();
+    let mut found: BTreeMap<String, Vec<Value>> = BTreeMap::new();
+    for row in rows(pool, org_id).await? {
+        let mut settings = row.settings.as_object().cloned().unwrap_or_default();
+        let secrets = row.secrets(&key, org_id)?.into_keys();
+        let mut secure = Map::new();
+        for name in secrets.filter(|name| !name.ends_with(crate::secure::MARK)) {
+            // The catalogue of the frontend nests OAuth 2 as the public API does.
+            let name = match name.starts_with("oauth2.") {
+                true => format!("http_config.{name}"),
+                false => name,
+            };
+            secure.insert(name, json!(true));
+        }
+        // Whatever is a credential today stays out, however it was stored.
+        for name in send::secret_settings(&row.kind) {
+            settings.remove(*name);
+        }
+        if let Some(oauth) = settings.remove("oauth2") {
+            settings.insert("http_config".into(), json!({ "oauth2": oauth }));
+        }
+        found.entry(row.name).or_default().push(json!({
+            "uid": row.uid, "type": row.kind, "version": "v1", "disableResolveMessage": row.disable_resolve,
+            "settings": settings, "secureFields": secure,
+        }));
+    }
+    Ok(found)
 }
 
 /// Makes a contact point with one webhook, for tests that need a name to send to.

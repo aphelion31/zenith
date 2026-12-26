@@ -552,6 +552,10 @@ async fn every_api_route_asks_for_what_the_table_says(pool: PgPool) {
     );
 
     setup(&pool).await;
+    sqlx::query("DELETE FROM alert_provenance WHERE kind = 'rule' AND key = 'mk'")
+        .execute(&pool)
+        .await
+        .unwrap();
     let ids = ids(&pool).await;
     let made = objects(&pool).await;
 
