@@ -78,8 +78,14 @@ pub(crate) async fn create(
     data: &BTreeMap<String, String>,
 ) -> Result<i64, Error> {
     validate(service, data)?;
+    let mut transaction = pool.begin().await?;
+    sqlx::query("SELECT id FROM account WHERE id = $1 FOR UPDATE")
+        .bind(me.account_id)
+        .execute(&mut *transaction)
+        .await?;
     let done: Option<i64> = sqlx::query_scalar("INSERT INTO user_storage (org_id, account_id, service, data) SELECT $1, $2, $3, $4 WHERE (SELECT count(*) FROM user_storage WHERE org_id = $1 AND account_id = $2) < $5 ON CONFLICT DO NOTHING RETURNING revision")
-        .bind(me.org_id).bind(me.account_id).bind(service).bind(Stored(data)).bind(SERVICES).fetch_optional(pool).await?;
+        .bind(me.org_id).bind(me.account_id).bind(service).bind(Stored(data)).bind(SERVICES).fetch_optional(&mut *transaction).await?;
+    transaction.commit().await?;
     done.ok_or(Error::new(
         StatusCode::CONFLICT,
         "It exists already or the service limit was reached",
@@ -110,6 +116,11 @@ pub(crate) async fn compare_and_swap(
 
 async fn store(pool: &PgPool, me: &Session, service: &str, kept: Kept) -> Result<Json<Kept>, Error> {
     validate(service, &kept.data)?;
+    let mut transaction = pool.begin().await?;
+    sqlx::query("SELECT id FROM account WHERE id = $1 FOR UPDATE")
+        .bind(me.account_id)
+        .execute(&mut *transaction)
+        .await?;
     let done = sqlx::query(
         "INSERT INTO user_storage (org_id, account_id, service, data)
          SELECT $1, $2, $3, $4
@@ -121,8 +132,9 @@ async fn store(pool: &PgPool, me: &Session, service: &str, kept: Kept) -> Result
     .bind(service)
     .bind(Stored(&kept.data))
     .bind(SERVICES)
-    .execute(pool)
+    .execute(&mut *transaction)
     .await?;
+    transaction.commit().await?;
     match done.rows_affected() {
         0 => Err(Error::new(
             StatusCode::BAD_REQUEST,
