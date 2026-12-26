@@ -463,6 +463,18 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
     if let Some(backend) = crate::platform::stored(pool, "unified_alerting.state_history.backend").await {
         result["unifiedAlerting"]["alertStateHistoryBackend"] = backend.into();
     }
+    if let Some(primary) = crate::platform::stored(pool, "unified_alerting.state_history.primary").await {
+        result["unifiedAlerting"]["alertStateHistoryPrimary"] = primary.clone().into();
+        result["unifiedAlerting"]["stateHistory"]["primary"] = primary.into();
+    }
+    if crate::platform::stored(pool, "unified_alerting.state_history.enabled")
+        .await
+        .as_deref()
+        == Some("false")
+    {
+        result["unifiedAlerting"]["alertStateHistoryBackend"] = "noop".into();
+        result["unifiedAlerting"]["stateHistory"]["backend"] = "noop".into();
+    }
     for (key, pointer) in [
         ("recording_rules.enabled", "/unifiedAlerting/recordingRulesEnabled"),
         ("date_formats.use_browser_locale", "/dateFormats/useBrowserLocale"),
@@ -1053,6 +1065,7 @@ mod tests {
             ("dashboards.min_refresh_interval", "1m"),
             ("unified_alerting.min_interval", "2m"),
             ("unified_alerting.state_history.backend", "loki"),
+            ("unified_alerting.state_history.primary", "annotations"),
             ("unified_alerting.state_history.prometheus_metric_name", "CUSTOM_ALERTS"),
             ("recording_rules.enabled", "false"),
             ("date_formats.full_date", "DD/MM/YYYY"),
@@ -1077,6 +1090,7 @@ mod tests {
             assert_eq!(settings["unifiedAlerting"]["minInterval"], "2m");
             assert_eq!(settings["unifiedAlerting"]["alertStateHistoryBackend"], "loki");
             assert_eq!(settings["unifiedAlerting"]["stateHistory"]["backend"], "loki");
+            assert_eq!(settings["unifiedAlerting"]["stateHistory"]["primary"], "annotations");
             assert_eq!(
                 settings["unifiedAlerting"]["stateHistory"]["prometheusMetricName"],
                 "CUSTOM_ALERTS"
@@ -1088,6 +1102,16 @@ mod tests {
             assert_eq!(settings["dateFormats"]["useBrowserLocale"], true);
             assert_eq!(settings["exploreEnabled"], false);
         }
+        sqlx::query(
+            "INSERT INTO server_setting (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = $2",
+        )
+        .bind("unified_alerting.state_history.enabled")
+        .bind("false")
+        .execute(&pool)
+        .await
+        .unwrap();
+        let boot = call(&pool, "GET", "/bootdata", Some("user"), None).await.1;
+        assert_eq!(boot["settings"]["unifiedAlerting"]["stateHistory"]["backend"], "noop");
     }
 
     #[sqlx::test]
