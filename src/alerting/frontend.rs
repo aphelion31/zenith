@@ -284,8 +284,15 @@ mod tests {
         let status_path = "/api/alertmanager/grafana/config/api/v1/receivers";
         let (status, found) = call(&pool, "GET", status_path, Some("user"), None).await;
         assert_eq!(status, 200, "{found}");
-        assert_eq!(found[0]["integrations"][0]["name"], "webhook");
-        assert_eq!(found[0]["integrations"][0]["lastNotifyAttempt"], "0001-01-01T00:00:00Z");
+        // The empty contact point of the default tree has no integration.
+        let ops = found
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|receiver| receiver["name"] == "ops")
+            .unwrap();
+        assert_eq!(ops["integrations"][0]["name"], "webhook");
+        assert_eq!(ops["integrations"][0]["lastNotifyAttempt"], "0001-01-01T00:00:00Z");
         let (status, found) = call(&pool, "GET", "/api/alert-notifiers?version=2", ADMIN, None).await;
         assert_eq!(status, 200);
         assert!(found.as_array().unwrap().iter().any(|one| one["type"] == "webhook"));
