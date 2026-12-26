@@ -79,7 +79,7 @@ const flows = {
     await page.getByRole('button', { name: /Add( a)? permission/i }).click();
     await page.getByRole('combobox', { name: 'Role to add new permission to' }).first().click();
     await page.getByRole('option', { name: 'Team' }).click();
-    await page.getByText('Select a team').click();
+    await page.getByPlaceholder('Select a team').click();
     await page.getByText('Flow team', { exact: true }).last().click();
     await button(page, 'Save').click();
     await until(async () => (await json(page, '/api/access-control/folders/compare-folder'))
@@ -105,8 +105,12 @@ try {
     for (let side = 0; side < servers.length; side++) {
       const page = await contexts[side].newPage();
       const failed = [];
-      page.on('response', (response) => {
-        if (response.status() >= 400) failed.push(`${response.status()} ${response.request().method()} ${response.url().replace(servers[side], '')}`);
+      page.on('response', async (response) => {
+        if (response.status() < 400) return;
+        const method = response.request().method();
+        // Why a write was refused is what the report is read for.
+        const why = method === 'GET' ? '' : (await response.text().catch(() => '')).slice(0, 300);
+        failed.push(`${response.status()} ${method} ${response.url().replace(servers[side], '')} ${why}`.trim());
       });
       try {
         await flow(page);
