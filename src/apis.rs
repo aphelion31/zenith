@@ -28,7 +28,7 @@ mod variables;
 
 use crate::{
     AppState,
-    dashboards::{preferences, schema_v2, store},
+    dashboards::{preferences, schema_v2, sharing, store},
     error::Error,
     session::Session,
     user_storage,
@@ -190,6 +190,10 @@ pub fn router() -> Router<AppState> {
         .route(
             "/apis/iam.grafana.app/v0alpha1/namespaces/{namespace}/display",
             get(display),
+        )
+        .route(
+            "/apis/shorturl.grafana.app/v1beta1/namespaces/{namespace}/shorturls",
+            post(short_url_create),
         )
         .merge(notifications::router())
         .merge(variables::router())
@@ -758,6 +762,24 @@ async fn storage_replace(
         .await?
         .ok_or(Error::new(StatusCode::CONFLICT, "It was changed by someone else"))?;
     Ok(Json(storage_of(&me, &name, &data, revision)))
+}
+
+async fn short_url_create(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(namespace): Path<String>,
+    Json(body): Json<Value>,
+) -> Result<(StatusCode, Json<Value>), Error> {
+    within(&me, &namespace)?;
+    let path = body["spec"]["path"].as_str().ok_or(BAD)?;
+    let Json(created) = sharing::shorten(me, State(pool), Json(sharing::NewShortUrl { path: path.to_owned() })).await?;
+    Ok((
+        StatusCode::CREATED,
+        Json(json!({
+            "apiVersion": "shorturl.grafana.app/v1beta1", "kind": "ShortURL",
+            "metadata": {"name": created["uid"], "namespace": namespace}, "spec": {"path": path}
+        })),
+    ))
 }
 
 /// A merge patch: a value of null removes its key. A named `resourceVersion` must still be current.

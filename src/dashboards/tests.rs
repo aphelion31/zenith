@@ -563,6 +563,20 @@ async fn short_urls_redirect_inside_zenith_only(pool: PgPool) {
     let response = crate::app(state).oneshot(request).await.unwrap();
     assert_eq!(response.status(), 302);
     assert_eq!(response.headers()["location"], "../d/cpu?from=now-1h");
+    // Existing unsafe rows must not become redirects, even if inserted outside the API.
+    sqlx::query("UPDATE short_url SET path = $1 WHERE uid = $2")
+        .bind("//evil.example")
+        .bind(uid)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(send(&pool, "GET", &goto, Value::Null).await.0, 400);
+    sqlx::query("UPDATE short_url SET path = $1 WHERE uid = $2")
+        .bind("d/cpu?from=now-1h")
+        .bind(uid)
+        .execute(&pool)
+        .await
+        .unwrap();
 
     // A link that was followed stays, one that never was goes after the set number of days.
     let (_, unused) = send(&pool, "POST", "/api/short-urls", new.clone()).await;
