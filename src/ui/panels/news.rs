@@ -1,6 +1,7 @@
 //! The latest entries of an RSS or Atom feed, fetched by the server from a public address.
 //! Dependencies: roxmltree, data::http (guarded client). Main: `draw`. Side effects: Network.
 
+use crate::data::egress::Outgoing as _;
 use std::{
     collections::HashMap,
     sync::{Arc, LazyLock, Mutex},
@@ -130,7 +131,7 @@ fn parse(xml: &str) -> Result<Vec<Entry>, &'static str> {
 async fn download(url: &str) -> Result<String, String> {
     let client = http::public_client(url).await?;
     let failed = |_| "The feed did not answer".to_owned();
-    let mut response = client.get(url).send().await.map_err(failed)?;
+    let mut response = client.get(url).send_cleaned().await.map_err(failed)?;
     if !response.status().is_success() {
         return Err(format!("The feed answered {}", response.status()));
     }

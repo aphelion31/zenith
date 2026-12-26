@@ -405,6 +405,31 @@ async fn prometheus_heatmaps_stay_cumulative_for_the_frontend(pool: PgPool) {
     );
 }
 
+/// The shape of upstream's `range_infinity` and `range_nan` golden files.
+#[sqlx::test]
+async fn prometheus_infinity_and_nan_are_told_apart(pool: PgPool) {
+    let (url, _) = stub(
+        json!({ "status": "success", "data": { "resultType": "matrix", "result": [
+        { "metric": {}, "values": [[1641889530, "+Inf"], [1641889531, "NaN"], [1641889532, "-Inf"]] }
+    ] } }),
+    )
+    .await;
+    let uid = create(&pool, json!({ "name": "P", "type": "prometheus", "url": url })).await;
+    let (status, out) = query(
+        &pool,
+        json!([{ "refId": "A", "datasource": { "uid": uid }, "expr": "x" }]),
+    )
+    .await;
+    assert_eq!(status, 200, "{out}");
+    let data = &out["results"]["A"]["frames"][0]["data"];
+    assert_eq!(data["values"][1], json!([null, null, null]), "{out}");
+    assert_eq!(
+        data["entities"],
+        json!([null, { "Inf": [0], "NaN": [1], "NegInf": [2] }]),
+        "{out}"
+    );
+}
+
 #[sqlx::test]
 async fn loki_and_prometheus_resources_reach_their_api(pool: PgPool) {
     let (url, seen) = stub(json!({ "status": "success", "data": [] })).await;
@@ -1403,6 +1428,89 @@ async fn limited<T>(change: impl FnOnce(&mut super::Limits), work: impl Future<O
     let mut limits = super::Limits::default();
     change(&mut limits);
     super::TEST_LIMITS.scope(limits, work).await
+}
+
+#[sqlx::test]
+async fn denied_hosts_and_listed_headers_apply_to_data_sources(pool: PgPool) {
+    let (url, seen) = stub(json!({ "status": "success", "data": { "resultType": "matrix", "result": [] } })).await;
+    let uid = create(
+        &pool,
+        json!({ "name": "P", "type": "prometheus", "url": url, "jsonData": { "httpHeaderName1": "X-Scope-OrgID" },
+                "secureJsonData": { "httpHeaderValue1": "tenant-7" } }),
+    )
+    .await;
+    let asked = || {
+        query(
+            &pool,
+            json!([{ "refId": "A", "datasource": { "uid": uid }, "expr": "up" }]),
+        )
+    };
+    let (status, out) = limited(|l| l.drop_headers = "x-scope-orgid".into(), asked()).await;
+    assert_eq!(status, 200, "{out}");
+    assert!(said(&seen).contains("tenant= "));
+    let (status, out) = limited(|l| l.deny_hosts = "127.0.0.1".into(), asked()).await;
+    assert_eq!(status, 400, "{out}");
+    assert!(out.to_string().contains("blocked"), "{out}");
+    assert_eq!(said(&seen), "");
+}
+
+#[tokio::test]
+async fn a_redirect_to_a_denied_host_is_not_followed() {
+    // 127.0.0.1 answers with a redirect to the denied address or name.
+    let hits = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let count = hits.clone();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let app = Router::new()
+        .route(
+            "/target",
+            axum::routing::get(move || async move {
+                count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            }),
+        )
+        .route(
+            "/to/{host}",
+            axum::routing::get(
+                move |axum::extract::Path(host): axum::extract::Path<String>| async move {
+                    axum::response::Redirect::temporary(&format!("http://{host}:{port}/target"))
+                },
+            ),
+        );
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    for denied in ["localhost", "127.0.0.2"] {
+        let url = format!("http://127.0.0.1:{port}/to/{denied}");
+        let asked = async {
+            let client = super::http::guarded_client(&url).await.unwrap();
+            client.get(&url).send().await.unwrap().status().as_u16()
+        };
+        let status = limited(|l| l.deny_hosts = "localhost, 127.0.0.2".into(), asked).await;
+        assert_eq!(status, 307, "{denied}");
+    }
+    assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 0);
+}
+
+#[sqlx::test]
+async fn the_header_drop_list_also_takes_off_the_azure_token(pool: PgPool) {
+    let (url, seen) = stub(json!({ "access_token": "t", "data": [] })).await;
+    let uid = create(
+        &pool,
+        json!({ "name": "P", "type": "prometheus", "url": url,
+                "jsonData": { "azureAuth": true, "cloudName": "near", "tenantId": "t1", "clientId": "c1",
+                              "azureEndpointResourceId": "https://own.test/" },
+                "secureJsonData": { "clientSecret": "hidden-secret" } }),
+    )
+    .await;
+    let clouds = json!([{ "name": "near", "aadAuthority": url,
+                          "properties": { "resourceManager": url, "logAnalytics": url } }])
+    .to_string();
+    let path = format!("/api/datasources/proxy/uid/{uid}/api/v1/labels");
+    let allowed = |l: &mut super::Limits| {
+        (l.azure_auth, l.azure_clouds) = (true, clouds);
+        l.drop_headers = "Authorization".into();
+    };
+    limited(allowed, call(&pool, "GET", &path, ADMIN, None)).await;
+    let seen = seen.lock().unwrap().concat();
+    assert!(seen.contains("/api/v1/labels") && !seen.contains("Bearer"), "{seen}");
 }
 
 #[sqlx::test]

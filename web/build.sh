@@ -82,9 +82,12 @@ for (const root of [path.join(src, 'public/app/plugins/panel'), path.join(src, '
         // frontend only looks the strategy up for a plugin that names a version.
         plugin.loadingStrategy = 'script';
         if (!plugin.info.version || plugin.info.version.startsWith('%')) plugin.info.version = require(path.join(src, 'package.json')).version;
-        for (const [size, logo] of Object.entries(plugin.info?.logos ?? {})) {
-          if (logo) plugin.info.logos[size] = `${plugin.baseUrl}/${logo}`;
-        }
+      } else {
+        plugin.baseUrl = `public/app/plugins/panel/${name}`;
+      }
+      // A logo is named relative to its plugin.
+      for (const [size, logo] of Object.entries(plugin.info?.logos ?? {})) {
+        if (logo) plugin.info.logos[size] = `${plugin.baseUrl}/${logo}`;
       }
       plugins.set(plugin.id, plugin);
     }

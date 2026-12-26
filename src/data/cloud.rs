@@ -4,6 +4,7 @@
 //! endpoint or an emulator. It is the only setting that can move where credentials are sent, and
 //! changing it requires sending them again.
 
+use super::egress::Outgoing as _;
 use std::{collections::HashMap, time::Duration};
 
 use base64::{Engine, engine::general_purpose};
@@ -1076,7 +1077,7 @@ pub(super) async fn source_bearer(source: &DataSource, secrets: &Secrets) -> Res
         .await?
         .post(format!("{login}/{tenant}/oauth2/v2.0/token"))
         .form(&form)
-        .send()
+        .send_cleaned()
         .await
         .map_err(|_| "The token endpoint did not answer")?;
     let data: Value = response.json().await.map_err(|_| "The token endpoint gave no token")?;

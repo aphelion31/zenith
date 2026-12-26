@@ -17,6 +17,7 @@ use crate::{AppState, dashboards::permissions::VIEW, data::Key, error::Error, se
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/v1/provisioning/alert-rules/export", get(all_rules))
+        .route("/api/ruler/grafana/api/v1/export/rules", get(all_rules))
         .route("/api/v1/provisioning/alert-rules/{uid}/export", get(one_rule))
         .route(
             "/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export",

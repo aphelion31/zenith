@@ -257,7 +257,12 @@ pub(super) async fn access(
         let Json(found) = folders::one(me.clone(), State(pool), Path(name)).await?;
         (found["canSave"] == true, found["canAdmin"] == true)
     };
-    let mut allowed = vec!["folders:read", "dashboards:read", "annotations:read"];
+    let mut allowed = vec![
+        "folders:read",
+        "dashboards:read",
+        "annotations:read",
+        "alert.rules:read",
+    ];
     if save {
         allowed.extend([
             "folders:create",
@@ -269,6 +274,9 @@ pub(super) async fn access(
             "annotations:create",
             "annotations:write",
             "annotations:delete",
+            "alert.rules:create",
+            "alert.rules:write",
+            "alert.rules:delete",
         ]);
     }
     if admin {
