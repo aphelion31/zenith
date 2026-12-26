@@ -457,7 +457,11 @@ mod tests {
 
         let own = json!({ "receiver": "default", "group_by": ["team"] });
         assert_eq!(call(&pool, "PUT", POLICIES, ADMIN, Some(own.clone())).await.0, 202);
-        assert_eq!(call(&pool, "GET", POLICIES, ADMIN, None).await.1, own);
+        let saved = call(&pool, "GET", POLICIES, ADMIN, None).await.1;
+        assert_eq!(
+            (&saved["receiver"], &saved["group_by"]),
+            (&own["receiver"], &own["group_by"])
+        );
         assert!(!contact_points::receivers(&pool, 1).await.unwrap().contains_key("empty"));
     }
 

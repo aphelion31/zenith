@@ -270,7 +270,9 @@ mod tests {
         let (status, found) = call(&pool, "GET", CONFIG, Some("user"), None).await;
         assert_eq!(status, 200, "{found}");
         assert!(!found.to_string().contains("hunter2"), "{found}");
-        let receiver = &found["alertmanager_config"]["receivers"][0];
+        let receivers = found["alertmanager_config"]["receivers"].as_array().unwrap();
+        // The empty contact point of the default tree is listed too.
+        let receiver = receivers.iter().find(|receiver| receiver["name"] == "ops").unwrap();
         let one = &receiver["grafana_managed_receiver_configs"][0];
         assert_eq!(
             (&receiver["name"], &one["secureFields"]["password"]),
