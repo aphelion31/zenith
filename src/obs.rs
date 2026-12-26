@@ -974,8 +974,12 @@ mod query_tests {
 
     use super::{Ordering, QUERIES, Queries, STATEMENTS, statements};
 
+    /// Both tests add to the same process-wide counter.
+    static COUNTER: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     #[test]
     fn statements_are_counted_with_their_time() {
+        let _alone = COUNTER.lock().unwrap_or_else(|e| e.into_inner());
         let subscriber = tracing_subscriber::registry().with(Queries.with_filter(statements()));
         let before = QUERIES.0.load(Ordering::Relaxed);
         tracing::subscriber::with_default(subscriber, || {
@@ -988,6 +992,7 @@ mod query_tests {
 
     #[test]
     fn a_statement_of_a_request_becomes_a_child_span() {
+        let _alone = COUNTER.lock().unwrap_or_else(|e| e.into_inner());
         let subscriber = tracing_subscriber::registry().with(Queries.with_filter(statements()));
         let run = STATEMENTS.sync_scope(RefCell::default(), || {
             tracing::subscriber::with_default(subscriber, || {

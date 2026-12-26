@@ -176,9 +176,9 @@ impl Shape {
             if let Some(metric) = value.labels.get("__name__") {
                 out["schema"]["fields"][1]["name"] = json!(metric);
             }
-            // Heatmap rows are named after their bound.
-            if format != Some("heatmap") {
-                out["schema"]["name"] = json!("");
+            // Upstream's frames have no name, the frontend names heatmap rows after their bound.
+            if let Some(schema) = out["schema"].as_object_mut() {
+                schema.remove("name");
             }
         }
         out

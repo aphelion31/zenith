@@ -281,6 +281,18 @@ pub async fn handle(
             Some((ref_id, dataplane::Shape::new(kind, json_data, query, range)))
         })
         .collect();
+    // The frontend takes the bounds of a heatmap apart itself, so it gets the counts as they are.
+    // The shapes above keep the format that was asked for.
+    for query in &mut request.queries {
+        let prometheus = source_uid(query).is_some_and(|uid| {
+            kinds
+                .iter()
+                .any(|(found, kind, _)| found == uid && kind == "prometheus")
+        });
+        if prometheus && query["format"] == "heatmap" {
+            query["format"] = json!("time_series");
+        }
+    }
     let mut results = run_for(&pool, &me, std::mem::take(&mut request.queries), range).await?;
     if !request.transformations.is_empty()
         && let Err(message) = transform_results(&mut results, &request.transformations)

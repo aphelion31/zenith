@@ -383,6 +383,29 @@ async fn loki_answers_in_dataplane_form_when_asked(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn prometheus_heatmaps_stay_cumulative_for_the_frontend(pool: PgPool) {
+    let bucket = |le: &str, count: &str| json!({ "metric": { "le": le }, "values": [[1700000000, count]] });
+    let (url, _) = stub(json!({ "status": "success", "data": { "resultType": "matrix",
+        "result": [bucket("1", "3"), bucket("+Inf", "5")] } }))
+    .await;
+    let uid = create(&pool, json!({ "name": "P", "type": "prometheus", "url": url })).await;
+    let (status, out) = query(
+        &pool,
+        json!([{ "refId": "A", "datasource": { "uid": uid }, "expr": "h_bucket", "format": "heatmap",
+                 "legendFormat": "{{le}}" }]),
+    )
+    .await;
+    assert_eq!(status, 200, "{out}");
+    let frames = &out["results"]["A"]["frames"];
+    assert_eq!(frames[1]["data"]["values"][1], json!([5.0]), "{out}");
+    assert!(frames[1]["schema"].get("name").is_none(), "{out}");
+    assert_eq!(
+        frames[1]["schema"]["fields"][1]["config"]["displayNameFromDS"], "+Inf",
+        "{out}"
+    );
+}
+
+#[sqlx::test]
 async fn loki_and_prometheus_resources_reach_their_api(pool: PgPool) {
     let (url, seen) = stub(json!({ "status": "success", "data": [] })).await;
     let loki = create(&pool, json!({ "name": "L", "type": "loki", "url": url })).await;
