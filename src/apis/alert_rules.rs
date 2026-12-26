@@ -25,17 +25,31 @@ pub async fn list(
         "recordingrules" => true,
         _ => return Err(NOT_FOUND),
     };
-    let trash = match params.get("labelSelector").map(String::as_str).unwrap_or("") {
-        "" => false,
-        "grafana.app/get-trash=true" => true,
+    let mode = match params.get("labelSelector").map(String::as_str).unwrap_or("") {
+        "" => "active",
+        "grafana.app/get-trash=true" => "trash",
+        "grafana.app/get-history=true" => "history",
         _ => return Err(BAD),
     };
-    if params
-        .iter()
-        .any(|(key, value)| !value.is_empty() && !matches!(key.as_str(), "labelSelector" | "limit" | "pretty"))
-    {
+    if params.iter().any(|(key, value)| {
+        !value.is_empty() && !matches!(key.as_str(), "labelSelector" | "fieldSelector" | "limit" | "pretty")
+    }) {
         return Err(BAD);
     }
+    let field = params.get("fieldSelector").map(String::as_str).unwrap_or("");
+    let history_uid = if mode == "history" {
+        Some(
+            field
+                .strip_prefix("metadata.name=")
+                .filter(|uid| !uid.is_empty() && !uid.contains([',', '=']))
+                .ok_or(BAD)?,
+        )
+    } else {
+        if !field.is_empty() {
+            return Err(BAD);
+        }
+        None
+    };
     if params
         .get("limit")
         .is_some_and(|value| !value.is_empty() && value.parse::<u64>().is_err())
@@ -44,8 +58,12 @@ pub async fn list(
     }
     // The upstream legacy list may ignore limit and return all items without a continuation token.
     let mut items = Vec::new();
-    if trash {
-        let Json(found) = versions::deleted(me, State(pool)).await?;
+    if mode != "active" {
+        let Json(found) = if let Some(uid) = history_uid {
+            versions::of_rule(me, State(pool), Path(uid.to_owned())).await?
+        } else {
+            versions::deleted(me, State(pool)).await?
+        };
         for version in found.as_array().into_iter().flatten() {
             let rule: rules::Rule = serde_json::from_value(version["rule"].clone()).map_err(|_| BAD)?;
             if rule.record.is_some() == recording {
@@ -54,7 +72,11 @@ pub async fn list(
                     .and_then(|n| i32::try_from(n).ok())
                     .ok_or(BAD)?;
                 let mut item = resource(&namespace, rule, interval);
-                item["metadata"]["deletionTimestamp"] = version["at"].clone();
+                if mode == "trash" {
+                    item["metadata"]["deletionTimestamp"] = version["at"].clone();
+                } else {
+                    item["metadata"]["resourceVersion"] = json!(version["id"].to_string());
+                }
                 items.push(item);
             }
         }
@@ -174,6 +196,22 @@ mod tests {
         let (status, body) = call(&pool, "GET", list, Some("user"), None).await;
         assert_eq!(status, 200);
         assert_eq!(body["items"][0]["metadata"]["name"], "r");
+        let history = format!("{list}?labelSelector=grafana.app%2Fget-history%3Dtrue&fieldSelector=metadata.name%3Dr");
+        let (status, versions) = call(&pool, "GET", &history, Some("user"), None).await;
+        assert_eq!(status, 200);
+        assert!(versions["items"][0]["metadata"]["resourceVersion"].is_string());
+        assert_eq!(
+            call(
+                &pool,
+                "GET",
+                &format!("{list}?labelSelector=grafana.app%2Fget-history%3Dtrue"),
+                admin,
+                None
+            )
+            .await
+            .0,
+            400
+        );
         let recordings = list.replace("alertrules", "recordingrules");
         assert!(
             call(&pool, "GET", &recordings, admin, None).await.1["items"]
@@ -200,6 +238,7 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+        assert_eq!(call(&pool, "GET", &history, Some("user"), None).await.0, 404);
         assert_eq!(
             call(&pool, "GET", &format!("{list}?labelSelector=unknown"), admin, None)
                 .await
