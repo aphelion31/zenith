@@ -1,0 +1,45 @@
+# Purpose: Copy a real Grafana into Zenith with scripts/from-grafana.py.
+# Caller: GitHub Actions, when the script or its test changes.
+# Dependencies: PostgreSQL and Grafana containers, Rust stable.
+# Main functions: Run tests/from_grafana.rs against both.
+# Side effects: None outside the runner.
+name: from-grafana
+
+on:
+  pull_request:
+    branches: [master, develop]
+    paths: ["scripts/from-grafana.py", "tests/from_grafana.rs", ".github/workflows/from-grafana.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: zenith
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      grafana:
+        image: grafana/grafana:12.0.0
+        env:
+          GF_SECURITY_ADMIN_PASSWORD: admin
+        ports:
+          - 3300:3000
+    env:
+      DATABASE_URL: postgres://postgres:zenith@127.0.0.1:5432/postgres
+      ZENITH_TEST_GRAFANA: http://127.0.0.1:3300
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked --test from_grafana -- --nocapture

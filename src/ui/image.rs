@@ -1122,6 +1122,7 @@ mod tests {
     #[test]
     fn every_panel_kind_says_what_the_page_says() {
         let frame = |values: Vec<Option<f64>>, words: &str| Frame {
+            logs: false,
             exemplar: false,
             prometheus_vector: false,
             name: "api".into(),
