@@ -16,6 +16,7 @@ use super::{
     routing::{Labels, Matcher},
     settings::Settings,
 };
+use crate::access::basic;
 use crate::{AppState, error::Error, session::Session};
 
 const NOT_FOUND: Error = Error::new(StatusCode::NOT_FOUND, "Silence not found");
@@ -151,7 +152,7 @@ const RULE_LABEL: &str = "__alert_rule_uid__";
 async fn detail(pool: &PgPool, me: &Session, row: &Silence, asked: &Extras) -> Result<Value, Error> {
     let mut view = row.view(Utc::now());
     if asked.accesscontrol == Some(true) {
-        let may = async |action| crate::access::editor_or(me, pool, action).await.is_ok();
+        let may = async |action| permit(pool, me, action, &row.matchers.0).await.is_ok();
         let (create, write) = (may("alert.silences:create").await, may("alert.silences:write").await);
         view["accessControl"] = json!({ "read": true, "create": create, "write": write });
     }
@@ -205,6 +206,51 @@ pub async fn read(
     Ok(Json(detail(&pool, &me, &row.ok_or(NOT_FOUND)?, &asked).await?))
 }
 
+/// Whether the caller may do `action` on a silence with these matchers. The org role or a custom role
+/// on everything allows any silence. The silence of one rule is also allowed by the rule's folder:
+/// its edit permission, or a custom role on it.
+async fn permit(pool: &PgPool, me: &Session, action: &str, matchers: &[Condition]) -> Result<(), Error> {
+    let taken = !me.is_admin && basic::removed(pool, me.org_id, &me.org_role).await?.contains(action);
+    if (me.require_editor().is_ok() && !taken) || crate::access::granted(me, pool, action, "").await? {
+        return Ok(());
+    }
+    let rule = matchers
+        .iter()
+        .find(|one| one.name == RULE_LABEL && one.is_equal && !one.is_regex);
+    if let Some(rule) = rule {
+        let allowed: Option<bool> = sqlx::query_scalar(
+            "SELECT level > 0 AND (role_allows_folder(id, $3, $5)
+                 OR (level >= 2 AND (NOT role_removed($1, $4, $3, ARRAY[$5])
+                     OR ($4 <> 'Admin' AND EXISTS (SELECT 1 FROM acl_of(NULL, id))))))
+             FROM (SELECT f.id, access_level(NULL, f.id, $3, $4) AS level
+                 FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
+                 WHERE r.org_id = $1 AND r.uid = $2) found",
+        )
+        .bind(me.org_id)
+        .bind(&rule.value)
+        .bind(me.account_id)
+        .bind(&me.org_role)
+        .bind(action)
+        .fetch_optional(pool)
+        .await?;
+        if allowed == Some(true) {
+            return Ok(());
+        }
+    }
+    Err(Error::new(StatusCode::FORBIDDEN, "You may not silence these alerts"))
+}
+
+/// The matchers of a silence that is stored.
+async fn matchers_of(pool: &PgPool, org_id: i64, id: &str) -> Result<Vec<Condition>, Error> {
+    let found: Option<sqlx::types::Json<Vec<Condition>>> =
+        sqlx::query_scalar("SELECT matchers FROM silence WHERE org_id = $1 AND id = $2")
+            .bind(org_id)
+            .bind(id)
+            .fetch_optional(pool)
+            .await?;
+    Ok(found.ok_or(NOT_FOUND)?.0)
+}
+
 /// Creates a silence, or changes the one named by `id`. The author is always the signed-in account.
 pub async fn save(me: Session, State(pool): State<PgPool>, Json(draft): Json<Draft>) -> Result<Json<Value>, Error> {
     let action = if draft.id.is_empty() {
@@ -212,7 +258,11 @@ pub async fn save(me: Session, State(pool): State<PgPool>, Json(draft): Json<Dra
     } else {
         "alert.silences:write"
     };
-    crate::access::editor_or(&me, &pool, action).await?;
+    permit(&pool, &me, action, &draft.matchers).await?;
+    // Changing one also takes what it silenced before.
+    if !draft.id.is_empty() {
+        permit(&pool, &me, action, &matchers_of(&pool, me.org_id, &draft.id).await?).await?;
+    }
     draft.check()?;
     let settings = Settings::load(&pool).await?;
     let refuse = |problem| Error::new(StatusCode::BAD_REQUEST, problem);
@@ -255,7 +305,8 @@ pub async fn save(me: Session, State(pool): State<PgPool>, Json(draft): Json<Dra
 
 /// Ends a silence now and keeps it as history.
 pub async fn end(me: Session, State(pool): State<PgPool>, Path(id): Path<String>) -> Result<Json<Value>, Error> {
-    crate::access::editor_or(&me, &pool, "alert.silences:write").await?;
+    let matchers = matchers_of(&pool, me.org_id, &id).await?;
+    permit(&pool, &me, "alert.silences:write", &matchers).await?;
     let ended = sqlx::query(
         "UPDATE silence SET starts_at = LEAST(starts_at, now()), ends_at = LEAST(ends_at, now())
          WHERE org_id = $1 AND id = $2",

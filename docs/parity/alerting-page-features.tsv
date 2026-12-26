@@ -41,6 +41,8 @@ history	See firing alerts and their contact point	done	src/ui/alerting/firing.rs
 history	Start a silence from a firing alert	done	src/ui/alerting/firing.rs::page_of; test ui::alerting::tests::firing_alerts_are_listed_with_their_contact_point_and_can_be_silenced
 history	Permanently remove a deleted rule from its recovery list	todo	src/ui/alerting/versions.rs::restore_deleted restores entries; it has no permanent-delete action.
 history	Compare any two selected versions of a rule	todo	src/ui/alerting/versions.rs::of_rule shows changes from the previous version; it has no two-version selector.
+history	Group notification history counts by selected dimensions	done	src/alerting/historian.rs::query; test ui::alerting::tests::sent_notifications_are_listed_only_for_folders_one_may_see
+history	Query notification history beyond ten thousand attempts	done	src/alerting/historian.rs::query reads one row at a time; test ui::alerting::tests::sent_notifications_are_listed_only_for_folders_one_may_see
 history	Filter notification history by one alert rule	todo	src/ui/alerting/sent.rs::page_of filters receiver and outcome, not rule UID.
 silences	Create a label-matcher silence	done	src/ui/alerting/silences.rs::submit; test ui::alerting::tests::silences_are_created_changed_and_ended_with_plain_forms
 silences	Edit a silence	done	src/ui/alerting/silences.rs::submit; test ui::alerting::tests::silences_are_created_changed_and_ended_with_plain_forms
@@ -97,7 +99,7 @@ setup	Edit an external Mimir Alertmanager configuration	done	src/ui/alerting/ext
 setup	Coordinate alert evaluations through Redis	todo	src/alerting/evaluator.rs::start claims evaluations through PostgreSQL; no Redis high-availability coordinator exists.
 setup	Coordinate alert evaluations through Memberlist	todo	src/alerting/evaluator.rs::start claims evaluations through PostgreSQL; no Memberlist coordinator exists.
 setup	Enable single-node alert evaluation mode	todo	src/alerting/evaluator.rs::start claims individual rules using PostgreSQL; it has no single-node election mode.
-setup	Assign folder-scoped silence permissions	todo	src/alerting/silences.rs::save requires an organization role; it does not accept folder-scoped silence grants.
+setup	Assign folder-scoped silence permissions	done	src/alerting/silences.rs::permit; folder edit permission or a custom role on folders:uid for silences of one rule; test access::tests::a_folder_scoped_role_silences_the_rules_of_that_folder_only
 setup	Assign per-contact-point notification permissions	done	src/access/resources.rs (receivers), src/alerting/contact_points.rs::level; test access::tests::a_permission_on_one_contact_point_changes_that_one_only
 evaluation	Evaluate each alert series independently	done	src/alerting/evaluator.rs::advance; test alerting::evaluator::tests::every_series_has_its_own_state
 evaluation	Apply a recovery threshold before resolving	done	src/alerting/evaluator.rs::advance; test alerting::evaluator::tests::a_firing_series_recovers_only_past_the_recovery_threshold

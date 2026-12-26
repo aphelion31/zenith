@@ -148,7 +148,13 @@ fn per_object(action: &str) -> bool {
     ["dashboards", "folders", "datasources"]
         .iter()
         .any(|kind| action.split([':', '.']).next() == Some(kind))
-        || action.starts_with("alert.rules:")
+        || by_folder_scope(action)
+}
+
+/// Actions a role can name on one folder, which the handler decides. Reading silences is not one:
+/// the handlers that list them do not filter by folder.
+fn by_folder_scope(action: &str) -> bool {
+    action.starts_with("alert.rules:") || matches!(action, "alert.silences:create" | "alert.silences:write")
 }
 
 fn refused() -> Error {
@@ -200,9 +206,9 @@ pub(crate) async fn gate(pool: &PgPool, me: &Session, parts: &Parts, removed: &[
     for action in wanted.iter().filter(|action| gone(action)) {
         // A role may give a rule action on one folder, which the handler decides.
         // The rules of another server have no folder here, so nothing on a folder lets them through.
-        let outside = action.starts_with("alert.rules:") && (path.starts_with("/api/convert/") || external(path));
+        let outside = by_folder_scope(action) && (path.starts_with("/api/convert/") || external(path));
         let by_thing = !outside && per_object(action) && listed(pool, me).await?;
-        let by_folder = !outside && action.starts_with("alert.rules:") && named(pool, me, action).await?;
+        let by_folder = !outside && by_folder_scope(action) && named(pool, me, action).await?;
         if granted(me, pool, action, "").await? || by_thing || by_folder {
             continue;
         }

@@ -223,7 +223,7 @@ async fn installed_files_and_settings_reach_the_frontend(pool: PgPool) {
     let chosen = serde_json::from_value(json!({ "enabled": true, "jsonData": { "a": 1 },
         "secureJsonData": { "token": "secret" } }))
     .unwrap();
-    catalog::save(&pool, org, "acme-desk-app", &sealed, chosen)
+    catalog::save::<crate::error::Error>(&pool, org, "acme-desk-app", &sealed, chosen)
         .await
         .unwrap();
     let kept = catalog::settings(&pool, &yes, org, "acme-desk-app", &sealed)
@@ -314,4 +314,52 @@ async fn a_route_adds_the_secret_and_keeps_its_role() {
     let body = axum::body::to_bytes(found.into_body(), 1000).await.unwrap();
     assert_eq!(body, "/api/a/b?q=1&k=v s3cret false");
     assert_eq!(ask("echo/away").await.status(), 502);
+}
+
+#[sqlx::test]
+async fn a_provisioning_file_turns_an_installed_app_on(pool: PgPool) {
+    let key = key();
+    let yes = policy(&key, &["acme-desk-app"]);
+    let org: i64 = sqlx::query_scalar("INSERT INTO org (name) VALUES ('provisioned') RETURNING id")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let entry = json!({ "type": "acme-desk-app", "org_name": "provisioned",
+        "jsonData": { "a": 1 }, "secureJsonData": { "token": "t" } });
+    // Not installed yet.
+    assert!(catalog::provision(&pool, &yes, &entry).await.is_err());
+    let archive = zipped(&[("plugin.json", APP), ("module.js", "define([])")]);
+    install(&pool, &yes, None, &archive).await.unwrap();
+    catalog::provision(&pool, &yes, &entry).await.unwrap();
+    let sealed = crate::data::Key::from_env();
+    let (enabled, data, secrets) = catalog::stored(&pool, org, "acme-desk-app", &sealed).await.unwrap();
+    assert_eq!((enabled, &data["a"], secrets["token"].as_str()), (true, &json!(1), "t"));
+}
+
+#[sqlx::test]
+async fn a_provisioning_entry_says_what_is_wrong_with_it(pool: PgPool) {
+    let key = key();
+    let yes = policy(&key, &["acme-desk-app"]);
+    let archive = zipped(&[("plugin.json", APP), ("module.js", "define([])")]);
+    install(&pool, &yes, None, &archive).await.unwrap();
+    let said = async |entry: Value| catalog::provision(&pool, &yes, &entry).await.unwrap_err().to_string();
+    // A secret that is not text is named, not dropped, and its value is not repeated.
+    let wrong = said(json!({ "type": "acme-desk-app", "secureJsonData": { "token": 918273 } })).await;
+    assert!(
+        wrong.contains("acme-desk-app") && wrong.contains("secureJsonData.token"),
+        "{wrong}"
+    );
+    assert!(!wrong.contains("918273"), "{wrong}");
+    for field in ["jsonData", "secureJsonData"] {
+        let wrong = said(json!({ "type": "acme-desk-app", field: "918273" })).await;
+        assert!(wrong.contains(field) && !wrong.contains("918273"), "{wrong}");
+    }
+    // The cause is passed on rather than guessed.
+    let wrong = said(json!({ "type": "acme-desk-app", "org_id": 999 })).await;
+    assert!(
+        wrong.contains("plugin_setting") && !wrong.contains("installed?"),
+        "{wrong}"
+    );
+    let wrong = said(json!({ "type": "acme-none-app" })).await;
+    assert!(wrong.contains("Plugin not installed"), "{wrong}");
 }
