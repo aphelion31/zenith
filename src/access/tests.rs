@@ -1385,6 +1385,72 @@ async fn what_is_not_about_a_taken_action_stays_open_outside_the_api(pool: PgPoo
     assert!(code == 403 || code == 404, "{code}");
 }
 
+#[sqlx::test]
+async fn a_permission_on_one_contact_point_changes_that_one_only(pool: PgPool) {
+    let id = viewer(&pool).await;
+    let point = |uid: &str, name: &str| json!({ "uid": uid, "name": name, "type": "webhook", "settings": { "url": "http://127.0.0.1:1" } });
+    let points = "/api/v1/provisioning/contact-points";
+    for name in ["ops", "dev"] {
+        assert_eq!(status(&pool, "POST", points, ROOT, point(name, name)).await, 202);
+    }
+    let ops = "/api/v1/provisioning/contact-points/ops";
+    let dev = "/api/v1/provisioning/contact-points/dev";
+    assert_eq!(status(&pool, "PUT", ops, USER, point("ops", "ops")).await, 403);
+
+    // `ops` in the base64 of the resource name.
+    let permissions = "/api/access-control/receivers/b3Bz";
+    let give = json!({ "permissions": [{ "userId": id, "permission": "Edit" }] });
+    assert_eq!(status(&pool, "POST", permissions, USER, give.clone()).await, 403);
+    root(&pool, "POST", permissions, give).await;
+
+    assert_eq!(status(&pool, "PUT", ops, USER, point("ops", "ops")).await, 202);
+    assert_eq!(status(&pool, "PUT", dev, USER, point("dev", "dev")).await, 403);
+    assert_eq!(status(&pool, "DELETE", dev, USER, Value::Null).await, 403);
+    // No renaming into another one, nor a new one.
+    assert_eq!(status(&pool, "PUT", ops, USER, point("ops", "dev")).await, 403);
+    assert_eq!(status(&pool, "POST", points, USER, point("new", "new")).await, 403);
+    // Editing is not saying who else may.
+    let more = json!({ "permissions": [{ "builtInRole": "Viewer", "permission": "Edit" }] });
+    assert_eq!(status(&pool, "POST", permissions, USER, more).await, 403);
+
+    // A contact point made again under the name starts without them.
+    let gone = status(&pool, "DELETE", ops, ROOT, Value::Null).await;
+    assert!(gone < 300, "{gone}");
+    assert_eq!(status(&pool, "POST", points, ROOT, point("ops", "ops")).await, 202);
+    assert_eq!(status(&pool, "PUT", ops, USER, point("ops", "ops")).await, 403);
+}
+
+#[sqlx::test]
+async fn an_admin_who_lost_writing_notifications_changes_no_contact_point(pool: PgPool) {
+    let id = viewer(&pool).await;
+    sqlx::query("UPDATE org_member SET role = 'Admin' WHERE account_id = $1")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let body = json!({ "uid": "ops", "name": "ops", "type": "webhook", "settings": { "url": "http://127.0.0.1:1" } });
+    let made = status(&pool, "POST", "/api/v1/provisioning/contact-points", ROOT, body.clone()).await;
+    assert_eq!(made, 202);
+    let base = "/apis/notifications.alerting.grafana.app/v1beta1/namespaces/default/receivers";
+    let ops = format!("{base}/b3Bz");
+    let marks = |of: &Value| {
+        ["canWrite", "canDelete", "canAdmin"]
+            .map(|may| of["metadata"]["annotations"][format!("grafana.com/access/{may}")] == "true")
+    };
+    let before = call(&pool, "GET", &ops, USER, None).await.1;
+    assert_eq!(marks(&before), [true; 3]);
+
+    take(&pool, "admin", &["alert.notifications:write"]).await;
+    let after = call(&pool, "GET", &ops, USER, None).await.1;
+    assert_eq!(marks(&after), [false; 3]);
+    let one = "/api/v1/provisioning/contact-points/ops";
+    assert_eq!(status(&pool, "PUT", one, USER, body.clone()).await, 403);
+    assert_eq!(status(&pool, "DELETE", one, USER, Value::Null).await, 403);
+    assert_eq!(status(&pool, "PUT", &ops, USER, after.clone()).await, 403);
+    let trial = json!({ "integration": { "type": "webhook", "settings": { "url": "http://127.0.0.1:1" } } });
+    assert_eq!(status(&pool, "POST", &format!("{ops}/test"), USER, trial).await, 403);
+}
+
 /// An Editor whose org took rule actions away, with a role that gives them back in folder `a` only,
 /// and one rule in each of the folders `a` and `b`.
 async fn rules_in_two_folders(pool: &PgPool, gone: &[&str], back: &[&str]) {
