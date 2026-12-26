@@ -437,6 +437,14 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
     for (key, pointer) in [
         ("dashboards.min_refresh_interval", "/minRefreshInterval"),
         ("unified_alerting.min_interval", "/unifiedAlerting/minInterval"),
+        (
+            "unified_alerting.state_history.backend",
+            "/unifiedAlerting/stateHistory/backend",
+        ),
+        (
+            "unified_alerting.state_history.prometheus_metric_name",
+            "/unifiedAlerting/stateHistory/prometheusMetricName",
+        ),
         ("date_formats.full_date", "/dateFormats/fullDate"),
         ("date_formats.default_timezone", "/dateFormats/defaultTimezone"),
         ("date_formats.interval_day", "/dateFormats/interval/day"),
@@ -451,6 +459,9 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         if let Some(value) = crate::platform::stored(pool, key).await {
             *result.pointer_mut(pointer).unwrap() = value.into();
         }
+    }
+    if let Some(backend) = crate::platform::stored(pool, "unified_alerting.state_history.backend").await {
+        result["unifiedAlerting"]["alertStateHistoryBackend"] = backend.into();
     }
     for (key, pointer) in [
         ("recording_rules.enabled", "/unifiedAlerting/recordingRulesEnabled"),
@@ -1041,6 +1052,8 @@ mod tests {
             ("dashboards.panel_series_limit", "42"),
             ("dashboards.min_refresh_interval", "1m"),
             ("unified_alerting.min_interval", "2m"),
+            ("unified_alerting.state_history.backend", "loki"),
+            ("unified_alerting.state_history.prometheus_metric_name", "CUSTOM_ALERTS"),
             ("recording_rules.enabled", "false"),
             ("date_formats.full_date", "DD/MM/YYYY"),
             ("date_formats.interval_day", "DD/MM"),
@@ -1062,6 +1075,12 @@ mod tests {
             assert_eq!(settings["panelSeriesLimit"], 42);
             assert_eq!(settings["minRefreshInterval"], "1m");
             assert_eq!(settings["unifiedAlerting"]["minInterval"], "2m");
+            assert_eq!(settings["unifiedAlerting"]["alertStateHistoryBackend"], "loki");
+            assert_eq!(settings["unifiedAlerting"]["stateHistory"]["backend"], "loki");
+            assert_eq!(
+                settings["unifiedAlerting"]["stateHistory"]["prometheusMetricName"],
+                "CUSTOM_ALERTS"
+            );
             assert_eq!(settings["unifiedAlerting"]["recordingRulesEnabled"], false);
             assert_eq!(settings["dateFormats"]["fullDate"], "DD/MM/YYYY");
             assert_eq!(settings["dateFormats"]["interval"]["day"], "DD/MM");
