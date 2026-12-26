@@ -239,6 +239,9 @@ async fn grafana_save(
         {
             super::provenance::unlocked(&pool, me.org_id, "rule", uid).await?;
         }
+        if definition.get("missing_series_evals_to_resolve") == Some(&json!(0)) {
+            definition.remove("missing_series_evals_to_resolve");
+        }
         for (from, to) in [
             ("no_data_state", "noDataState"),
             ("exec_err_state", "execErrState"),
