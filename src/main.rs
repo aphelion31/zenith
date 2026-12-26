@@ -26,6 +26,7 @@ mod orgs;
 #[cfg(test)]
 mod permission_matrix;
 mod platform;
+mod plugins;
 mod provision;
 mod reports;
 mod scopes;
@@ -79,6 +80,7 @@ fn app(state: AppState) -> Router {
         .merge(ui::router())
         .merge(data::router())
         .merge(platform::router())
+        .merge(plugins::router())
         .merge(reports::router())
         .merge(scopes::router())
         .merge(compat::router())
@@ -239,6 +241,11 @@ async fn main() -> anyhow::Result<()> {
         secret: secret.clone(),
     });
     let router = router.merge(storage::router(images.as_deref()));
+    let router = match &images {
+        // A webhook draws the previews of a pull request into it.
+        Some(images) => router.layer(axum::Extension(images.clone())),
+        None => router,
+    };
     storage::sweep(images.clone());
     let router = platform::switches(router, &settings);
     let router = platform::compress(router, &settings);
