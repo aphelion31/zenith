@@ -10,7 +10,7 @@ use sqlx::PgPool;
 
 use crate::{AppState, access, error::Error, orgs, session::Session};
 
-pub const USAGE: &str = "usage: zenith [serve | migrate | create-org <name> | set-role <email> <Viewer|Editor|Admin> [org-id] | rotate-key]";
+pub const USAGE: &str = "usage: zenith [serve | migrate | create-org <name> | set-role <email> <Viewer|Editor|Admin> [org-id] | rotate-key | rotate-data-key]";
 
 type Check = fn(&str) -> bool;
 

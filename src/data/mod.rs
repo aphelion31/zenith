@@ -7,6 +7,7 @@ pub(crate) mod cache;
 mod cloud;
 mod dataplane;
 pub(crate) mod egress;
+pub(crate) mod wrapping;
 pub(crate) use cloud::sigv4 as aws_signature;
 mod builtin;
 pub(crate) mod correlations;
@@ -88,11 +89,25 @@ pub fn router() -> Router<AppState> {
 #[derive(Clone)]
 pub struct Key(Aes256Gcm);
 
+/// The secret key a key service opened at start, see `wrapping`.
+static UNWRAPPED: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// Opens the wrapped secret key if `ZENITH_KEY_PROVIDER` names a key service, and returns the key
+/// in use either way.
+pub async fn unseal_key(env: &wrapping::Env<'_>) -> Result<String, String> {
+    match wrapping::unwrap(env).await? {
+        Some(key) => Ok(UNWRAPPED.get_or_init(|| key).clone()),
+        None => env("ZENITH_SECRET_KEY").ok_or_else(|| "ZENITH_SECRET_KEY is not set".into()),
+    }
+}
+
 impl Key {
     /// Refuses to start without a key. Losing or changing it makes stored credentials unreadable.
     pub(crate) fn from_env() -> Self {
         let value = if cfg!(test) {
             "test-key-test-key-test-key-test-key".to_owned()
+        } else if let Some(key) = UNWRAPPED.get() {
+            key.clone()
         } else {
             std::env::var("ZENITH_SECRET_KEY").unwrap_or_default()
         };
