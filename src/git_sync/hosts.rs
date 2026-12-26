@@ -213,6 +213,77 @@ pub(super) async fn put(address: &str, token: &str, change: Change<'_>) -> Resul
     Ok(opened["html_url"].as_str().map(str::to_owned))
 }
 
+/// A branch offered for merging on GitLab or Bitbucket.
+pub(super) struct Request<'a> {
+    pub address: &'a str,
+    pub token: &'a str,
+    /// The Atlassian account of a Bitbucket API token, which its API signs in with.
+    pub email: &'a str,
+    pub head: &'a str,
+    pub base: &'a str,
+    pub title: &'a str,
+}
+
+/// The origin of a repository address and the path of the project below it.
+fn project(address: &str) -> Result<(Url, String), String> {
+    let url = Url::parse(address).map_err(|_| "Not an address")?;
+    let path = url.path().trim_matches('/').trim_end_matches(".git").to_owned();
+    if !path.contains('/') {
+        return Err("Give the address of the repository, like https://host/owner/name".into());
+    }
+    Ok((url, path))
+}
+
+/// The address of the new request, or none when the branch has one already.
+async fn opened(request: reqwest::RequestBuilder, link: &str) -> Result<Option<String>, String> {
+    let answered = request
+        .send_cleaned()
+        .await
+        .map_err(|_| "The repository host was not reached")?;
+    if answered.status().as_u16() == 409 {
+        return Ok(None);
+    }
+    if !answered.status().is_success() {
+        return Err(format!("The repository host answered {}", answered.status().as_u16()));
+    }
+    let answered: Value = answered.json().await.map_err(|_| "The repository host sent no JSON")?;
+    Ok(answered.pointer(link).and_then(Value::as_str).map(str::to_owned))
+}
+
+pub(super) async fn merge_request(change: Request<'_>) -> Result<Option<String>, String> {
+    let (mut url, path) = project(change.address)?;
+    url.set_path("");
+    url.path_segments_mut().map_err(|()| "Not an address")?.clear().extend([
+        "api",
+        "v4",
+        "projects",
+        &path,
+        "merge_requests",
+    ]);
+    let body = json!({ "source_branch": change.head, "target_branch": change.base, "title": change.title });
+    let client = http::guarded_client(url.as_str()).await?;
+    opened(client.post(url).bearer_auth(change.token).json(&body), "/web_url").await
+}
+
+/// Bitbucket Cloud, whose API has a host of its own.
+pub(super) async fn bitbucket_request(change: Request<'_>) -> Result<Option<String>, String> {
+    let (url, path) = project(change.address)?;
+    let api = match url.host_str() {
+        Some("bitbucket.org") => "https://api.bitbucket.org".to_owned(),
+        _ => url.origin().ascii_serialization(),
+    };
+    let url = format!("{api}/2.0/repositories/{path}/pullrequests");
+    let body = json!({ "title": change.title, "source": { "branch": { "name": change.head } },
+                       "destination": { "branch": { "name": change.base } } });
+    let client = http::guarded_client(&url).await?;
+    let request = client.post(&url).json(&body);
+    let request = match change.email {
+        "" => request.bearer_auth(change.token),
+        email => request.basic_auth(email, Some(change.token)),
+    };
+    opened(request, "/links/html/href").await
+}
+
 /// Only plain names, so that nothing outside the folder can be named.
 pub(super) fn inside(name: &str) -> bool {
     !name.is_empty()
@@ -267,7 +338,7 @@ pub(super) async fn read_folder(
             let path = entry.path();
             if kind.is_dir() {
                 open.push(path);
-            } else if kind.is_file() && path.extension().is_some_and(|extension| extension == "json") {
+            } else if kind.is_file() && path.to_str().is_some_and(super::wanted_file) {
                 let too_large = entry.metadata().map_err(unread)?.len() > size as u64;
                 if (most > 0 && found.len() == most) || too_large {
                     return Err("Too many files, or one that is too large".into());
