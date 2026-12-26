@@ -17,6 +17,19 @@ use crate::{
 };
 
 const EVERY: Duration = Duration::from_secs(300);
+/// Hashes in one request, the most the scanning service takes.
+const BATCH: usize = 100;
+
+/// Only an address nobody can listen in on: https, or this machine itself.
+pub fn private_address(value: &str) -> bool {
+    let Ok(url) = reqwest::Url::parse(value) else {
+        return false;
+    };
+    let host = url.host_str().unwrap_or_default().trim_matches(['[', ']']);
+    url.scheme() == "https"
+        || url.scheme() == "http"
+            && (host == "localhost" || host.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback()))
+}
 
 #[derive(Clone)]
 pub struct Scan {
@@ -80,11 +93,16 @@ pub async fn check(pool: &PgPool, scan: &Scan) -> Result<usize, String> {
         return Ok(0);
     }
     let hashes: Vec<String> = tokens.iter().map(|(_, _, hash)| hex::encode(hash)).collect();
-    let found: Vec<Found> = post(&scan.url, json!({ "hashes": hashes }))
-        .await?
-        .json()
-        .await
-        .map_err(|_| "the scanning service did not answer with a list")?;
+    let url = format!("{}/tokens", scan.url.trim_end_matches('/'));
+    let mut found: Vec<Found> = Vec::new();
+    for batch in hashes.chunks(BATCH) {
+        let answer = post(&url, json!({ "hashes": batch })).await?;
+        let listed: Vec<Found> = answer
+            .json()
+            .await
+            .map_err(|_| "the scanning service did not answer with a list")?;
+        found.extend(listed);
+    }
     let mut exposed = 0;
     for leak in found {
         // Only what was asked about can be revoked.
@@ -108,7 +126,10 @@ pub async fn check(pool: &PgPool, scan: &Scan) -> Result<usize, String> {
                 "Revoke it now."
             };
             let message = format!("The service account token \"{name}\" is public at {}. {done}", leak.url);
-            let body = json!({ "title": "Exposed service account token", "state": "alerting", "message": message });
+            let mut uid = [0_u8; 16];
+            getrandom::fill(&mut uid).map_err(|error| error.to_string())?;
+            let body = json!({ "alert_uid": hex::encode(uid), "title": "Exposed service account token",
+                "state": "alerting", "link_to_upstream_details": leak.url, "message": message });
             // The other tokens still get their turn.
             if let Err(error) = post(webhook, body).await {
                 tracing::warn!(error, "the webhook for exposed tokens was not reached");
@@ -143,7 +164,7 @@ mod tests {
         let (asked, told, named) = (seen.clone(), seen.clone(), hash.clone());
         let app = Router::new()
             .route(
-                "/check",
+                "/scan/tokens",
                 post(move |Json(body): Json<Value>| async move {
                     asked.lock().unwrap().push(body.to_string());
                     Json(json!([{ "hash": named, "url": "https://paste.example/1" }, { "hash": "00" }]))
@@ -159,7 +180,7 @@ mod tests {
         let url = format!("http://{}", listener.local_addr().unwrap());
         tokio::spawn(async move { axum::serve(listener, app).await });
         let scan = Scan {
-            url: format!("{url}/check"),
+            url: format!("{url}/scan"),
             webhook: Some(format!("{url}/hook")),
             revoke: true,
         };
@@ -172,5 +193,61 @@ mod tests {
         let seen = seen.lock().unwrap().join("\n");
         assert!(seen.contains(&hash) && !seen.contains(&leaked), "{seen}");
         assert!(seen.contains("leaked") && seen.contains("revoked"), "{seen}");
+    }
+
+    #[test]
+    fn only_https_or_this_machine_is_accepted() {
+        for good in [
+            "https://scan.example",
+            "http://127.0.0.1:9/x",
+            "http://localhost",
+            "http://[::1]:80",
+        ] {
+            assert!(private_address(good), "{good}");
+        }
+        for bad in [
+            "http://scan.example",
+            "http://10.0.0.1",
+            "http://localhost.example",
+            "ftp://127.0.0.1",
+            "x",
+        ] {
+            assert!(!private_address(bad), "{bad}");
+        }
+    }
+
+    #[sqlx::test]
+    async fn hashes_go_out_a_hundred_at_a_time(pool: PgPool) {
+        let body = json!({ "name": "CI bot", "role": "Viewer" });
+        let id = root(&pool, "POST", "/api/serviceaccounts", body).await["id"]
+            .as_i64()
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO service_token (org_id, account_id, name, token_hash)
+             SELECT 1, $1, 't' || n, sha256(n::text::bytea) FROM generate_series(1, 150) n",
+        )
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+        let sizes = Arc::new(Mutex::new(Vec::new()));
+        let seen = sizes.clone();
+        let app = Router::new().route(
+            "/tokens",
+            post(move |Json(body): Json<Value>| async move {
+                seen.lock().unwrap().push(body["hashes"].as_array().map_or(0, Vec::len));
+                Json(json!([]))
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await });
+        let scan = Scan {
+            url,
+            webhook: None,
+            revoke: true,
+        };
+        assert_eq!(check(&pool, &scan).await, Ok(0));
+        assert_eq!(*sizes.lock().unwrap(), [100, 50]);
     }
 }
