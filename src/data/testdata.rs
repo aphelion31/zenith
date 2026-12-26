@@ -906,7 +906,7 @@ fn usa(query: &Value, range: Range) -> Vec<Frame> {
                     let fields = states.iter().map(|state| {
                         let mut value = Field::new(state.clone(), Values::Number(walk(query, 1)));
                         if mode == "values-as-labeled-fields" {
-                            value.name = measure.clone();
+                            value.name.clear();
                             value.labels.insert("state".into(), state.clone());
                         }
                         value
@@ -929,9 +929,9 @@ fn usa(query: &Value, range: Range) -> Vec<Frame> {
             if frames.len() == MAX_SERIES * 3 {
                 return frames;
             }
-            let mut value = Field::new(measure.clone(), Values::Number(walk(query, times.len())));
+            let mut value = Field::new("Value", Values::Number(walk(query, times.len())));
             value.labels.insert("state".into(), state.clone());
-            let time = Field::new("time", Values::Time(times.clone()));
+            let time = Field::new("Time", Values::Time(times.clone()));
             frames.push(Frame::new(measure.clone(), vec![time, value]));
         }
     }

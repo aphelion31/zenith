@@ -58,7 +58,9 @@ fn rule_matcher(text: &str) -> Option<Matcher> {
     struct Input {
         name: String,
         value: String,
+        #[serde(default)]
         is_regex: bool,
+        #[serde(default)]
         is_equal: bool,
     }
     let input: Input = serde_json::from_str(text).ok()?;
@@ -273,6 +275,9 @@ pub async fn rules(me: Session, Shared(pool): Shared<PgPool>, Params(params): Pa
     let mut rows = load(&pool, &me).await?;
     let matchers: Option<Vec<Matcher>> = all(&params, "rule_matcher").into_iter().map(rule_matcher).collect();
     let matchers = matchers.ok_or_else(|| Error::new(StatusCode::BAD_REQUEST, "A rule matcher is invalid"))?;
+    let instance_matchers: Option<Vec<Matcher>> = all(&params, "matcher").into_iter().map(rule_matcher).collect();
+    let instance_matchers =
+        instance_matchers.ok_or_else(|| Error::new(StatusCode::BAD_REQUEST, "An alert matcher is invalid"))?;
     rows.retain(|row| row.wanted(&params) && matchers.iter().all(|matcher| matcher.accepts(&row.spec.labels)));
     let limit = |name| one(&params, name).and_then(|v| v.parse::<usize>().ok());
     let group_limit = limit("group_limit")
@@ -315,9 +320,22 @@ pub async fn rules(me: Session, Shared(pool): Shared<PgPool>, Params(params): Pa
             .iter()
             .map(|row| {
                 let mut value = row.view();
+                let mut filtered_totals: BTreeMap<String, u32> = BTreeMap::new();
                 if let Some(alerts) = value["alerts"].as_array_mut() {
+                    if !instance_matchers.is_empty() {
+                        alerts.retain(|alert| {
+                            let labels = serde_json::from_value::<Labels>(alert["labels"].clone()).unwrap_or_default();
+                            instance_matchers.iter().all(|matcher| matcher.accepts(&labels))
+                        });
+                    }
+                    for alert in alerts.iter() {
+                        if let Some(state) = alert["state"].as_str() {
+                            *filtered_totals.entry(state.to_lowercase()).or_default() += 1;
+                        }
+                    }
                     alerts.truncate(alert_limit);
                 }
+                value["totalsFiltered"] = json!(filtered_totals);
                 value
             })
             .collect();
@@ -641,6 +659,36 @@ mod tests {
         assert_eq!(rules[0]["name"], "Disk full");
         let found = get(&pool, &format!("{RULES}?datasource_uid=absent"), USER).await;
         assert!(found["data"]["groups"].as_array().unwrap().is_empty());
+    }
+
+    #[sqlx::test]
+    async fn panel_counts_pending_instances_without_matchers(pool: PgPool) {
+        setup(&pool).await;
+        sqlx::query("UPDATE alert_instance SET state = $1 WHERE rule_uid = $2 AND labels ->> 'host' = $3")
+            .bind(json!({"state": "Pending", "since": 1_798_092_000}))
+            .bind("full")
+            .bind("a")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let found = get(&pool, &format!("{RULES}?limit_alerts=0"), USER).await;
+        let rule = &found["data"]["groups"][0]["rules"][0];
+        assert_eq!(rule["state"], "pending");
+        assert_eq!(rule["totalsFiltered"]["pending"], 1);
+        assert_eq!(rule["alerts"], json!([]));
+        let found = get(&pool, RULES, USER).await;
+        assert_eq!(found["data"]["groups"][0]["rules"][0]["alerts"][0]["state"], "Pending");
+    }
+
+    #[sqlx::test]
+    async fn frontend_rule_list_filters_alert_instances(pool: PgPool) {
+        setup(&pool).await;
+        let query = "matcher=%7B%22name%22%3A%22host%22%2C%22value%22%3A%22a%22%2C%22isEqual%22%3Atrue%7D";
+        let found = get(&pool, &format!("{RULES}?{query}&limit_alerts=0"), USER).await;
+        let rule = &found["data"]["groups"][0]["rules"][0];
+        assert_eq!(rule["alerts"], json!([]));
+        assert_eq!(rule["totals"], json!({"alerting": 1, "normal": 1}));
+        assert_eq!(rule["totalsFiltered"], json!({"alerting": 1}));
     }
 
     #[sqlx::test]

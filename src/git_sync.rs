@@ -6,6 +6,7 @@
 //! deletes those it made whose file is gone.
 
 mod app;
+use crate::data::egress::Outgoing as _;
 pub(crate) mod connections;
 mod hosts;
 mod jobs;
@@ -519,7 +520,7 @@ async fn download(pool: &PgPool, sync: &Repository) -> Result<Vec<u8>, String> {
             request = request.bearer_auth(token);
         }
         request
-            .send()
+            .send_cleaned()
             .await
             .map_err(|_| "The repository host was not reached")?
     };

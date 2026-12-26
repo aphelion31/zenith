@@ -1,6 +1,7 @@
 //! Delivery: each integration turns its settings and a message into one request, `deliver` sends
 //! it. Written from the public API documentation of each service.
 
+use crate::data::egress::Outgoing as _;
 use std::{sync::Arc, time::Duration};
 
 use chrono::{DateTime, Utc};
@@ -1287,7 +1288,7 @@ async fn http_text(request: Request) -> Result<Vec<u8>, String> {
         call = call.header(name, value);
     }
     let failed = |error: reqwest::Error| error.without_url().to_string();
-    let mut response = call.body(request.body).send().await.map_err(failed)?;
+    let mut response = call.body(request.body).send_cleaned().await.map_err(failed)?;
     let status = response.status();
     let mut body = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(failed)? {

@@ -39,13 +39,13 @@ security	Store a managed secret in HashiCorp Vault	done	src/secure/keepers.rs; t
 security	Store a managed secret in AWS Secrets Manager	done	src/secure/aws.rs; test secure::tests::a_value_can_live_in_aws_secrets_manager
 security	Rotate the key protecting stored credentials	done	src/provision.rs; test provision::tests::credentials_move_to_a_new_key
 security	Block link-local and metadata endpoints in outbound requests	done	src/data/http.rs::blocked; test data::http::tests::link_local_and_metadata_addresses_are_blocked
-security	Log resource changes with actor and outcome	todo	src/obs.rs::observe logs method, route, status and duration but does not record authenticated actor or changed resource details.
-security	Export structured audit records to Loki	todo	src/obs.rs::observe emits request logs; it has no audit event exporter to Loki.
-security	Export structured audit records to a dedicated file	todo	src/obs.rs::observe emits request logs; it has no separate audit event file exporter.
+security	Log resource changes with actor and outcome	done	src/audit.rs, tests audit::tests::changes_are_recorded_with_actor_and_outcome_and_without_secrets
+security	Export structured audit records to Loki	done	auditing.loki.url, test audit::tests::records_reach_the_file_and_loki
+security	Export structured audit records to a dedicated file	done	auditing.file.path, test audit::tests::records_reach_the_file_and_loki
 security	Detect exposed service-account tokens and revoke them	todo	src/access/tokens.rs::revoke revokes a named token manually; it has no public-leak detection or automatic revocation.
-security	Encrypt the database key with AWS KMS	todo	src/data/mod.rs::Key seals credentials with an environment key; src/secure/aws.rs integrates Secrets Manager, not KMS key wrapping.
-security	Encrypt the database key with Azure Key Vault	todo	src/data/mod.rs::Key uses an environment key; there is no Azure Key Vault key-wrapping implementation.
-security	Encrypt the database key with Google Cloud KMS	todo	src/data/mod.rs::Key uses an environment key; there is no Google Cloud KMS key-wrapping implementation.
+security	Encrypt the database key with AWS KMS	done	src/data/wrapping.rs, test data::wrapping::tests::every_provider_opens_what_it_sealed (HTTP stubs only, not tried against the service); zenith rotate-data-key
+security	Encrypt the database key with Azure Key Vault	done	src/data/wrapping.rs, test data::wrapping::tests::every_provider_opens_what_it_sealed (HTTP stubs only, not tried against the service); zenith rotate-data-key
+security	Encrypt the database key with Google Cloud KMS	done	src/data/wrapping.rs, test data::wrapping::tests::every_provider_opens_what_it_sealed (HTTP stubs only, not tried against the service); zenith rotate-data-key
 monitoring	Expose request metrics to an administrator	done	src/obs.rs::metrics; test obs::tests::the_public_port_shows_metrics_to_a_superadmin_only
 monitoring	Protect the metrics port with basic authentication	done	src/obs.rs::locked; test obs::tests::the_metrics_port_can_ask_for_a_password
 monitoring	Track request counts by route	done	src/obs.rs::record; test obs::tests::requests_are_counted_by_route_template
@@ -58,8 +58,8 @@ live	Receive dashboard change notifications over a WebSocket	done	src/live.rs::H
 live	Publish metrics to an organization live stream	done	src/live.rs::push; test live::tests::pushed_metrics_stay_in_their_org_and_need_an_editor
 live	Reject a WebSocket from another origin	done	src/live.rs::connect; test live::tests::another_origin_and_too_many_sockets_are_refused
 security	Send a webhook when a service token is exposed	todo	src/access/tokens.rs::revoke handles manual revocation, but there is no leak-detection webhook.
-security	Use a HashiCorp Vault key to encrypt database credentials	todo	src/secure/keepers.rs reads secret values from Vault, while src/data/mod.rs::Key encrypts credentials with an environment key rather than Vault transit.
-security	Rotate an encrypted data key without replacing the root key	todo	src/data/mod.rs::Key uses one local encryption key; src/data/mod.rs::rotate_key re-encrypts credentials with a replacement key, not per-secret data keys.
+security	Use a HashiCorp Vault key to encrypt database credentials	done	src/data/wrapping.rs, test data::wrapping::tests::every_provider_opens_what_it_sealed (HTTP stubs only, not tried against the service); zenith rotate-data-key
+security	Rotate an encrypted data key without replacing the root key	done	src/data/wrapping.rs, test data::wrapping::tests::every_provider_opens_what_it_sealed (HTTP stubs only, not tried against the service); zenith rotate-data-key
 admin	View the server version from the command line	todo	src/platform.rs::USAGE lists serve, migrate, create-org, set-role and rotate-key; it has no version command.
 admin	List installed plugins from the command line	todo	src/platform.rs::command handles organization commands, and src/main.rs links built-in modules without a plugin registry.
 provision	Reload provisioned data sources without restarting	done	src/provision.rs::reload_datasources; test provision::tests::data_sources_are_applied_once_updated_on_change_and_never_removed
@@ -68,6 +68,6 @@ provision	Preserve manually created resources during provisioning	done	src/provi
 live	Stream Telegraf line protocol as parsed metric frames	todo	src/live.rs::push publishes non-JSON request bodies as text; it does not parse Influx line protocol into data frames.
 live	Subscribe to data source plugin live channels	todo	src/live.rs::Viewer::may_read accepts dashboard and stream channels; it has no data source plugin channel scope.
 live	Relay live updates across nodes using Redis	todo	src/live.rs::Hub::listen relays through PostgreSQL notifications; it has no Redis live engine.
-security	Block configured hostnames for all outgoing requests	todo	src/data/http.rs::blocked denies fixed sensitive IP ranges and ::allowed applies a proxy whitelist; neither provides a global hostname deny list.
-security	Drop a configured list of headers from outgoing requests	todo	src/data/http.rs::forward forwards only content type and accept from the caller, but has no configurable header drop list for data source and alert requests.
-security	Drop a configured list of cookies from outgoing requests	todo	src/data/http.rs::forward does not forward caller cookies; it has no configurable cookie drop list for configured outgoing requests.
+security	Block configured hostnames for all outgoing requests	done	src/data/egress.rs, tests data::egress::tests and data::tests::denied_hosts_and_listed_headers_apply_to_data_sources
+security	Drop a configured list of headers from outgoing requests	done	src/data/egress.rs, tests data::egress::tests and data::tests::denied_hosts_and_listed_headers_apply_to_data_sources
+security	Drop a configured list of cookies from outgoing requests	done	src/data/egress.rs, tests data::egress::tests and data::tests::denied_hosts_and_listed_headers_apply_to_data_sources

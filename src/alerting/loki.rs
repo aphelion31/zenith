@@ -1,6 +1,7 @@
 //! State history in Loki, next to the copy PostgreSQL always keeps. With Loki as the primary the
 //! history is read from there.
 
+use crate::data::egress::Outgoing as _;
 use std::collections::{BTreeMap, HashSet};
 
 use chrono::{DateTime, Utc};
@@ -66,7 +67,7 @@ pub async fn request(
 
 async fn answer(request: reqwest::RequestBuilder) -> Result<Vec<u8>, String> {
     let failed = |error: reqwest::Error| error.without_url().to_string();
-    let response = request.send().await.map_err(failed)?;
+    let response = request.send_cleaned().await.map_err(failed)?;
     let status = response.status();
     if !status.is_success() {
         return Err(format!("Loki answered {}", status.as_u16()));

@@ -546,7 +546,11 @@ fn wrong(need: &str, path: &str, [none, outsider, viewer, editor]: [u16; 4]) -> 
 async fn every_api_route_asks_for_what_the_table_says(pool: PgPool) {
     let all = routes();
     let table = table(include_str!("route_access.tsv"));
-    let listed: BTreeSet<(String, String)> = table.keys().cloned().collect();
+    let listed: BTreeSet<(String, String)> = table
+        .keys()
+        .filter(|(_, path)| path.starts_with("/api/"))
+        .cloned()
+        .collect();
     let new: Vec<_> = all.difference(&listed).collect();
     let gone: Vec<_> = listed.difference(&all).collect();
     assert!(new.is_empty(), "add to src/route_access.tsv: {new:?}");

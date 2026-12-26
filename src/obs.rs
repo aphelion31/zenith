@@ -1,5 +1,6 @@
 //! Watching the server: Prometheus metrics, one log line per request and optional OTLP traces.
 
+use crate::data::egress::Outgoing as _;
 use std::{
     cell::RefCell,
     collections::BTreeMap,
@@ -204,7 +205,7 @@ pub fn mail(start: SystemTime, sent: bool) {
 
 /// Follows the share that a sampling server names.
 async fn follow_sampling(url: String, share: Arc<AtomicU64>) {
-    let client = reqwest::Client::new();
+    let client = no_redirects();
     let mut every = tokio::time::interval(Duration::from_secs(60));
     loop {
         every.tick().await;
@@ -212,7 +213,7 @@ async fn follow_sampling(url: String, share: Arc<AtomicU64>) {
             .get(&url)
             .query(&[("service", "zenith")])
             .timeout(FLUSH)
-            .send()
+            .send_cleaned()
             .await;
         let answer = match answer.and_then(reqwest::Response::error_for_status) {
             Ok(answer) => answer.json::<Value>().await,
@@ -227,6 +228,14 @@ async fn follow_sampling(url: String, share: Arc<AtomicU64>) {
             Err(error) => tracing::warn!(%error, "the sampling server did not answer"),
         }
     }
+}
+
+/// A redirect would lead to a host the deny list was never asked about.
+fn no_redirects() -> reqwest::Client {
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .build();
+    client.expect("a client without redirects builds")
 }
 
 /// What the server holds, counted now and then for the metrics.
@@ -658,7 +667,7 @@ fn span(
 /// Hands spans to the collector or the file in batches.
 // ponytail: spans still queued at shutdown are lost, flush them if that ever matters.
 async fn export(sink: Sink, mut spans: mpsc::Receiver<Value>) {
-    let client = reqwest::Client::new();
+    let client = no_redirects();
     let mut batch = Vec::new();
     let mut tick = tokio::time::interval(FLUSH);
     loop {
@@ -687,7 +696,7 @@ async fn export(sink: Sink, mut spans: mpsc::Receiver<Value>) {
                         .timeout(FLUSH)
                         .header(header::CONTENT_TYPE, "application/json")
                         .body(body.to_string())
-                        .send()
+                        .send_cleaned()
                         .await;
                     if let Err(error) = sent.and_then(reqwest::Response::error_for_status) {
                         tracing::warn!(%error, "traces were not accepted");
