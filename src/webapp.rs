@@ -30,7 +30,7 @@ fn served<S: Clone + Send + Sync + 'static>(folder: Option<PathBuf>) -> Router<S
     )
 }
 
-fn kind(file: &Path) -> &'static str {
+pub(crate) fn kind(file: &Path) -> &'static str {
     match file.extension().and_then(|e| e.to_str()).unwrap_or_default() {
         "js" => "text/javascript; charset=utf-8",
         "css" => "text/css; charset=utf-8",
