@@ -37,7 +37,7 @@ pub fn router() -> Router<AppState> {
         .route("/api/ruler/grafana/api/v1/rules", get(grafana_all))
         .route(
             "/api/ruler/grafana/api/v1/rules/{namespace}",
-            get(grafana_namespace).post(grafana_save),
+            get(grafana_namespace).post(grafana_save).patch(grafana_pause),
         )
         .route(
             "/api/ruler/grafana/api/v1/rules/{namespace}/{group}",
@@ -215,6 +215,54 @@ async fn grafana_namespace(
 ) -> Result<Json<Namespaces>, Error> {
     super::rules::require_folder(&pool, &me, &namespace, super::rules::Verb::Read).await?;
     grafana_list(pool, me, Some(namespace)).await
+}
+
+#[derive(serde::Deserialize)]
+struct Pause {
+    is_paused: Option<bool>,
+}
+
+/// Pauses or resumes every rule of one folder. A group with a provisioned rule is left alone as a
+/// whole, and its rules are counted as skipped.
+async fn grafana_pause(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(namespace): Path<String>,
+    Json(pause): Json<Pause>,
+) -> Answer {
+    super::rules::require_folder(&pool, &me, &namespace, super::rules::Verb::Write).await?;
+    let paused = pause
+        .is_paused
+        .ok_or_else(|| Error::new(StatusCode::BAD_REQUEST, "missing request body"))?;
+    let (updated, skipped): (i64, i64) = sqlx::query_as(
+        "WITH held AS (
+             SELECT uid, bool_or(EXISTS (SELECT 1 FROM alert_provenance p
+                 WHERE p.org_id = r.org_id AND p.kind = 'rule' AND p.key = r.uid))
+                 OVER (PARTITION BY rule_group) AS locked
+             FROM alert_rule r WHERE r.org_id = $1 AND r.folder_uid = $2
+         ), changed AS (
+             UPDATE alert_rule SET is_paused = $3, updated_at = now(),
+                 spec = jsonb_set(spec, '{isPaused}', to_jsonb($3))
+             WHERE org_id = $1 AND uid IN (SELECT uid FROM held WHERE NOT locked)
+         )
+         SELECT count(*) FILTER (WHERE NOT locked), count(*) FILTER (WHERE locked) FROM held",
+    )
+    .bind(me.org_id)
+    .bind(&namespace)
+    .bind(paused)
+    .fetch_one(&pool)
+    .await?;
+    Ok((
+        StatusCode::ACCEPTED,
+        Json(json!({
+            "message": match updated + skipped {
+                0 => "no rules to update in namespace",
+                _ => "rules updated successfully",
+            },
+            "updated": updated,
+            "skipped": skipped,
+        })),
+    ))
 }
 
 async fn grafana_save(
@@ -793,5 +841,70 @@ mod frontend_tests {
         let (status, saved) = call(&pool, "GET", "/api/v1/provisioning/alert-rules", admin, None).await;
         assert_eq!(status, 200);
         assert!(saved.as_array().unwrap().is_empty());
+    }
+
+    #[sqlx::test]
+    async fn a_folder_is_paused_and_resumed_without_its_provisioned_rules(pool: PgPool) {
+        let admin = Some("superadmin");
+        let folder = json!({ "uid": "infra", "title": "Infra" });
+        assert_eq!(call(&pool, "POST", "/api/folders", admin, Some(folder)).await.0, 200);
+        let namespace = "/api/ruler/grafana/api/v1/rules/infra";
+        let group = json!({ "name": "own", "interval": "1m", "rules": [{ "for": "0s", "grafana_alert": {
+            "title": "own", "condition": "A", "data": [{ "refId": "A", "datasourceUid": "x" }] } }] });
+        let (status, body) = call(&pool, "POST", namespace, admin, Some(group)).await;
+        assert!(status < 300, "{status} {body}");
+        let fixed = json!({ "uid": "fixed", "title": "fixed", "folderUID": "infra", "ruleGroup": "file",
+            "condition": "A", "data": [{ "refId": "A", "datasourceUid": "x" }] });
+        let provisioning = "/api/v1/provisioning/alert-rules";
+        assert_eq!(call(&pool, "POST", provisioning, admin, Some(fixed)).await.0, 201);
+
+        // A plain rule that shares its group is left alone with it.
+        let mixed = json!({ "uid": "mixed", "title": "mixed", "folderUID": "infra", "ruleGroup": "file",
+            "condition": "A", "data": [{ "refId": "A", "datasourceUid": "x" }] });
+        assert_eq!(call(&pool, "POST", provisioning, admin, Some(mixed)).await.0, 201);
+        sqlx::query("DELETE FROM alert_provenance WHERE key = 'mixed'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let empty = json!({ "uid": "empty", "title": "Empty" });
+        assert_eq!(call(&pool, "POST", "/api/folders", admin, Some(empty)).await.0, 200);
+        let none = "/api/ruler/grafana/api/v1/rules/empty";
+        let (status, reply) = call(&pool, "PATCH", none, admin, Some(json!({ "is_paused": true }))).await;
+        assert_eq!(status, 202, "{reply}");
+        assert_eq!(
+            reply,
+            json!({ "message": "no rules to update in namespace", "updated": 0, "skipped": 0 })
+        );
+        assert_eq!(call(&pool, "PATCH", namespace, admin, Some(json!({}))).await.0, 400);
+
+        for paused in [true, false] {
+            let body = json!({ "is_paused": paused });
+            assert_eq!(
+                call(&pool, "PATCH", namespace, Some("user"), Some(body.clone()))
+                    .await
+                    .0,
+                403
+            );
+            let (status, reply) = call(&pool, "PATCH", namespace, admin, Some(body)).await;
+            assert_eq!(status, 202, "{reply}");
+            assert_eq!(
+                reply,
+                json!({ "message": "rules updated successfully", "updated": 1, "skipped": 2 })
+            );
+            let found: Vec<(String, bool, bool)> = sqlx::query_as(
+                "SELECT title, is_paused, (spec ->> 'isPaused')::boolean IS TRUE FROM alert_rule ORDER BY title",
+            )
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+            assert_eq!(
+                found,
+                [
+                    ("fixed".into(), false, false),
+                    ("mixed".into(), false, false),
+                    ("own".into(), paused, paused)
+                ]
+            );
+        }
     }
 }
