@@ -3,18 +3,18 @@
 # area	feature	state	note
 install	Install Zenith from a Debian package repository	todo	Dockerfile builds an Alpine image; the repo has no Debian package or APT repository definition.
 install	Install Zenith from an RPM package repository	todo	Dockerfile builds an Alpine image; the repo has no RPM package or repository definition.
-install	Install Zenith with a Helm chart	todo	Dockerfile provides an image; there is no Helm chart or values file in the repo.
-install	Perform a Kubernetes rolling upgrade	todo	Dockerfile provides an image; the repo has no Kubernetes Deployment or rolling-upgrade manifest.
-install	Back up the database and server configuration	todo	README.md identifies PostgreSQL and the encryption key; scripts contain no full server backup command.
-install	Restore a complete server from backup	todo	src/dashboards/trash.rs::restore restores individual dashboards; there is no full database and configuration restore workflow.
+install	Install Zenith with a Helm chart	done	charts/zenith; workflow helm.yml installs it in a kind cluster
+install	Perform a Kubernetes rolling upgrade	done	charts/zenith; workflow helm.yml upgrades two servers and fails on any unanswered request
+install	Back up the database and server configuration	done	scripts/backup.sh; test tests/backup.rs::a_restored_backup_holds_what_the_server_held. Secrets are kept apart.
+install	Restore a complete server from backup	done	scripts/restore.sh; test tests/backup.rs::a_restored_backup_holds_what_the_server_held
 install	Migrate an existing Grafana instance	todo	src/provision.rs imports selected dashboard and data source files; it does not migrate users, permissions and server settings together.
 install	Run multiple Zenith instances against one database with verified failover	todo	src/live.rs::Hub::listen relays events through PostgreSQL, but no multi-instance failover test or deployment manifest exists.
-install	Use NATS as a live messaging backend	todo	src/live.rs::Hub::listen subscribes to PostgreSQL notifications; it has no NATS backend.
-install	Serve HTTPS directly	todo	src/main.rs serves an axum listener and README.md places Zenith behind Orbit; it has no direct TLS certificate listener.
+install	Use NATS as a live messaging backend	done	src/live/relay.rs, `live.ha_engine=nats`; test live::relay::tests::nats_carries_messages_between_servers and tests/relay.rs::two_servers_share_pushes_through_nats (real server in CI). Plain TCP only.
+install	Serve HTTPS directly	done	src/tls.rs, `server.protocol`; test tls::tests::https_follows_a_replaced_certificate
 admin	Run advisor checks	done	src/advisor.rs::run; test ui::admin::tests::the_advisor_finds_what_is_broken_and_links_to_it
 admin	Show advisor findings with links to fixes	done	src/ui/admin.rs::advice; test ui::admin::tests::the_advisor_finds_what_is_broken_and_links_to_it
-admin	Schedule advisor checks	todo	src/advisor.rs::run executes when requested; it has no scheduler.
-admin	Create an alert from advisor findings	todo	src/advisor.rs::run returns findings and links; it does not create alert rules.
+admin	Schedule advisor checks	done	src/advisor.rs::schedule, `advisor.interval`; test advisor::tests::a_scheduled_run_keeps_what_it_found
+admin	Create an alert from advisor findings	done	src/advisor.rs::metrics, `zenith_advisor_findings` for an alert rule; test advisor::tests::a_scheduled_run_keeps_what_it_found. The rule is made by the admin, not by the server.
 admin	Create an organization announcement	done	src/ui/announcements.rs::save; test ui::announcements::tests::a_banner_shows_as_safe_text_until_closed_or_changed
 admin	Dismiss an announcement	done	src/ui/announcements.rs::dismiss; test ui::announcements::tests::a_banner_shows_as_safe_text_until_closed_or_changed
 admin	Download a support bundle without secrets	done	src/platform.rs::support_bundle; test platform::tests::a_support_bundle_has_no_secret_and_can_be_encrypted
@@ -52,8 +52,8 @@ monitoring	Track request counts by route	done	src/obs.rs::record; test obs::test
 monitoring	Send metrics to Graphite	done	src/obs.rs::graphite; test obs::tests::graphite_gets_the_metrics_under_the_prefix_at_every_interval
 monitoring	Export tracing spans to a collector	done	src/obs.rs::export; test obs::tests::spans_reach_the_collector
 monitoring	Check database health	done	src/platform.rs::health; test platform::tests::health_reports_the_database_and_only_a_superadmin_reads_settings
-monitoring	Install a ready-made server monitoring dashboard	todo	src/obs.rs::exposition emits metrics; the repo has no provisioned Zenith self-monitoring dashboard.
-monitoring	Install ready-made server health alerts	todo	src/obs.rs::exposition emits metrics; the repo has no provisioned Zenith self-monitoring alert rules.
+monitoring	Install a ready-made server monitoring dashboard	done	examples/monitoring; test provision::tests::the_monitoring_kit_of_the_repository_applies
+monitoring	Install ready-made server health alerts	done	examples/monitoring/alerting/zenith.yaml; test provision::tests::the_monitoring_kit_of_the_repository_applies
 live	Receive dashboard change notifications over a WebSocket	done	src/live.rs::Hub::listen; test live::tests::dashboard_changes_reach_those_who_may_see_the_dashboard
 live	Publish metrics to an organization live stream	done	src/live.rs::push; test live::tests::pushed_metrics_stay_in_their_org_and_need_an_editor
 live	Reject a WebSocket from another origin	done	src/live.rs::connect; test live::tests::another_origin_and_too_many_sockets_are_refused
@@ -67,7 +67,7 @@ provision	Reload provisioned dashboards without restarting	done	src/provision.rs
 provision	Preserve manually created resources during provisioning	done	src/provision.rs::data_source; test provision::tests::an_object_made_by_hand_is_left_alone
 live	Stream Telegraf line protocol as parsed metric frames	done	src/live/lines.rs, src/live.rs::push and ::push_socket; test live::tests::line_protocol_reaches_a_panel_as_frames and ::line_protocol_is_taken_over_a_socket_from_editors_only
 live	Subscribe to data source plugin live channels	done	src/live/plugin.rs, the TestData streams `plugin/testdata/*`; test live::tests::a_data_source_stream_sends_readings. No other built-in source has live channels, Loki tail is not streamed.
-live	Relay live updates across nodes using Redis	todo	src/live.rs::Hub::listen relays through PostgreSQL notifications; it has no Redis live engine.
+live	Relay live updates across nodes using Redis	done	src/live/relay.rs, `live.ha_engine=redis`; test live::relay::tests::redis_carries_messages_between_servers and tests/relay.rs::two_servers_share_pushes_through_redis (real server in CI). Plain TCP, no cluster.
 security	Block configured hostnames for all outgoing requests	done	src/data/egress.rs, tests data::egress::tests and data::tests::denied_hosts_and_listed_headers_apply_to_data_sources
 security	Drop a configured list of headers from outgoing requests	done	src/data/egress.rs, tests data::egress::tests and data::tests::denied_hosts_and_listed_headers_apply_to_data_sources
 security	Drop a configured list of cookies from outgoing requests	done	src/data/egress.rs, tests data::egress::tests and data::tests::denied_hosts_and_listed_headers_apply_to_data_sources

@@ -1,0 +1,34 @@
+/* Purpose: The loading mark every Orbit tool shows: its logo inside a turning ring, and its name.
+   Caller: boot::start_html, the frontend's PageLoader. Dependencies: None. Side effects: None. */
+@keyframes orbitSpin { to { transform: rotate(360deg); } }
+.orbit-loader {
+  --orbit-loader-fg: #57606a;
+  --orbit-loader-accent: #6b2d5c;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 100dvh;
+  color: var(--orbit-loader-fg);
+  font-family: Inter, system-ui, sans-serif;
+}
+.theme-dark .orbit-loader { --orbit-loader-fg: #a5a7b0; --orbit-loader-accent: #c77bb3; }
+.orbit-loader-sm { min-height: 180px; gap: 10px; }
+.orbit-loader-badge { position: relative; width: 48px; height: 48px; display: grid; place-items: center; }
+.orbit-loader-sm .orbit-loader-badge { width: 30px; height: 30px; }
+.orbit-loader-ring {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border-radius: 9999px;
+  border: 2px solid color-mix(in srgb, var(--orbit-loader-accent) 22%, transparent);
+  border-top-color: var(--orbit-loader-accent);
+  animation: orbitSpin 0.85s cubic-bezier(0.45, 0.15, 0.55, 0.85) infinite;
+}
+.orbit-loader-logo { width: 24px; height: 24px; border-radius: 6px; display: block; }
+.orbit-loader-sm .orbit-loader-logo { width: 16px; height: 16px; border-radius: 4px; }
+.orbit-loader-label { font-size: 12.5px; font-weight: 500; }
+.orbit-loader-failed .orbit-loader-ring { animation: none; }
+@media (prefers-reduced-motion: reduce) { .orbit-loader-ring { animation: none; } }

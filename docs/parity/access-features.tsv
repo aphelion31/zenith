@@ -40,14 +40,15 @@ teams	Synchronize membership from identity-provider groups	n/a	Orbit owns identi
 teams	Create a team-owned folder when creating a team	done	test apis::tests::a_team_folder_is_made_found_and_given_away, access::tests::a_team_owns_folders; upstream page over /apis
 teams	Assign or change an existing folder owner	done	test apis::tests::a_team_folder_is_made_found_and_given_away, access::tests::a_team_owns_folders; upstream page over /apis
 teams	List folders owned by a team	done	test apis::tests::a_team_folder_is_made_found_and_given_away, access::tests::a_team_owns_folders; upstream page over /apis
-roles	Create a custom role	todo	butuh halaman di web/: API in src/access/roles.rs, test access::tests::custom_roles_are_assigned_to_users_teams_and_service_accounts
-roles	Assign a custom role to a user	todo	butuh halaman di web/: API in src/access/roles.rs, test access::tests::custom_roles_are_assigned_to_users_teams_and_service_accounts
-roles	Delete a custom role	todo	butuh halaman di web/: API in src/access/roles.rs, test access::tests::custom_roles_are_assigned_to_users_teams_and_service_accounts
+roles	Create a custom role	done	src/access/roles.rs, test access::tests::custom_roles_are_assigned_to_users_teams_and_service_accounts; page web/src/roles/RolesPage.tsx (/admin/roles)
+roles	Assign a custom role to a user	done	src/access/roles.rs, test access::tests::custom_roles_are_assigned_to_users_teams_and_service_accounts; page web/src/roles/RolesPage.tsx (/admin/roles)
+roles	Delete a custom role	done	src/access/roles.rs, test access::tests::custom_roles_are_assigned_to_users_teams_and_service_accounts; page web/src/roles/RolesPage.tsx (/admin/roles)
 roles	Assign a custom role to a team	done	src/access/roles.rs::set_team_roles; test access::tests::custom_roles_are_assigned_to_users_teams_and_service_accounts
 roles	Assign a custom role to a service account	done	src/access/roles.rs::assign; test access::tests::custom_roles_are_assigned_to_users_teams_and_service_accounts
 roles	Provision roles and team assignments from files	done	src/provision.rs::team_roles; test provision::tests::roles_of_files_are_applied_given_to_teams_and_removed
-roles	Assign a role from the team page	todo	butuh halaman di web/: API in src/access/roles.rs, test access::tests::custom_roles_are_assigned_to_users_teams_and_service_accounts
-roles	Define alert management actions in custom roles	todo	butuh halaman di web/ and backend: src/access/roles.rs::ACTIONS permits a limited set of actions and contains no alert management actions.
+roles	Assign a role from the team page	done	src/access/roles.rs, test access::tests::custom_roles_are_assigned_to_users_teams_and_service_accounts; upstream Roles tab of a team, web/patches/0004-show-custom-roles.patch
+roles	Define silence and notification actions in custom roles	done	src/access/roles.rs::ACTIONS, test access::tests::a_custom_role_lets_a_viewer_manage_silences_and_nothing_more; page /admin/roles
+roles	Define alert rule actions in custom roles	todo	alert.rules:create/read/write/delete cannot be given by a custom role; the folder scope has to hold
 roles	Change the permissions of a built-in basic role	todo	butuh halaman di web/ and backend: src/access/roles.rs::writable rejects built-in roles; the role editor updates custom roles only.
 roles	Reset basic roles to their defaults	todo	butuh halaman di web/ and backend: src/access/roles.rs::writable prevents editing built-in roles; there is no reset handler.
 accounts	Create a service account	done	src/ui/admin.rs::add_account; test ui::admin::tests::a_token_is_shown_once_and_can_be_revoked
@@ -71,8 +72,8 @@ teams	See owned folders on a team page	done	test apis::tests::a_team_folder_is_m
 users	Copy a pending organization invitation link	done	test access::tests::the_users_pages_find_what_they_ask_for, access::tests::an_invitation_is_taken_at_the_first_sign_in_and_can_be_revoked
 accounts	Migrate a single legacy API key without breaking it	n/a	Zenith never had API keys, there is nothing to migrate
 accounts	Migrate all legacy API keys at once	n/a	Zenith never had API keys, there is nothing to migrate
-roles	Assign a custom role to a team from the role page	todo	butuh halaman di web/: API in src/access/roles.rs, test access::tests::custom_roles_are_assigned_to_users_teams_and_service_accounts
-roles	Assign a custom role to a service account from the role page	todo	butuh halaman di web/: API in src/access/roles.rs, test access::tests::custom_roles_are_assigned_to_users_teams_and_service_accounts
+roles	Assign a custom role to a team from the role page	done	src/access/roles.rs, test access::tests::custom_roles_are_assigned_to_users_teams_and_service_accounts; page web/src/roles/RolesPage.tsx (/admin/roles)
+roles	Assign a custom role to a service account from the role page	done	src/access/roles.rs, test access::tests::custom_roles_are_assigned_to_users_teams_and_service_accounts; page web/src/roles/RolesPage.tsx (/admin/roles)
 teams	Create a folder for a team while creating the folder	done	test apis::tests::a_team_folder_is_made_found_and_given_away, access::tests::a_team_owns_folders; upstream page over /apis
 users	Search organization users by name or email	done	src/access/members.rs::members_of; test access::tests::members_are_listed_changed_and_removed_by_admins_only
 accounts	Create an expiring service-account token	done	test access::tests::a_team_may_edit_a_service_account_without_gaining_more, access::tests::bad_expired_revoked_and_disabled_tokens_are_refused

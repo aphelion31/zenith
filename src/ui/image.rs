@@ -906,11 +906,23 @@ pub async fn render(
     wanted: &Wanted,
 ) -> Result<Vec<u8>, Error> {
     require_dashboard(pool, me, uid, 1).await?;
-    let mut board: Value = sqlx::query_scalar("SELECT data FROM dashboard WHERE org_id = $1 AND uid = $2")
+    let board: Value = sqlx::query_scalar("SELECT data FROM dashboard WHERE org_id = $1 AND uid = $2")
         .bind(me.org_id)
         .bind(uid)
         .fetch_one(pool)
         .await?;
+    render_board(pool, me, board, uid, panel_id, wanted).await
+}
+
+/// As `render`, of a dashboard that need not be saved here. Its queries run as the session.
+pub async fn render_board(
+    pool: &PgPool,
+    me: &Session,
+    mut board: Value,
+    uid: &str,
+    panel_id: Option<u64>,
+    wanted: &Wanted,
+) -> Result<Vec<u8>, Error> {
     library::expand(pool, me, &mut board).await?;
     let turn = RENDERS
         .try_acquire()
