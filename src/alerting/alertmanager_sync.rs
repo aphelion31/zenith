@@ -192,7 +192,7 @@ mod tests {
     async fn the_settings_follow_the_alertmanager(pool: PgPool) {
         let file = |name: &str| {
             format!(
-                "alertmanager_config: |\n  route: {{ receiver: {name} }}\n  receivers: [{{ name: {name}, webhook_configs: [{{ url: 'http://x.test' }}] }}]\n"
+                "alertmanager_config: |\n  route: {{ receiver: {name} }}\n  inhibit_rules: [{{ source_matchers: ['a=b'], target_matchers: ['c=d'] }}]\n  receivers: [{{ name: {name}, webhook_configs: [{{ url: 'http://x.test' }}] }}]\n"
             )
         };
         let stored = Arc::new(Mutex::new(file("first")));
@@ -244,5 +244,20 @@ mod tests {
             .await
             .unwrap();
         assert!(!kept.contains("x.test"), "{kept}");
+
+        // A file that cannot be imported leaves everything as it was, the inhibition rules too.
+        *stored.lock().unwrap() = "alertmanager_config: |\n  nonsense: 1\n".to_owned();
+        sqlx::query("UPDATE alertmanager_sync SET synced_at = NULL")
+            .execute(&pool)
+            .await
+            .unwrap();
+        tick(&pool).await.unwrap();
+        assert_ne!(read(&pool, org_id).await.unwrap().unwrap().1, "");
+        assert_eq!(names().await, ["second"]);
+        let rules: i64 = sqlx::query_scalar("SELECT count(*) FROM inhibition_rule")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(rules, 1);
     }
 }
