@@ -306,18 +306,31 @@ pub async fn create(
 
 /// Refuses to take away the last integration of a name that a policy or a rule still sends to.
 async fn keep_routed(pool: &PgPool, org_id: i64, uid: &str, name: &str) -> Result<(), Error> {
+    keep_routed_without(pool, org_id, &[uid.to_owned()], name, None).await
+}
+
+/// `keep_routed` for several contact points going away together, with `tree` as the default policy
+/// tree will be, when that changes too.
+pub(super) async fn keep_routed_without(
+    pool: &PgPool,
+    org_id: i64,
+    uids: &[String],
+    name: &str,
+    tree: Option<&Value>,
+) -> Result<(), Error> {
     let orphaned: bool = sqlx::query_scalar(
-        "SELECT NOT EXISTS (SELECT 1 FROM contact_point WHERE org_id = $1 AND name = $3 AND uid <> $2)
-             AND (EXISTS (SELECT 1 FROM notification_policy WHERE org_id = $1 AND jsonb_path_exists(
-                 tree, '$.**.receiver ? (@ == $name)', jsonb_build_object('name', $3::text)))
+        "SELECT NOT EXISTS (SELECT 1 FROM contact_point WHERE org_id = $1 AND name = $3 AND uid <> ALL($2))
+             AND (jsonb_path_exists(COALESCE($4, (SELECT tree FROM notification_policy WHERE org_id = $1), '{}'),
+                 '$.**.receiver ? (@ == $name)', jsonb_build_object('name', $3::text))
              OR EXISTS (SELECT 1 FROM policy_tree WHERE org_id = $1 AND jsonb_path_exists(
                  tree, '$.**.receiver ? (@ == $name)', jsonb_build_object('name', $3::text)))
              OR EXISTS (SELECT 1 FROM alert_rule WHERE org_id = $1
                  AND spec -> 'notification_settings' ->> 'receiver' = $3))",
     )
     .bind(org_id)
-    .bind(uid)
+    .bind(uids)
     .bind(name)
+    .bind(tree)
     .fetch_one(pool)
     .await?;
     if orphaned {

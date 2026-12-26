@@ -99,6 +99,7 @@ GET	/api/convert/api/prom/rules/{namespace}	member	alert.rules:read
 POST	/api/convert/api/prom/rules/{namespace}	editor	alert.rules:create,alert.rules:write	{"groups":[]}
 DELETE	/api/convert/api/prom/rules/{namespace}/{group}	editor	alert.rules:delete
 GET	/api/convert/api/prom/rules/{namespace}/{group}	member	alert.rules:read
+DELETE	/api/convert/api/v1/alerts	admin	alert.notifications:write
 POST	/api/convert/api/v1/alerts	admin	alert.notifications:write	{"alertmanager_config":"route:\n  receiver: mk\nreceivers:\n- name: mk\n"}
 POST	/api/convert/api/v1/alerts/{identifier}/promote	admin	alert.notifications:write
 GET	/api/convert/prometheus/config/v1/rules	member	alert.rules:read
