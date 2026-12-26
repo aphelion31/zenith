@@ -224,7 +224,13 @@
       "permissions": "Izin",
       "service-accounts": "Akun layanan",
       "teams": "Tim",
-      "users": "Pengguna"
+      "users": "Pengguna",
+      "basic": "Peran dasar",
+      "change": "Ubah {{role}}",
+      "kept": "Aksi yang dipertahankan peran ini",
+      "reset": "Kembalikan ke bawaan",
+      "reset-body": "Semua peran dasar di organisasi ini mendapatkan kembali aksi bawaannya.",
+      "reset-confirm": "Kembalikan"
     }
   }
 }

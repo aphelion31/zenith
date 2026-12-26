@@ -222,7 +222,7 @@ pub(crate) async fn show(pool: &PgPool, org_id: i64, role: &str) -> Result<Json<
     let name = role.to_ascii_lowercase();
     Ok(Json(
         json!({ "uid": format!("basic_{name}"), "name": format!("basic:{name}"),
-        "displayName": role, "global": false, "permissions": permissions }),
+        "displayName": role, "global": false, "permissions": permissions, "comesWith": defaults(role) }),
     ))
 }
 
