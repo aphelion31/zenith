@@ -189,6 +189,7 @@ async fn grafana_list(pool: PgPool, me: Session, namespace: Option<String>) -> R
                 me.clone(),
                 State(pool.clone()),
                 Path((rule.folder_uid, rule.rule_group)),
+                Query(BTreeMap::new()),
             )
             .await?;
             entries.push(group);
