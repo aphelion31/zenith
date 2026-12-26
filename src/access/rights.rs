@@ -25,7 +25,7 @@ fn kind(path: &str) -> Option<(&'static str, &'static str)> {
         ["serviceaccounts", "search"] => ("serviceaccounts", "serviceAccounts"),
         ["serviceaccounts", _] => ("serviceaccounts", ""),
         ["org", "users"] | ["orgs", _, "users"] => ("org.users", ""),
-        ["orgs", _, "users", "search"] => ("org.users", "orgUsers"),
+        ["org", "users", "search"] | ["orgs", _, "users", "search"] => ("org.users", "orgUsers"),
         ["users", "search"] => ("users", "users"),
         ["user"] | ["users"] | ["users", _] => ("users", ""),
         _ => return None,

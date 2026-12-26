@@ -11,13 +11,13 @@ users	Enable a disabled server account	done	src/access/members.rs::enable; test 
 users	Search server accounts	done	src/access/members.rs::search_users; test access::tests::the_superadmin_manages_users
 users	Delete a server account	done	src/access/members.rs::delete_user; test access::tests::the_superadmin_manages_users
 users	Prevent removal of the last organization administrator	done	src/access/members.rs::keep_an_admin; test access::tests::an_org_never_loses_its_last_admin
-users	Invite a new person to join an organization	todo	server done over /api, the page is waiting for the new interface; test access::tests::an_invitation_is_taken_at_the_first_sign_in_and_can_be_revoked
-users	List and revoke pending organization invitations	todo	server done over /api, the page is waiting for the new interface; test access::tests::an_invitation_is_taken_at_the_first_sign_in_and_can_be_revoked
-users	Edit a server user name and email on the administration page	todo	src/ui/admin/server.rs::edit_account handles enable, disable, delete and quota; it has no name or email edit action.
-users	Assign server administrator privileges	todo	src/ui/admin/server.rs::edit_account has no server-admin privilege action; human identity role comes from Orbit tickets in src/sso.rs.
+users	Invite a new person to join an organization	done	test access::tests::the_users_pages_find_what_they_ask_for, access::tests::an_invitation_is_taken_at_the_first_sign_in_and_can_be_revoked
+users	List and revoke pending organization invitations	done	test access::tests::the_users_pages_find_what_they_ask_for, access::tests::an_invitation_is_taken_at_the_first_sign_in_and_can_be_revoked
+users	Edit a server user name and email on the administration page	n/a	Orbit's signed ticket sets name and email at every sign-in, the page shows them locked (isExternal)
+users	Assign server administrator privileges	n/a	Orbit's signed ticket says who is a superadmin at every sign-in, the page shows it locked (isGrafanaAdminExternallySynced)
 profile	Change personal theme and time zone	done	src/ui/library.rs::edit_profile; test ui::library::tests::profile_saves_preferences_and_switches_org_without_script
 profile	Switch current organization	done	src/ui/library.rs::edit_profile; test ui::library::tests::profile_saves_preferences_and_switches_org_without_script
-profile	Edit personal display name	todo	src/ui/library.rs::edit_profile updates preferences and switches organizations; it has no name edit action.
+profile	Edit personal display name	n/a	Orbit's signed ticket sets the name at every sign-in, the profile page shows it locked (disableLoginForm)
 sign-in	Change a login password	n/a	Orbit signs people in and Zenith takes its ticket
 sign-in	Sign in with a local username and password	n/a	Orbit signs people in and Zenith takes its ticket
 sign-in	Sign in with LDAP	n/a	Orbit signs people in and Zenith takes its ticket
@@ -37,9 +37,9 @@ teams	Delete a team with confirmation	done	src/ui/admin.rs::edit_team; test ui::
 teams	Search teams by name	done	src/access/teams.rs; test access::tests::teams_and_their_members
 teams	Allow a team administrator to manage their team	done	src/access/resources.rs::set_user; test access::tests::team_admins_and_service_account_editors_manage_only_theirs
 teams	Synchronize membership from identity-provider groups	todo	src/sso.rs::Identity contains email, name and role but no group claims; src/access/teams.rs only changes members explicitly.
-teams	Create a team-owned folder when creating a team	todo	server done over /api, the page is waiting for the new interface; test access::tests::a_team_owns_folders
-teams	Assign or change an existing folder owner	todo	server done over /api, the page is waiting for the new interface; test access::tests::a_team_owns_folders
-teams	List folders owned by a team	todo	server done over /api, the page is waiting for the new interface; test access::tests::a_team_owns_folders
+teams	Create a team-owned folder when creating a team	done	test apis::tests::a_team_folder_is_made_found_and_given_away, access::tests::a_team_owns_folders; upstream page over /apis
+teams	Assign or change an existing folder owner	done	test apis::tests::a_team_folder_is_made_found_and_given_away, access::tests::a_team_owns_folders; upstream page over /apis
+teams	List folders owned by a team	done	test apis::tests::a_team_folder_is_made_found_and_given_away, access::tests::a_team_owns_folders; upstream page over /apis
 roles	Create a custom role	done	src/ui/admin/server.rs::add_role; test ui::admin::tests::a_custom_role_is_created_assigned_and_deleted
 roles	Assign a custom role to a user	done	src/ui/admin/server.rs::edit_role; test ui::admin::tests::a_custom_role_is_created_assigned_and_deleted
 roles	Delete a custom role	done	src/ui/admin/server.rs::edit_role; test ui::admin::tests::a_custom_role_is_created_assigned_and_deleted
@@ -56,23 +56,23 @@ accounts	Show the token only once	done	src/ui/admin.rs::change_account; test ui:
 accounts	Revoke a service account token	done	src/ui/admin.rs::edit_account; test ui::admin::tests::a_token_is_shown_once_and_can_be_revoked
 accounts	Reject expired or revoked tokens	done	src/access/tokens.rs; test access::tests::bad_expired_revoked_and_disabled_tokens_are_refused
 accounts	Grant a user edit rights over a service account	done	src/access/resources.rs::set_user; test access::tests::team_admins_and_service_account_editors_manage_only_theirs
-accounts	Grant a team edit rights over a service account	todo	src/access/resources.rs::set_team handles service account grants; only a test is missing for team-granted service account editing.
-accounts	Manage user and team service-account grants on the page	todo	src/ui/admin.rs::edit_account changes name, role, disabled state and tokens; it has no permissions editor.
-accounts	Inspect effective permissions of a token	todo	src/access/rights.rs::describe returns resource permission descriptions; src/ui/admin.rs::account_page has no token permission debugger.
-accounts	Migrate legacy API keys to service account tokens	todo	src/access/tokens.rs creates and revokes service tokens; it has no legacy API key migration workflow.
+accounts	Grant a team edit rights over a service account	done	test access::tests::a_team_may_edit_a_service_account_without_gaining_more
+accounts	Manage user and team service-account grants on the page	done	test access::tests::a_team_may_edit_a_service_account_without_gaining_more, access::tests::team_admins_and_service_account_editors_manage_only_theirs; the page is upstream, over /api/access-control/serviceaccounts
+accounts	Inspect effective permissions of a token	done	test access::tests::a_team_may_edit_a_service_account_without_gaining_more; GET /api/access-control/user/actions with the token
+accounts	Migrate legacy API keys to service account tokens	n/a	Zenith never had API keys, there is nothing to migrate
 permissions	Show inherited folder grants	done	src/access/resources.rs::inherited; test access::tests::folder_permissions_keep_the_defaults_and_show_what_is_inherited
 permissions	Grant a user folder administration	done	src/access/resources.rs::set_user; test access::tests::folder_permissions_keep_the_defaults_and_show_what_is_inherited
 permissions	Restrict a data source with an explicit access list	done	src/access/resources.rs::apply; test access::tests::a_data_source_with_its_own_list_is_closed_to_everyone_else
 provisioning	Provision users and teams through SCIM	todo	src/provision.rs::role and ::team_roles provision RBAC files; there is no SCIM user or group endpoint.
-teams	Create a team-owned folder from dashboard browsing	todo	src/ui/folders.rs creates folders, but its new-folder form has no team owner selection.
-teams	Find folders owned by the current user's teams	todo	server done over /api, the page is waiting for the new interface; test access::tests::a_team_owns_folders
-teams	Prefer a team-owned folder when saving a dashboard	todo	src/ui/dashboards.rs::edit saves a dashboard selection; no owned-team folder is preselected.
-teams	See owned folders on a team page	todo	src/ui/admin.rs::team_page loads team members and settings, but no folder ownership list.
-users	Copy a pending organization invitation link	todo	src/access/members.rs::add_member adds existing accounts directly; there is no pending organization invitation or link.
-accounts	Migrate a single legacy API key without breaking it	todo	src/access/tokens.rs creates new bearer tokens; it has no existing API key conversion.
-accounts	Migrate all legacy API keys at once	todo	src/access/tokens.rs creates service account tokens, but has no batch API key migration action.
+teams	Create a team-owned folder from dashboard browsing	done	test apis::tests::a_team_folder_is_made_found_and_given_away, access::tests::a_team_owns_folders; upstream page over /apis
+teams	Find folders owned by the current user's teams	done	test apis::tests::a_team_folder_is_made_found_and_given_away, access::tests::a_team_owns_folders; upstream page over /apis
+teams	Prefer a team-owned folder when saving a dashboard	done	test apis::tests::a_team_folder_is_made_found_and_given_away, access::tests::a_team_owns_folders; upstream page over /apis
+teams	See owned folders on a team page	done	test apis::tests::a_team_folder_is_made_found_and_given_away, access::tests::a_team_owns_folders; upstream page over /apis
+users	Copy a pending organization invitation link	done	test access::tests::the_users_pages_find_what_they_ask_for, access::tests::an_invitation_is_taken_at_the_first_sign_in_and_can_be_revoked
+accounts	Migrate a single legacy API key without breaking it	n/a	Zenith never had API keys, there is nothing to migrate
+accounts	Migrate all legacy API keys at once	n/a	Zenith never had API keys, there is nothing to migrate
 roles	Assign a custom role to a team from the role page	todo	code: src/ui/admin/server.rs::edit_role accepts team_ selections; only a test is missing for the team assignment form.
 roles	Assign a custom role to a service account from the role page	todo	src/ui/admin/server.rs::role_page preserves existing service account holders, but does not offer service accounts for selection.
-teams	Create a folder for a team while creating the folder	todo	src/ui/folders.rs creates a regular folder; its form does not select or store a team owner.
+teams	Create a folder for a team while creating the folder	done	test apis::tests::a_team_folder_is_made_found_and_given_away, access::tests::a_team_owns_folders; upstream page over /apis
 users	Search organization users by name or email	done	src/access/members.rs::members_of; test access::tests::members_are_listed_changed_and_removed_by_admins_only
-accounts	Create an expiring service-account token	todo	code: src/ui/admin.rs::edit_account passes secondsToLive to src/access/tokens.rs::create_token; only a page test is missing for a finite lifetime.
+accounts	Create an expiring service-account token	done	test access::tests::a_team_may_edit_a_service_account_without_gaining_more, access::tests::bad_expired_revoked_and_disabled_tokens_are_refused
