@@ -129,7 +129,7 @@ pub(super) async fn branches(address: &str, token: &str) -> Result<Vec<String>, 
 /// Asks the host to call `url` at every push, and returns the id of the hook.
 pub(super) async fn add_hook(address: &str, token: &str, url: &str, secret: &str) -> Result<i64, String> {
     let api = Api::open(address, token).await?;
-    let hook = json!({ "name": "web", "active": true, "events": ["push"],
+    let hook = json!({ "name": "web", "active": true, "events": ["push", "pull_request"],
                        "config": { "url": url, "secret": secret, "content_type": "json" } });
     let made = api.ask(Method::POST, "hooks", Some(hook)).await?;
     made["id"]
@@ -144,6 +144,57 @@ pub(super) async fn remove_hook(address: &str, token: &str, id: i64) -> Result<(
         200..300 | 404 => Ok(()),
         status => Err(format!("The repository host answered {status}")),
     }
+}
+
+/// The files a pull request adds or changes, the first hundred.
+pub(super) async fn changed(address: &str, token: &str, number: i64) -> Result<Vec<String>, String> {
+    let api = Api::open(address, token).await?;
+    let found = api
+        .ask(Method::GET, &format!("pulls/{number}/files?per_page=100"), None)
+        .await?;
+    let found = found.as_array().ok_or("The repository host sent no list")?;
+    Ok(found
+        .iter()
+        .filter(|file| file["status"] != "removed")
+        .filter_map(|file| file["filename"].as_str().map(str::to_owned))
+        .collect())
+}
+
+/// The text of a file as it is at a commit.
+pub(super) async fn content(address: &str, token: &str, path: &str, commit: &str) -> Result<String, String> {
+    let api = Api::open(address, token).await?;
+    let contents = contents_of(path)?;
+    let found = api.ask(Method::GET, &format!("{contents}?ref={commit}"), None).await?;
+    let encoded: String = found["content"]
+        .as_str()
+        .unwrap_or_default()
+        .split_whitespace()
+        .collect();
+    let bytes = STANDARD
+        .decode(encoded)
+        .map_err(|_| "The repository host sent no file")?;
+    String::from_utf8(bytes).map_err(|_| "The file is not text".into())
+}
+
+/// Says something on a pull request.
+pub(super) async fn comment(address: &str, token: &str, number: i64, text: &str) -> Result<(), String> {
+    let api = Api::open(address, token).await?;
+    api.ask(
+        Method::POST,
+        &format!("issues/{number}/comments"),
+        Some(json!({ "body": text })),
+    )
+    .await?;
+    Ok(())
+}
+
+/// The address of a file below the repository, its parts escaped.
+fn contents_of(path: &str) -> Result<String, String> {
+    let mut file = Url::parse("http://path").map_err(|_| "Not an address")?;
+    file.path_segments_mut()
+        .map_err(|()| "Not an address")?
+        .extend(path.split('/'));
+    Ok(format!("contents{}", file.path()))
 }
 
 /// What one write is: the file, its new content and where it goes.
@@ -175,11 +226,7 @@ pub(super) async fn put(address: &str, token: &str, change: Change<'_>) -> Resul
         }
     }
     let target = branch.unwrap_or(change.base);
-    let mut file = Url::parse("http://path").map_err(|_| "Not an address")?;
-    file.path_segments_mut()
-        .map_err(|()| "Not an address")?
-        .extend(change.path.split('/'));
-    let contents = format!("contents{}", file.path());
+    let contents = contents_of(change.path)?;
     let found = api.send(Method::GET, &format!("{contents}?ref={target}"), None).await?;
     let mut body = json!({ "message": change.message, "branch": target });
     if let Some((name, email)) = change.author {
