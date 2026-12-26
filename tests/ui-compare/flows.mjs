@@ -25,7 +25,7 @@ async function until(check, what) {
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 
 // A dashboard of its own for each flow, so that one flow does not see what another changed.
-async function board(page, uid, panel) {
+async function board(page, uid, panel, extra) {
   await json(page, '/api/dashboards/db', { method: 'POST', data: { overwrite: true, dashboard: {
     uid, title: uid, schemaVersion: 39, timezone: 'utc',
     time: { from: '2024-01-01T00:00:00Z', to: '2024-01-01T01:00:00Z' },
@@ -34,6 +34,7 @@ async function board(page, uid, panel) {
       targets: [{ refId: 'A', scenarioId: 'csv_content',
         csvContent: 'time,low,high\n2024-01-01T00:00:00Z,1,8\n2024-01-01T00:30:00Z,2,9' }],
       ...panel }],
+    ...extra,
   } } });
   await page.goto(`/d/${uid}`);
 }
@@ -45,7 +46,62 @@ async function save(page) {
   await page.getByRole('dialog').getByRole('button', { name: /^Save$/ }).click();
 }
 
+const panels = (page) => page.locator('[data-testid^="data-testid Panel header"]');
+
+async function counts(page, wanted) {
+  await until(async () => (await panels(page).count()) === wanted, `${wanted} panels`);
+}
+
+// Copies the only panel with the keyboard shortcut of the panel under the pointer.
+async function duplicate(page, uid) {
+  await board(page, uid, {});
+  await page.getByTestId('data-testid Edit dashboard button').click();
+  await panels(page).first().hover();
+  await page.keyboard.press('p');
+  await page.keyboard.press('d');
+  await counts(page, 2);
+}
+
 const flows = {
+  async 'copy a panel and save'(page) {
+    await duplicate(page, 'flow-copy');
+    await save(page);
+    await until(async () => (await stored(page, 'flow-copy')).panels.length === 2, 'two stored panels');
+  },
+  async 'take back and redo a change'(page) {
+    await duplicate(page, 'flow-undo');
+    await page.getByRole('button', { name: /^Undo/ }).click();
+    await counts(page, 1);
+    await page.getByRole('button', { name: /^Redo/ }).click();
+    await counts(page, 2);
+  },
+  async 'jump to a panel from the content outline'(page) {
+    const place = (id, title, y) => ({ id, title, type: 'text', gridPos: { h: 10, w: 24, x: 0, y }, options: { content: title } });
+    await board(page, 'flow-outline', {}, { panels: [place(1, 'First panel', 0), place(2, 'Middle panel', 40), place(3, 'Last panel', 80)] });
+    await page.getByRole('button', { name: /Content outline|^Outline$/ }).first().click();
+    await page.getByText('Last panel', { exact: true }).first().click();
+    const last = page.getByTestId('data-testid Panel header Last panel');
+    await until(async () => {
+      const at = await last.boundingBox().catch(() => null);
+      return at !== null && at.y >= 0 && at.y < 900;
+    }, 'the last panel in view');
+  },
+  async 'use a variable in a transformation'(page) {
+    await board(page, 'flow-transform',
+      { type: 'table', transformations: [{ id: 'filterFieldsByName', options: { include: { pattern: '^$series$' } } }] },
+      { templating: { list: [{ name: 'series', type: 'custom', query: 'low,high', current: { text: 'low', value: 'low' } }] } });
+    await page.getByRole('columnheader', { name: 'low' }).waitFor();
+    if (await page.getByRole('columnheader', { name: 'high' }).count()) throw new Error('the other column is still shown');
+  },
+  async 'pan the time range on a panel'(page) {
+    await board(page, 'flow-pan', {});
+    const axis = await page.locator('.u-axis').first().boundingBox();
+    await page.mouse.move(axis.x + axis.width * 0.5, axis.y + axis.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(axis.x + axis.width * 0.25, axis.y + axis.height / 2, { steps: 10 });
+    await page.mouse.up();
+    await page.waitForURL(/from=2024-01-01T00(%3A|:)1/);
+  },
   async 'isolate a series from the legend'(page) {
     await board(page, 'flow-isolate', {});
     const item = (name) => page.getByTestId(`data-testid VizLegend series ${name}`);
