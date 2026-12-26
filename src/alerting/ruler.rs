@@ -238,6 +238,33 @@ async fn grafana_save(
             .filter(|uid| !uid.is_empty())
         {
             super::provenance::unlocked(&pool, me.org_id, "rule", uid).await?;
+            let old: Option<Value> = sqlx::query_scalar("SELECT spec FROM alert_rule WHERE org_id = $1 AND uid = $2")
+                .bind(me.org_id)
+                .bind(uid)
+                .fetch_optional(&pool)
+                .await?;
+            if let Some(old) = old {
+                for (incoming, stored) in [
+                    ("is_paused", "isPaused"),
+                    ("missing_series_evals_to_resolve", "missingSeriesEvalsToResolve"),
+                    ("no_data_state", "noDataState"),
+                    ("exec_err_state", "execErrState"),
+                ] {
+                    if !definition.contains_key(incoming)
+                        && !definition.contains_key(stored)
+                        && let Some(value) = old.get(stored)
+                    {
+                        definition.insert(stored.into(), value.clone());
+                    }
+                }
+                for key in ["for", "keep_firing_for"] {
+                    if item.get(key).is_none()
+                        && let Some(value) = old.get(key)
+                    {
+                        definition.insert(key.into(), value.clone());
+                    }
+                }
+            }
         }
         if definition.get("missing_series_evals_to_resolve") == Some(&json!(0)) {
             definition.remove("missing_series_evals_to_resolve");
@@ -455,6 +482,54 @@ mod frontend_tests {
                 .0,
             404
         );
+    }
+
+    #[sqlx::test]
+    async fn frontend_partial_update_keeps_optional_rule_settings(pool: PgPool) {
+        let admin = Some("superadmin");
+        assert_eq!(
+            call(
+                &pool,
+                "POST",
+                "/api/folders",
+                admin,
+                Some(json!({"uid":"infra", "title":"Infra"}))
+            )
+            .await
+            .0,
+            200
+        );
+        let original = json!({"uid":"r", "title":"Old", "folderUID":"infra", "ruleGroup":"g", "condition":"A", "data":[{"refId":"A"}], "isPaused":true, "missingSeriesEvalsToResolve":4, "noDataState":"OK", "execErrState":"OK", "for":"5m", "keepFiringFor":"2m"});
+        assert_eq!(
+            call(&pool, "POST", "/api/v1/provisioning/alert-rules", admin, Some(original))
+                .await
+                .0,
+            201
+        );
+        sqlx::query("DELETE FROM alert_provenance WHERE org_id = $1 AND kind = $2 AND key = $3")
+            .bind(1_i64)
+            .bind("rule")
+            .bind("r")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let payload = json!({"name":"g", "interval":"60s", "rules":[{"grafana_alert":{"uid":"r", "title":"New", "condition":"A", "data":[{"refId":"A"}]}}]});
+        let (status, body) = call(
+            &pool,
+            "POST",
+            "/api/ruler/grafana/api/v1/rules/infra",
+            admin,
+            Some(payload),
+        )
+        .await;
+        assert_eq!(status, 202, "{body}");
+        let (_, rule) = call(&pool, "GET", "/api/v1/provisioning/alert-rules/r", admin, None).await;
+        assert_eq!(rule["isPaused"], true);
+        assert_eq!(rule["missingSeriesEvalsToResolve"], 4);
+        assert_eq!(rule["for"], "5m");
+        assert_eq!(rule["keep_firing_for"], "2m");
+        assert_eq!(rule["noDataState"], "OK");
+        assert_eq!(rule["execErrState"], "OK");
     }
 
     #[sqlx::test]
