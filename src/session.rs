@@ -9,6 +9,7 @@ use sha2::{Digest as _, Sha256};
 use sqlx::PgPool;
 
 use crate::{
+    access::basic,
     error::Error,
     sso::{self, Identity, Role, Secret},
 };
@@ -49,7 +50,7 @@ impl Session {
     /// Creates the account on first sight, as a Viewer of the first org unless the server settings
     /// say otherwise. A member removed later is not added again.
     // ponytail: one small write per request, throttle last_seen_at if it shows up in a profile.
-    async fn open(pool: &PgPool, who: Identity) -> Result<Self, Error> {
+    async fn open(pool: &PgPool, who: Identity) -> Result<(Self, Vec<String>), Error> {
         let is_admin = who.role == Role::Superadmin;
         let email = who.email.trim().to_lowercase();
         let mut tx = pool.begin().await?;
@@ -104,45 +105,56 @@ impl Session {
                 org_id = invited;
             }
         }
-        let role: Option<String> =
-            sqlx::query_scalar("SELECT role FROM org_member WHERE org_id = $1 AND account_id = $2")
-                .bind(org_id)
-                .bind(account_id)
-                .fetch_optional(&mut *tx)
-                .await?;
+        // With the role comes what the org took from it. Nothing is taken from a superadmin.
+        let found: Option<(String, Vec<String>)> = sqlx::query_as(
+            "SELECT m.role, ARRAY(SELECT r.action FROM basic_role_removed r
+                 WHERE r.org_id = m.org_id AND r.role = m.role)
+             FROM org_member m WHERE m.org_id = $1 AND m.account_id = $2",
+        )
+        .bind(org_id)
+        .bind(account_id)
+        .fetch_optional(&mut *tx)
+        .await?;
         tx.commit().await?;
-        let org_role = if is_admin { Some("Admin".into()) } else { role };
-        Ok(Self {
+        let (org_role, removed) = match found {
+            _ if is_admin => (Some("Admin".into()), Vec::new()),
+            Some((role, removed)) => (Some(role), removed),
+            None => (None, Vec::new()),
+        };
+        let session = Self {
             account_id,
             email,
             name: who.name,
             is_admin,
             org_id,
             org_role: org_role.ok_or(Error::new(StatusCode::FORBIDDEN, "You are not a member of this org"))?,
-        })
+        };
+        Ok((session, removed))
     }
 
     /// A service account, in the one org its token was made for.
-    async fn from_token(pool: &PgPool, token: &str) -> Result<Self, Error> {
-        let (account_id, email, name, org_id, org_role) = sqlx::query_as(
+    async fn from_token(pool: &PgPool, token: &str) -> Result<(Self, Vec<String>), Error> {
+        let (account_id, email, name, org_id, org_role, removed) = sqlx::query_as(
             "UPDATE service_token t SET last_used_at = now() FROM account a, org_member m
              WHERE t.token_hash = $1 AND (t.expires_at IS NULL OR t.expires_at > now())
              AND a.id = t.account_id AND a.is_service AND NOT a.is_disabled
              AND m.org_id = t.org_id AND m.account_id = t.account_id
-             RETURNING a.id, a.email, a.name, t.org_id, m.role",
+             RETURNING a.id, a.email, a.name, t.org_id, m.role,
+             ARRAY(SELECT r.action FROM basic_role_removed r WHERE r.org_id = t.org_id AND r.role = m.role)",
         )
         .bind(token_hash(token))
         .fetch_optional(pool)
         .await?
         .ok_or(Error::new(StatusCode::UNAUTHORIZED, "Invalid token"))?;
-        Ok(Self {
+        let session = Self {
             account_id,
             email,
             name,
             is_admin: false,
             org_id,
             org_role,
-        })
+        };
+        Ok((session, removed))
     }
 }
 
@@ -179,13 +191,19 @@ where
                     "Send a ticket or a token, not both",
                 ));
             }
-            let session = Self::from_token(&PgPool::from_ref(state), token).await?;
+            let (session, removed) = Self::from_token(&PgPool::from_ref(state), token).await?;
+            if !removed.is_empty() {
+                basic::gate(&PgPool::from_ref(state), &session, parts, &removed).await?;
+            }
             crate::data::signed_in(&session.email, session.account_id);
             crate::ui::i18n::note(&PgPool::from_ref(state), session.org_id, session.account_id);
             return Ok(session);
         }
         let who = Identity::from_request_parts(parts, state).await?;
-        let session = Self::open(&PgPool::from_ref(state), who).await?;
+        let (session, removed) = Self::open(&PgPool::from_ref(state), who).await?;
+        if !removed.is_empty() {
+            basic::gate(&PgPool::from_ref(state), &session, parts, &removed).await?;
+        }
         crate::data::signed_in(&session.email, session.account_id);
         crate::ui::i18n::note(&PgPool::from_ref(state), session.org_id, session.account_id);
         Ok(session)
