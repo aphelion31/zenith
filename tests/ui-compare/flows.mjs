@@ -83,14 +83,14 @@ async function drag(page, from, to) {
 // A dashboard with one row that carries its own variable and annotation query.
 async function sectioned(page, uid) {
   const name = uid;
-  const path = '/apis/dashboard.grafana.app/v2beta1/namespaces/default/dashboards';
+  const path = '/apis/dashboard.grafana.app/v2/namespaces/default/dashboards';
   await page.request.delete(`${path}/${name}`);
   const series = { kind: 'Panel', spec: { id: 1, title: 'In the row', description: '', links: [],
     data: { kind: 'QueryGroup', spec: { transformations: [], queryOptions: {}, queries: [{ kind: 'PanelQuery', spec: {
       refId: 'A', hidden: false, query: { kind: 'DataQuery', group: 'grafana-testdata-datasource', version: 'v0',
         datasource: { name: 'compare-testdata' }, spec: { scenarioId: 'random_walk', alias: '${colour}' } } } }] } },
     vizConfig: { kind: 'VizConfig', group: 'timeseries', version: '', spec: { options: {}, fieldConfig: { defaults: {}, overrides: [] } } } } };
-  await json(page, path, { method: 'POST', data: { apiVersion: 'dashboard.grafana.app/v2beta1', kind: 'Dashboard',
+  await json(page, path, { method: 'POST', data: { apiVersion: 'dashboard.grafana.app/v2', kind: 'Dashboard',
     metadata: { name }, spec: { title: name, tags: [], links: [], annotations: [], variables: [], cursorSync: 'Off',
       liveNow: false, preload: false, elements: { one: series },
       timeSettings: { timezone: 'utc', from: '2024-01-01T00:00:00Z', to: '2024-01-01T01:00:00Z', autoRefresh: '',
@@ -359,8 +359,8 @@ const flows = {
     await counts(page, 2);
   },
   async 'write the built-in variables'(page) {
-    await board(page, 'flow-builtin', {}, { panels: [note(1, 'Built in', 0, 'theme ${__theme} ns ${__namespace}')] });
-    await page.getByText(/theme (light|dark) ns default/).waitFor();
+    await board(page, 'flow-builtin', {}, { panels: [note(1, 'Built in', 0, 'mode ${__theme.colors.mode} ns ${__namespace}')] });
+    await page.getByText(/mode (light|dark) ns default/).waitFor();
     const answer = await json(page, '/api/ds/query', { method: 'POST', data: { from: 'now-1h', to: 'now', queries: [{
       refId: 'A', datasource: { type: 'prometheus', uid: 'compare-prometheus' }, instant: true,
       expr: 'vector($__rate_interval_ms)', intervalMs: 15000, maxDataPoints: 500 }] } });
@@ -384,7 +384,9 @@ const flows = {
     await until(async () => (await reader.getByText('alpha', { exact: true }).count()) === 0, 'the other host gone');
   },
   async 'fan a panel out by series'(page) {
-    await board(page, 'flow-fanout', {});
+    const only = (refId, name) => ({ refId, scenarioId: 'csv_content',
+      csvContent: `time,${name}\n2024-01-01T00:00:00Z,1\n2024-01-01T00:30:00Z,2` });
+    await board(page, 'flow-fanout', { targets: [only('A', 'low'), only('B', 'high')] });
     await header(page, 'Two series').hover();
     await page.keyboard.press('v');
     await page.getByRole('radio', { name: 'By series' }).check({ force: true });
@@ -393,12 +395,13 @@ const flows = {
   async 'filter from the tooltip of a data point'(page) {
     await board(page, 'flow-point', { datasource: { type: 'prometheus', uid: 'compare-prometheus' },
       targets: [{ refId: 'A', expr: 'up', range: true }] }, { time: { from: 'now-5m', to: 'now' },
-      templating: { list: [{ name: 'filters', type: 'adhoc', filters: [],
+      templating: { list: [{ name: 'filters', type: 'adhoc', enableGroupBy: true,
+        filters: [{ key: 'job', operator: 'groupBy', value: '' }],
         datasource: { type: 'prometheus', uid: 'compare-prometheus' } }] } });
     const plot = page.locator('.u-over').first();
     const area = await plot.boundingBox();
     await plot.click({ position: { x: area.width - 8, y: area.height / 2 } });
-    await page.getByRole('button', { name: /^Filter for/ }).first().click();
+    await page.getByTestId('data-testid viz-tooltip-footer-apply-filters-button').click();
     await page.waitForURL(/var-filters=/);
   },
 };
@@ -434,6 +437,12 @@ try {
       } catch (error) {
         result.outcome.push(error.message.split('\n').slice(0, 3).join(' '));
         await page.screenshot({ path: `${output}/flow-${name.replaceAll(' ', '-')}-${side}.png` }).catch(() => {});
+        const uid = /\/d\/([^/?]+)/.exec(page.url())?.[1];
+        if (uid) {
+          const stored = await page.request.get(`/apis/dashboard.grafana.app/v1/namespaces/default/dashboards/${uid}/dto`)
+            .then((response) => response.json()).catch(() => null);
+          (result.stored ??= [])[side] = stored?.spec?.templating;
+        }
       }
       result.requests.push(failed);
       await page.close();
