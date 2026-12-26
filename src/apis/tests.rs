@@ -349,3 +349,42 @@ async fn every_page_finds_what_it_asks_for_on_the_side(pool: PgPool) {
     let folder = format!("{stars}/user-1/update/folder.grafana.app/Folder/seen");
     assert_eq!(call(&pool, "PUT", &folder, ME, None).await.0, 400);
 }
+
+#[sqlx::test]
+async fn a_team_folder_is_made_found_and_given_away(pool: PgPool) {
+    let mut teams = Vec::new();
+    for name in ["web", "ops"] {
+        let (status, made) = call(&pool, "POST", "/api/teams", ME, Some(json!({ "name": name }))).await;
+        assert_eq!(status, 200, "{made}");
+        teams.push(made["uid"].as_str().unwrap().to_owned());
+    }
+    let owner =
+        |team: &str| json!({ "apiVersion": "iam.grafana.app/v0alpha1", "kind": "Team", "name": team, "uid": team });
+    let folders = "/apis/folder.grafana.app/v1beta1/namespaces/default/folders";
+    let new = json!({ "metadata": { "ownerReferences": [owner(&teams[0])] }, "spec": { "title": "Web" } });
+    let (status, made) = call(&pool, "POST", folders, ME, Some(new)).await;
+    assert_eq!(status, 201, "{made}");
+    let one = format!("{folders}/{}", made["metadata"]["name"].as_str().unwrap());
+    let found = |team: &str| {
+        format!(
+            "/apis/dashboard.grafana.app/v0alpha1/namespaces/default/search?type=folder&ownerReference=iam.grafana.app/Team/{team}"
+        )
+    };
+    let hits = call(&pool, "GET", &found(&teams[0]), ME, None).await.1;
+    assert_eq!(hits["hits"].as_array().unwrap().len(), 1, "{hits}");
+
+    let give = json!([{ "op": "replace", "path": "/metadata/ownerReferences", "value": [owner(&teams[1])] }]);
+    assert_eq!(
+        call(&pool, "PATCH", &one, Some("user"), Some(give.clone())).await.0,
+        403
+    );
+    let (status, now) = call(&pool, "PATCH", &one, ME, Some(give)).await;
+    assert_eq!(status, 200, "{now}");
+    assert_eq!(now["metadata"]["ownerReferences"][0]["uid"], json!(teams[1]));
+    let take = json!([{ "op": "remove", "path": "/metadata/ownerReferences" }]);
+    let (status, now) = call(&pool, "PATCH", &one, ME, Some(take)).await;
+    assert_eq!(status, 200, "{now}");
+    assert_eq!(now["metadata"].get("ownerReferences"), None, "{now}");
+    let hits = call(&pool, "GET", &found(&teams[1]), ME, None).await.1;
+    assert_eq!(hits["hits"], json!([]));
+}
