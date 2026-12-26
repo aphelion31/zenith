@@ -5,13 +5,6 @@ const browser = await chromium.launch({ headless: true, channel: 'chrome' });
 const page = await browser.newPage({ baseURL: 'http://127.0.0.1:3300' });
 page.setDefaultTimeout(30000);
 try {
-  // Enable only this browser's boot data. Production remains disabled until this flow passes.
-  await page.route('**/static/grafana-boot.js', async (route) => {
-    const response = await route.fetch();
-    if (!response.ok()) throw new Error(`boot script: ${response.status()}`);
-    const script = await response.text();
-    await route.fulfill({ response, body: `${script}\nwindow.grafanaBootData.settings.unifiedAlerting.notificationHistoryEnabled = true;` });
-  });
   await page.goto('/alerting/grafana/compare-alert/view');
   const requested = page.waitForResponse((response) => {
     if (!response.url().includes('/notification/query') || response.request().method() !== 'POST') return false;
