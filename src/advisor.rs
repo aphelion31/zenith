@@ -2,7 +2,11 @@
 //! Dependencies: data (health checks), the tables of dashboards, alerting and access.
 //! Main functions: router, run. Side effects: asks every data source whether it answers.
 
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::{Arc, LazyLock, Mutex, PoisonError},
+    time::Duration,
+};
 
 use axum::{Json, Router, extract::State, routing::get};
 use serde::Serialize;
@@ -25,7 +29,7 @@ pub fn router() -> Router<AppState> {
     Router::new().route("/api/advisor/checks", get(checks))
 }
 
-#[derive(Serialize, sqlx::FromRow)]
+#[derive(Clone, Serialize, sqlx::FromRow)]
 pub struct Finding {
     /// The thing itself, by name.
     pub what: String,
@@ -34,13 +38,68 @@ pub struct Finding {
     pub link: String,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct Check {
     pub id: &'static str,
     pub title: &'static str,
     /// What to do about a finding.
     pub advice: &'static str,
     pub findings: Vec<Finding>,
+}
+
+/// What the last scheduled run found, by org. Kept by this server only, so a restart forgets it
+/// until the next run.
+static LAST: LazyLock<Mutex<BTreeMap<i64, (String, Vec<Check>)>>> = LazyLock::new(Mutex::default);
+
+/// When the last scheduled run of this org was, and what it found.
+pub fn last(org_id: i64) -> Option<(String, Vec<Check>)> {
+    LAST.lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(&org_id)
+        .cloned()
+}
+
+/// Runs every check of every org, now and then every `every`.
+pub async fn schedule(pool: PgPool, every: Duration) {
+    let mut clock = tokio::time::interval(every);
+    clock.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        clock.tick().await;
+        if let Err(error) = sweep(&pool, &Key::from_env()).await {
+            tracing::warn!(%error, "the advisor did not run");
+        }
+    }
+}
+
+async fn sweep(pool: &PgPool, key: &Key) -> Result<(), Error> {
+    let orgs: Vec<i64> = sqlx::query_scalar("SELECT id FROM org ORDER BY id")
+        .fetch_all(pool)
+        .await?;
+    for org_id in orgs {
+        // Nobody asked, so no person's own sign in is passed on to a data source.
+        let me = Session {
+            account_id: 0,
+            email: String::new(),
+            name: String::new(),
+            is_admin: false,
+            org_id,
+            org_role: "Admin".into(),
+        };
+        let checks = run(pool, key, &me).await?;
+        for check in checks.iter().filter(|check| !check.findings.is_empty()) {
+            tracing::warn!(
+                org_id,
+                check = check.id,
+                findings = check.findings.len(),
+                "the advisor found problems"
+            );
+        }
+        let at = chrono::Utc::now().format("%Y-%m-%d %H:%M UTC").to_string();
+        LAST.lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(org_id, (at, checks));
+    }
+    Ok(())
 }
 
 async fn checks(me: Session, State(pool): State<PgPool>) -> Result<Json<Vec<Check>>, Error> {
@@ -150,4 +209,23 @@ async fn silent_sources(pool: &PgPool, key: &Key, me: &Session) -> Result<Vec<Fi
         Some(Finding { what, why, link })
     };
     Ok(sources.into_iter().filter_map(finding).take(MOST as usize).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[sqlx::test]
+    async fn a_scheduled_run_keeps_what_it_found(pool: PgPool) {
+        sqlx::query(
+            "INSERT INTO data_source (org_id, uid, name, type, url) VALUES (1, 'gone', 'Gone', 'prometheus', 'http://127.0.0.1:1')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sweep(&pool, &Key::from_env()).await.unwrap();
+        let (at, checks) = last(1).unwrap();
+        assert!(at.ends_with("UTC"), "{at}");
+        assert_eq!(checks[0].findings[0].what, "Gone");
+    }
 }

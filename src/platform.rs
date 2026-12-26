@@ -224,6 +224,9 @@ async fn report(
 
 /// Every optional setting. `section.key` is read from `ZENITH_SECTION_KEY`.
 const SETTINGS: &[(&str, Check)] = &[
+    ("advisor.interval", |v| {
+        crate::data::query::duration(v).is_some_and(|every| !every.is_zero())
+    }),
     ("auditing.enabled", flag),
     ("security.egress.host_deny_list", |v| !v.is_empty()),
     ("security.egress.header_drop_list", |v| !v.is_empty()),

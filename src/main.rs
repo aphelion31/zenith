@@ -263,6 +263,10 @@ async fn main() -> anyhow::Result<()> {
         }
     });
     tokio::spawn(dashboards::trash::run(pool.clone()));
+    let every = platform::value(&settings, "advisor.interval");
+    if let Some(every) = every.and_then(data::query::duration) {
+        tokio::spawn(advisor::schedule(pool.clone(), every));
+    }
     obs::start(&settings, &pool, env("ZENITH_METRICS_BIND")).await?;
     audit::start(&settings);
     let bind = platform::bind_address(env);
