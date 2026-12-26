@@ -162,7 +162,7 @@ GET	/dashboards/check	member
 GET	/dashboards/f/{folder}	member
 GET	/dashboards/f/{folder}/{slug}	member
 GET	/dashboards/shared	member
-POST	/dashboards/shared	editor
+POST	/dashboards/shared	admin
 GET	/dashboards/variables	member
 GET	/dashboards/variables/edit/{uid}	editor
 POST	/dashboards/variables/edit/{uid}	editor
@@ -226,12 +226,12 @@ GET	/sources	member
 GET	/sources/correlations	member
 POST	/sources/correlations	member
 GET	/sources/edit/{uid}	member
-POST	/sources/edit/{uid}	editor
+POST	/sources/edit/{uid}	admin
 GET	/sources/edit/{uid}/cache	admin
 POST	/sources/edit/{uid}/cache	admin
 GET	/sources/edit/{uid}/permissions	admin
 POST	/sources/edit/{uid}/permissions	admin
 GET	/sources/new	editor
 GET	/sources/new/{kind}	editor
-POST	/sources/new/{kind}	editor
+POST	/sources/new/{kind}	admin
 GET	/static/{name}	open

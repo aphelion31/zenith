@@ -722,6 +722,8 @@ async fn every_page_asks_for_what_the_table_says(pool: PgPool) {
 /// Routes open to a lower role than the one `boot_permissions.tsv` gives the action to. Each group
 /// says why, a new one has to as well.
 const WIDER_THAN_GRAFANA: &[&str] = &[
+    // Checked in the handler: only a variable of a folder, for its editors.
+    "POST /api/dashboards/variables/promote",
     // Grafana's Editors write and read policies through a managed role, not a fixed one:
     // pkg/services/sqlstore/migrations/accesscontrol/alerting.go (managedRoutesPermissions).
     "DELETE /api/v1/provisioning/policies",
@@ -735,7 +737,6 @@ const WIDER_THAN_GRAFANA: &[&str] = &[
     "PUT /api/v1/provisioning/policy-trees/{name}",
     // A folder's editors have its variables (ossaccesscontrol/folder.go), the whole org's are an
     // Admin's: the handler looks at where the variable is.
-    "POST /api/dashboards/variables/promote",
     "POST /apis/dashboard.grafana.app/v2beta1/namespaces/{namespace}/variables",
     "PATCH /apis/dashboard.grafana.app/v2beta1/namespaces/{namespace}/variables/{name}",
     "DELETE /apis/dashboard.grafana.app/v2beta1/namespaces/{namespace}/variables/{name}",

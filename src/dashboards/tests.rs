@@ -673,6 +673,7 @@ async fn public_links_are_off_by_default_random_and_read_only(pool: PgPool) {
         "templating": { "list": [{ "query": "secret" }] },
     } });
     assert_eq!(send(&pool, "POST", "/api/dashboards/db", body).await.0, 200);
+    set_role(&pool, "Admin").await;
     let base = "/api/dashboards/uid/d1/public-dashboards";
     assert_eq!(get(&pool, base).await.0, 404);
     let (status, link) = send(&pool, "POST", base, json!({ "accessToken": "guessable" })).await;
@@ -745,6 +746,7 @@ async fn a_public_link_draws_library_panels_without_their_queries(pool: PgPool) 
     let body = json!({ "dashboard": { "uid": "p1", "title": "Public",
         "panels": [{ "id": 1, "libraryPanel": { "uid": "lp" } }] } });
     assert_eq!(send(&pool, "POST", "/api/dashboards/db", body).await.0, 200);
+    set_role(&pool, "Admin").await;
     let base = "/api/dashboards/uid/p1/public-dashboards";
     let (status, link) = send(&pool, "POST", base, json!({ "isEnabled": true })).await;
     assert_eq!(status, 200, "{link}");

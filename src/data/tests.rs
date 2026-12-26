@@ -127,7 +127,7 @@ async fn crud_keeps_credentials_encrypted_and_private(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn writes_need_an_editor_and_input_is_checked(pool: PgPool) {
+async fn writes_need_an_admin_and_input_is_checked(pool: PgPool) {
     let body = json!({ "name": "T", "type": "testdata", "uid": "t1" });
     let viewer = call(&pool, "POST", "/api/datasources", Some("user"), Some(body.clone())).await;
     assert_eq!(viewer.0, 403);
@@ -139,6 +139,11 @@ async fn writes_need_an_editor_and_input_is_checked(pool: PgPool) {
     let put = json!({ "name": "T", "type": "testdata" });
     assert_eq!(call(&pool, "PUT", path, Some("user"), Some(put.clone())).await.0, 403);
     sqlx::query("UPDATE org_member SET role = 'Editor'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(call(&pool, "PUT", path, Some("user"), Some(put.clone())).await.0, 403);
+    sqlx::query("UPDATE org_member SET role = 'Admin'")
         .execute(&pool)
         .await
         .unwrap();
