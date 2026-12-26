@@ -533,8 +533,8 @@ pub fn step_secs(query: &Value, range: Range) -> i64 {
 }
 
 /// Fills in the built-in interval and range variables of a query text.
-fn interpolate(source: &DataSource, text: &str, step: i64, range: Range) -> String {
-    let scrape = source.json_data["timeInterval"]
+pub(super) fn interpolate(json_data: &Value, text: &str, step: i64, range: Range) -> String {
+    let scrape = json_data["timeInterval"]
         .as_str()
         .and_then(duration)
         .map_or(15, |d| d.as_secs() as i64);
@@ -566,15 +566,33 @@ fn asked(source: &DataSource, client: &Client, url: String, form: &[(&str, Strin
     }
 }
 
-pub async fn prometheus(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
-    // `interval` is the smallest step of this query, `intervalFactor` stretches it.
+/// The step of a Prometheus query in seconds. `interval` is the smallest step of this query,
+/// `intervalFactor` stretches it.
+pub(super) fn prometheus_step(query: &Value, range: Range) -> i64 {
     let least = query["interval"]
         .as_str()
         .and_then(duration)
         .map_or(0, |d| d.as_secs() as i64);
     let factor = count_of(&query["intervalFactor"]).unwrap_or(1).clamp(1, 100);
-    let step = step_secs(query, range).max(least).saturating_mul(factor);
-    let expr = interpolate(source, query["expr"].as_str().ok_or("Query has no expr")?, step, range);
+    step_secs(query, range).max(least).saturating_mul(factor)
+}
+
+/// The step of a Loki query in seconds. `step` is the step of this query, `resolution` asks for
+/// every nth point only.
+pub(super) fn loki_step(query: &Value, range: Range) -> i64 {
+    let written = query["step"].as_str().and_then(duration).map(|d| d.as_secs() as i64);
+    let step = step_secs(query, range).max(written.unwrap_or(0));
+    step.saturating_mul(count_of(&query["resolution"]).unwrap_or(1).clamp(1, 100))
+}
+
+pub async fn prometheus(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
+    let step = prometheus_step(query, range);
+    let expr = interpolate(
+        &source.json_data,
+        query["expr"].as_str().ok_or("Query has no expr")?,
+        step,
+        range,
+    );
     let (client, base) = client(source).await?;
     let legend = query["legendFormat"].as_str().unwrap_or_default();
     let mut frames = if query["instant"] == true && query["range"] != true {
@@ -593,7 +611,12 @@ pub async fn prometheus(source: &DataSource, secrets: &Secrets, query: &Value, r
         window.finish(samples(&send(source, secrets, request).await?, legend))
     };
     if query["exemplar"] == true && (query["instant"] != true || query["range"] == true) {
-        let expr = interpolate(source, query["expr"].as_str().unwrap_or_default(), step, range);
+        let expr = interpolate(
+            &source.json_data,
+            query["expr"].as_str().unwrap_or_default(),
+            step,
+            range,
+        );
         let form = [
             ("query", expr),
             ("start", seconds(range.from)),
@@ -980,11 +1003,13 @@ fn join(merged: &mut Value, mut data: Value) {
 }
 
 pub async fn loki(source: &DataSource, secrets: &Secrets, query: &Value, range: Range) -> Outcome {
-    // `step` is the step of this query, `resolution` asks for every nth point only.
-    let written = query["step"].as_str().and_then(duration).map(|d| d.as_secs() as i64);
-    let step = step_secs(query, range).max(written.unwrap_or(0));
-    let step = step.saturating_mul(count_of(&query["resolution"]).unwrap_or(1).clamp(1, 100));
-    let expr = interpolate(source, query["expr"].as_str().ok_or("Query has no expr")?, step, range);
+    let step = loki_step(query, range);
+    let expr = interpolate(
+        &source.json_data,
+        query["expr"].as_str().ok_or("Query has no expr")?,
+        step,
+        range,
+    );
     // A live tail is asked for again and again, so it takes the newest lines only, and fewer.
     let tail = query["queryType"] == "stream";
     let limit = query["maxLines"]
