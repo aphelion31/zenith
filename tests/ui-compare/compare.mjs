@@ -74,7 +74,11 @@ try {
             });
             await page.route('**/*', async (route) => {
               const url = new URL(route.request().url());
-              if (['http:', 'https:'].includes(url.protocol) && url.origin !== servers[side]) {
+              // The list of visited pages is written when a tab closes, so what the home page
+              // shows of it depends on timing. Both sides read an empty one.
+              if (url.pathname.includes('/user-storage/grafana-page-history')) {
+                await route.fulfill({ status: 404, json: { kind: 'Status', code: 404 } });
+              } else if (['http:', 'https:'].includes(url.protocol) && url.origin !== servers[side]) {
                 await route.abort('blockedbyclient');
               } else {
                 await route.continue();
