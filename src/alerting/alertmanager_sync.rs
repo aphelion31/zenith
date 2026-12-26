@@ -49,7 +49,7 @@ pub async fn set(pool: &PgPool, me: &Session, source: &str) -> Result<(), sqlx::
     .map(drop)
 }
 
-/// Takes away the imported policy, contact points and mute timings.
+/// Takes away the imported policy, contact points and mute timings, not the inhibition rules.
 async fn remove(
     pool: &PgPool,
     me: &Session,
@@ -72,7 +72,6 @@ async fn remove(
     for name in timings {
         mute_timings::remove(me.clone(), State(pool.clone()), Path(name.clone())).await?;
     }
-    crate::alerting::inhibitions::replace(pool, me.org_id, imported, &[]).await?;
     Ok(())
 }
 
@@ -109,6 +108,13 @@ async fn sync(pool: &PgPool, me: &Session, source: &str) -> Result<(), String> {
     };
     match done.await {
         Ok((points, timings)) => {
+            // The import swapped the rules of this source. Those of an earlier one go only now, so
+            // that a file which cannot be imported takes none away.
+            if imported != source {
+                crate::alerting::inhibitions::replace(pool, me.org_id, &imported, &[])
+                    .await
+                    .map_err(|error| error.to_string())?;
+            }
             sqlx::query(
                 "UPDATE alertmanager_sync SET config = $2, points = $3, timings = $4, imported = $5 WHERE org_id = $1",
             )
