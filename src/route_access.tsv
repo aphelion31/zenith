@@ -1,426 +1,429 @@
 # Every /api route and the least a caller needs for it: open (no session), member (any role of
-# the org), editor, admin (of the org) or server (superadmin). The fourth column is the body that
-# is sent, where an empty object would be refused before the handler asks who calls.
-GET	/api/alert-notifiers	member
-GET	/api/alertmanager/grafana/config/api/v1/alerts	member
-GET	/api/alertmanager/grafana/config/api/v1/receivers	member
-POST	/api/alertmanager/grafana/config/api/v1/templates/test	editor	{"name":"a","template":"x"}
-GET	/api/frontend/settings	member
-GET	/api/plugins	member
-GET	/api/plugins/{id}/settings	member
-GET	/api/access-control/roles	admin
-POST	/api/access-control/roles	admin
-DELETE	/api/access-control/roles/{uid}	admin
-GET	/api/access-control/roles/{uid}	admin
-PUT	/api/access-control/roles/{uid}	admin
-GET	/api/access-control/roles/{uid}/assignments	admin
-PUT	/api/access-control/roles/{uid}/assignments	admin
-GET	/api/access-control/roles/{uid}/global-bindings	server
-PUT	/api/access-control/roles/{uid}/global-bindings	server
-GET	/api/access-control/status	member
-POST	/api/access-control/teams/roles/search	admin
-GET	/api/access-control/teams/{id}/roles	admin
-POST	/api/access-control/teams/{id}/roles	admin
-PUT	/api/access-control/teams/{id}/roles	admin
-DELETE	/api/access-control/teams/{id}/roles/{uid}	admin
-GET	/api/access-control/user/actions	member
-POST	/api/access-control/users/roles/search	admin
-GET	/api/access-control/users/{id}/roles	admin
-POST	/api/access-control/users/{id}/roles	admin
-PUT	/api/access-control/users/{id}/roles	admin
-DELETE	/api/access-control/users/{id}/roles/{uid}	admin
-GET	/api/access-control/{resource}/description	member
-GET	/api/access-control/{resource}/{id}	member
-POST	/api/access-control/{resource}/{id}	admin
-POST	/api/access-control/{resource}/{id}/builtInRoles/{role}	admin
-POST	/api/access-control/{resource}/{id}/teams/{team}	admin
-POST	/api/access-control/{resource}/{id}/users/{user}	admin
-POST	/api/admin/provisioning/access-control/reload	server
-POST	/api/admin/provisioning/alerting/reload	server
-POST	/api/admin/provisioning/dashboards/reload	server
-POST	/api/admin/provisioning/datasources/reload	server
-GET	/api/admin/settings	server
-GET	/api/admin/stats	server
-POST	/api/admin/users	server
-DELETE	/api/admin/users/{id}	server
-POST	/api/admin/users/{id}/disable	server
-POST	/api/admin/users/{id}/enable	server
-GET	/api/admin/users/{id}/auth-tokens	server
-POST	/api/admin/users/{id}/logout	server
-POST	/api/admin/users/{id}/revoke-auth-token	server
-GET	/api/admin/users/{id}/quotas	server
-PUT	/api/admin/users/{id}/quotas/{target}	server
-GET	/api/advisor/checks	admin
-GET	/api/alertmanager/{uid}/api/v2/alerts	member
-GET	/api/alertmanager/{uid}/api/v2/alerts/groups	member
-DELETE	/api/alertmanager/{uid}/api/v2/silence/{id}	editor
-GET	/api/alertmanager/{uid}/api/v2/silence/{id}	member
-GET	/api/alertmanager/{uid}/api/v2/silences	member
-POST	/api/alertmanager/{uid}/api/v2/silences	editor	{}
-GET	/api/alertmanager/{uid}/api/v2/status	member
-DELETE	/api/alertmanager/{uid}/config/api/v1/alerts	editor
-GET	/api/alertmanager/{uid}/config/api/v1/alerts	editor
-POST	/api/alertmanager/{uid}/config/api/v1/alerts	editor	{}
-GET	/api/alertmanager/grafana/api/v2/alerts	member
-GET	/api/alertmanager/grafana/api/v2/alerts/groups	member
-DELETE	/api/alertmanager/grafana/api/v2/silence/{id}	editor
-GET	/api/alertmanager/grafana/api/v2/silence/{id}	member
-GET	/api/alertmanager/grafana/api/v2/silences	member
-POST	/api/alertmanager/grafana/api/v2/silences	editor	{"matchers":[{"name":"a","value":"b","isRegex":false}],"startsAt":"2030-01-01T00:00:00Z","endsAt":"2031-01-01T00:00:00Z","createdBy":"x","comment":"x"}
-GET	/api/alertmanager/grafana/config/history	admin
-POST	/api/alertmanager/grafana/config/history/{id}/_activate	admin
-GET	/api/annotations	member
-POST	/api/annotations	editor
-POST	/api/annotations/graphite	editor
-POST	/api/annotations/mass-delete	editor	{"dashboardUID":"mk","panelId":1}
-GET	/api/annotations/tags	member
-DELETE	/api/annotations/{id}	editor
-GET	/api/annotations/{id}	member
-PATCH	/api/annotations/{id}	editor
-PUT	/api/annotations/{id}	editor
-GET	/api/convert/api/prom/rules	member
-POST	/api/convert/api/prom/rules	editor
-DELETE	/api/convert/api/prom/rules/{namespace}	editor
-GET	/api/convert/api/prom/rules/{namespace}	member
-POST	/api/convert/api/prom/rules/{namespace}	editor	{"groups":[]}
-DELETE	/api/convert/api/prom/rules/{namespace}/{group}	editor
-GET	/api/convert/api/prom/rules/{namespace}/{group}	member
-POST	/api/convert/api/v1/alerts	editor	{"alertmanager_config":"route:\n  receiver: mk\nreceivers:\n- name: mk\n"}
-POST	/api/convert/api/v1/alerts/{identifier}/promote	editor
-GET	/api/convert/prometheus/config/v1/rules	member
-POST	/api/convert/prometheus/config/v1/rules	editor
-DELETE	/api/convert/prometheus/config/v1/rules/{namespace}	editor
-GET	/api/convert/prometheus/config/v1/rules/{namespace}	member
-POST	/api/convert/prometheus/config/v1/rules/{namespace}	editor	{"groups":[]}
-DELETE	/api/convert/prometheus/config/v1/rules/{namespace}/{group}	editor
-GET	/api/convert/prometheus/config/v1/rules/{namespace}/{group}	member
-GET	/api/custom/apis	member
-POST	/api/custom/apis	admin
-DELETE	/api/custom/apis/{api}	admin
-PUT	/api/custom/apis/{api}	admin
-GET	/api/custom/apis/{api}/kinds	member
-POST	/api/custom/apis/{api}/kinds	admin
-DELETE	/api/custom/apis/{api}/kinds/{resource}	admin
-PUT	/api/custom/apis/{api}/kinds/{resource}	admin
-GET	/api/custom/apis/{api}/{resource}	member
-POST	/api/custom/apis/{api}/{resource}	editor
-DELETE	/api/custom/apis/{api}/{resource}/{name}	editor
-GET	/api/custom/apis/{api}/{resource}/{name}	member
-PUT	/api/custom/apis/{api}/{resource}/{name}	editor
-GET	/api/dashboard-defaults/folder/{uid}	member
-PUT	/api/dashboard-defaults/folder/{uid}	editor
-GET	/api/dashboard-defaults/org	member
-PUT	/api/dashboard-defaults/org	admin
-GET	/api/dashboard-defaults/user	member
-PUT	/api/dashboard-defaults/user	member
-GET	/api/dashboard/snapshots	member
-POST	/api/dashboards/compatibility	member	{"dashboardJson":{},"datasourceMappings":[{"uid":"mk","type":"prometheus"}]}
-POST	/api/dashboards/db	editor
-GET	/api/dashboards/home	member
-GET	/api/dashboards/ids/{ids}	member
-POST	/api/dashboards/import	editor
-POST	/api/dashboards/interpolate	member
-GET	/api/dashboards/public-dashboards	member
-GET	/api/dashboards/tags	member
-GET	/api/dashboards/trash	editor
-DELETE	/api/dashboards/trash/{uid}	editor
-POST	/api/dashboards/trash/{uid}/restore	editor
-DELETE	/api/dashboards/uid/{uid}	editor
-GET	/api/dashboards/uid/{uid}	member
-GET	/api/dashboards/uid/{uid}/insights	member
-GET	/api/dashboards/uid/{uid}/permissions	admin
-POST	/api/dashboards/uid/{uid}/permissions	admin
-GET	/api/dashboards/uid/{uid}/public-dashboards	member
-POST	/api/dashboards/uid/{uid}/public-dashboards	editor
-DELETE	/api/dashboards/uid/{uid}/public-dashboards/{link}	editor
-PATCH	/api/dashboards/uid/{uid}/public-dashboards/{link}	editor
-POST	/api/dashboards/uid/{uid}/restore	editor
-GET	/api/dashboards/uid/{uid}/versions	member
-GET	/api/dashboards/uid/{uid}/versions/{version}	member
-GET	/api/dashboards/uid/{uid}/versions/{version}/diff/{other}	member
-POST	/api/dashboards/variables/promote	editor
-GET	/api/dashboards/variables/shared-clusters	member
-GET	/api/dashboards/variables/shared-clusters/occurrences	member
-POST	/api/dashboards/variables/shared-clusters/rescan	editor
-GET	/api/datasources	member
-POST	/api/datasources	editor
-GET	/api/datasources/correlations	member
-GET	/api/datasources/id/{name}	member
-DELETE	/api/datasources/name/{name}	editor
-GET	/api/datasources/name/{name}	member
-DELETE	/api/datasources/proxy/uid/{uid}/{*path}	editor
-GET	/api/datasources/proxy/uid/{uid}/{*path}	member
-POST	/api/datasources/proxy/uid/{uid}/{*path}	editor
-DELETE	/api/datasources/proxy/{id}/{*path}	editor
-GET	/api/datasources/proxy/{id}/{*path}	member
-POST	/api/datasources/proxy/{id}/{*path}	editor
-DELETE	/api/datasources/uid/{uid}	editor
-GET	/api/datasources/uid/{uid}	member
-PUT	/api/datasources/uid/{uid}	editor
-GET	/api/datasources/uid/{uid}/correlations	member
-POST	/api/datasources/uid/{uid}/correlations	editor
-DELETE	/api/datasources/uid/{uid}/correlations/{correlation}	editor
-GET	/api/datasources/uid/{uid}/correlations/{correlation}	member
-PATCH	/api/datasources/uid/{uid}/correlations/{correlation}	editor
-GET	/api/datasources/uid/{uid}/health	member
-GET	/api/datasources/uid/{uid}/lbac/teams	admin
-PUT	/api/datasources/uid/{uid}/lbac/teams	admin
-GET	/api/datasources/uid/{uid}/resources/{*path}	member
-POST	/api/datasources/uid/{uid}/resources/{*path}	editor
-GET	/api/datasources/uid/{uid}/usage	editor
-GET	/api/datasources/{uid}/cache	admin
-POST	/api/datasources/{uid}/cache	admin
-POST	/api/datasources/{uid}/cache/clean	admin
-POST	/api/datasources/{uid}/cache/disable	admin
-POST	/api/datasources/{uid}/cache/enable	admin
-POST	/api/ds/query	member
-GET	/api/folders	member
-POST	/api/folders	editor
-DELETE	/api/folders/{uid}	editor
-GET	/api/folders/{uid}	member
-PUT	/api/folders/{uid}	editor
-GET	/api/folders/{uid}/counts	member
-POST	/api/folders/{uid}/move	editor
-GET	/api/folders/{uid}/permissions	admin
-POST	/api/folders/{uid}/permissions	admin
-POST	/api/frontend-log	member
-POST	/api/frontend-metrics	member
-GET	/api/geomap/tiles/{z}/{x}/{y}	member
-GET	/api/geomap/vector/{z}/{x}/{y}	member
-GET	/api/git-connections	admin
-POST	/api/git-connections	admin
-DELETE	/api/git-connections/{name}	admin
-GET	/api/git-connections/{name}/authorize	admin
-GET	/api/git-sync/{id}/jobs	admin
-POST	/api/git-sync/{id}/jobs	admin
-GET	/api/git-sync/{id}/webhook	open
-POST	/api/git-sync/{id}/webhook	open
-POST	/api/git-sync/{id}/write/{uid}	admin
-GET	/api/health	open
-GET	/api/keepers	admin
-POST	/api/keepers	admin
-DELETE	/api/keepers/{name}	admin
-POST	/api/keepers/{name}/test	admin
-GET	/api/library-elements	member
-POST	/api/library-elements	editor
-GET	/api/library-elements/name/{name}	member
-DELETE	/api/library-elements/{uid}	editor
-GET	/api/library-elements/{uid}	member
-PATCH	/api/library-elements/{uid}	editor
-GET	/api/library-elements/{uid}/connections/	member
-GET	/api/live/list	member
-POST	/api/live/publish	editor	{"channel":"stream/a","data":1}
-GET	/api/live/push/{stream}	editor
-POST	/api/live/push/{stream}	editor
-GET	/api/live/ws	member
-GET	/api/login/ping	member
-GET	/api/logs-drilldown	member
-PUT	/api/logs-drilldown	member
-GET	/api/logs-drilldown/defaults	member
-PUT	/api/logs-drilldown/defaults	admin
-GET	/api/notebooks	member
-POST	/api/notebooks	editor
-DELETE	/api/notebooks/{uid}	editor
-GET	/api/notebooks/{uid}	member
-PUT	/api/notebooks/{uid}	editor
-GET	/api/org	member
-PUT	/api/org	admin
-PUT	/api/org/address	admin
-GET	/api/org/banner	member
-PUT	/api/org/banner	admin	{"message":""}
-POST	/api/org/banner/dismiss	member
-GET	/api/org/invites	admin
-POST	/api/org/invites	admin	{"loginOrEmail":"a@example.com","role":"Viewer"}
-PATCH	/api/org/invites/{code}/revoke	admin
-GET	/api/org/preferences	member
-PATCH	/api/org/preferences	admin
-PUT	/api/org/preferences	admin
-GET	/api/org/quotas	admin
-GET	/api/org/users	admin
-POST	/api/org/users	admin
-GET	/api/org/users/lookup	admin
-GET	/api/org/users/search	admin
-DELETE	/api/org/users/{user_id}	admin
-PATCH	/api/org/users/{user_id}	admin
-GET	/api/orgs	server
-POST	/api/orgs	server
-GET	/api/orgs/name/{name}	server
-DELETE	/api/orgs/{org_id}	server
-GET	/api/orgs/{org_id}	server
-PUT	/api/orgs/{org_id}	server
-PUT	/api/orgs/{org_id}/address	server
-GET	/api/orgs/{org_id}/quotas	server
-PUT	/api/orgs/{org_id}/quotas/{target}	server
-GET	/api/orgs/{org_id}/users	server
-POST	/api/orgs/{org_id}/users	server
-GET	/api/orgs/{org_id}/users/search	server
-DELETE	/api/orgs/{org_id}/users/{user_id}	server
-PATCH	/api/orgs/{org_id}/users/{user_id}	server
-GET	/api/playlists	member
-POST	/api/playlists	editor
-DELETE	/api/playlists/{uid}	editor
-GET	/api/playlists/{uid}	member
-PUT	/api/playlists/{uid}	editor
-GET	/api/playlists/{uid}/items	member
-GET	/api/prometheus/grafana/api/v1/alerts	member
-GET	/api/prometheus/grafana/api/v1/rules	member
-GET	/api/prometheus/{uid}/api/v1/rules	member
-GET	/api/public/dashboards/{token}	open
-GET	/api/public/dashboards/{token}/annotations	open
-POST	/api/public/dashboards/{token}/login	open
-POST	/api/public/dashboards/{token}/panels/{panel}/query	open
-GET	/api/query-history	member
-POST	/api/query-history	member
-DELETE	/api/query-history/star/{uid}	member
-POST	/api/query-history/star/{uid}	member
-DELETE	/api/query-history/{uid}	member
-PATCH	/api/query-history/{uid}	member
-GET	/api/reports	admin
-POST	/api/reports	admin
-GET	/api/reports/dashboards/{uid}	admin
-POST	/api/reports/email	admin
-GET	/api/reports/images/{image}	admin
-GET	/api/reports/render/csvs	member
-GET	/api/reports/render/pdfs	member
-GET	/api/reports/settings	admin
-POST	/api/reports/settings	admin
-POST	/api/reports/test-email	admin
-DELETE	/api/reports/{id}	admin
-GET	/api/reports/{id}	admin
-PUT	/api/reports/{id}	admin
-GET	/api/ruler/{uid}/api/v1/rules	member
-GET	/api/ruler/grafana/api/v1/rule/{uid}	member
-POST	/api/v1/rule/test/grafana	editor	{}
-GET	/api/ruler/grafana/api/v1/rule/{uid}/versions	member
-GET	/api/ruler/grafana/api/v1/rules	member
-GET	/api/ruler/grafana/api/v1/rules/{namespace}	member
-POST	/api/ruler/grafana/api/v1/rules/{namespace}	editor	{"name":"g","interval":"1m","rules":[]}
-GET	/api/ruler/grafana/api/v1/rules/{namespace}/{group}	member
-DELETE	/api/ruler/grafana/api/v1/rules/{namespace}/{group}	editor
-DELETE	/api/ruler/{uid}/api/v1/rules/{namespace}	editor
-GET	/api/ruler/{uid}/api/v1/rules/{namespace}	member
-POST	/api/ruler/{uid}/api/v1/rules/{namespace}	editor	{"name":"g","rules":[{"alert":"a","expr":"up"}]}
-DELETE	/api/ruler/{uid}/api/v1/rules/{namespace}/{group}	editor
-GET	/api/ruler/{uid}/api/v1/rules/{namespace}/{group}	member
-GET	/api/scopes	member
-POST	/api/scopes	editor
-DELETE	/api/scopes/{uid}	editor
-GET	/api/scopes/{uid}	member
-PUT	/api/scopes/{uid}	editor
-GET	/api/search	member
-GET	/api/search/sorting	member
-GET	/api/secure-values	admin
-POST	/api/secure-values	admin
-DELETE	/api/secure-values/{name}	admin
-PUT	/api/secure-values/{name}	admin
-POST	/api/serviceaccounts	admin
-GET	/api/serviceaccounts/search	admin
-DELETE	/api/serviceaccounts/{id}	admin
-GET	/api/serviceaccounts/{id}	admin
-PATCH	/api/serviceaccounts/{id}	admin
-GET	/api/serviceaccounts/{id}/tokens	admin
-POST	/api/serviceaccounts/{id}/tokens	admin
-DELETE	/api/serviceaccounts/{id}/tokens/{token_id}	admin
-POST	/api/short-urls	member
-GET	/api/snapshot/shared-options	member
-POST	/api/snapshots	editor
-GET	/api/snapshots-delete/{key}	editor
-DELETE	/api/snapshots/{key}	editor
-GET	/api/snapshots/{key}	member
-GET	/api/stars	member
-DELETE	/api/stars/{kind}/{uid}	member
-PUT	/api/stars/{kind}/{uid}	member
-DELETE	/api/storage/delete/upload/{name}	admin
-GET	/api/storage/read/{uid}	member
-POST	/api/storage/upload	admin
-POST	/api/teams	admin
-GET	/api/teams/search	admin
-DELETE	/api/teams/{id}	admin
-GET	/api/teams/{id}	admin
-PUT	/api/teams/{id}	admin
-GET	/api/teams/{id}/members	admin
-POST	/api/teams/{id}/members	admin
-PUT	/api/teams/{id}/members	admin
-DELETE	/api/teams/{id}/members/{user_id}	admin
-PUT	/api/teams/{id}/members/{user_id}	admin
-GET	/api/teams/{id}/preferences	admin
-PATCH	/api/teams/{id}/preferences	admin
-PUT	/api/teams/{id}/preferences	admin
-GET	/api/user	member
-GET	/api/user/auth-tokens	member
-POST	/api/user/auth-tokens/rotate	member
-GET	/api/user/orgs	member
-GET	/api/user/preferences	member
-PATCH	/api/user/preferences	member
-PUT	/api/user/preferences	member
-GET	/api/user/quotas	member
-DELETE	/api/user/stars/dashboard/uid/{uid}	member
-POST	/api/user/stars/dashboard/uid/{uid}	member
-DELETE	/api/user/storage/{service}	member
-GET	/api/user/storage/{service}	member
-PATCH	/api/user/storage/{service}	member
-PUT	/api/user/storage/{service}	member
-GET	/api/user/teams	member
-POST	/api/user/using/{org_id}	member
-GET	/api/users	server
-GET	/api/users/lookup	member
-GET	/api/users/search	server
-GET	/api/users/{id}	server
-GET	/api/users/{id}/orgs	server
-GET	/api/users/{id}/teams	server
-GET	/api/v1/ngalert	admin
-DELETE	/api/v1/ngalert/admin_config	admin
-GET	/api/v1/ngalert/admin_config	admin
-POST	/api/v1/ngalert/admin_config	admin
-GET	/api/v1/ngalert/alertmanagers	admin
-GET	/api/v1/notifications/history	member
-GET	/api/v1/provisioning/alert-rules	member
-POST	/api/v1/provisioning/alert-rules	editor	{"uid":"new","folderUID":"mk","ruleGroup":"g","title":"new","condition":"A","data":[{"refId":"A","datasourceUid":"mk","model":{}}]}
-GET	/api/v1/provisioning/alert-rules/export	member
-DELETE	/api/v1/provisioning/alert-rules/{uid}	editor
-GET	/api/v1/provisioning/alert-rules/{uid}	member
-PUT	/api/v1/provisioning/alert-rules/{uid}	editor
-GET	/api/v1/provisioning/alert-rules/{uid}/export	member
-GET	/api/v1/provisioning/contact-points	member
-POST	/api/v1/provisioning/contact-points	editor
-GET	/api/v1/provisioning/contact-points/export	member
-GET	/api/v1/provisioning/contact-points/export/	member
-DELETE	/api/v1/provisioning/contact-points/{uid}	editor
-PUT	/api/v1/provisioning/contact-points/{uid}	editor
-DELETE	/api/v1/provisioning/folder/{folder}/rule-groups/{group}	editor
-GET	/api/v1/provisioning/folder/{folder}/rule-groups/{group}	member
-PUT	/api/v1/provisioning/folder/{folder}/rule-groups/{group}	editor
-GET	/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	member
-GET	/api/v1/provisioning/mute-timings	member
-POST	/api/v1/provisioning/mute-timings	editor
-GET	/api/v1/provisioning/mute-timings/export	member
-GET	/api/v1/provisioning/mute-timings/export/	member
-DELETE	/api/v1/provisioning/mute-timings/{name}	editor
-GET	/api/v1/provisioning/mute-timings/{name}	member
-PUT	/api/v1/provisioning/mute-timings/{name}	editor
-GET	/api/v1/provisioning/mute-timings/{name}/export	member
-GET	/api/v1/provisioning/mute-timings/{name}/export/	member
-DELETE	/api/v1/provisioning/policies	editor
-GET	/api/v1/provisioning/policies	member
-PUT	/api/v1/provisioning/policies	editor
-GET	/api/v1/provisioning/policies/export	member
-GET	/api/v1/provisioning/policies/export/	member
-GET	/api/v1/provisioning/policy-trees	member
-DELETE	/api/v1/provisioning/policy-trees/{name}	editor
-GET	/api/v1/provisioning/policy-trees/{name}	member
-PUT	/api/v1/provisioning/policy-trees/{name}	editor
-GET	/api/v1/provisioning/templates	member
-DELETE	/api/v1/provisioning/templates/{name}	editor
-GET	/api/v1/provisioning/templates/{name}	member
-PUT	/api/v1/provisioning/templates/{name}	editor
-GET	/api/v1/rules/deleted	editor
-GET	/api/v1/rules/history	member
-GET	/api/v1/rules/{uid}/versions	member
-GET	/apis/dashboard.grafana.app/v2beta1/namespaces/{namespace}/variables	member
-POST	/apis/dashboard.grafana.app/v2beta1/namespaces/{namespace}/variables	member
-GET	/apis/dashboard.grafana.app/v2beta1/namespaces/{namespace}/variables/{name}	member
-PATCH	/apis/dashboard.grafana.app/v2beta1/namespaces/{namespace}/variables/{name}	member
-DELETE	/apis/dashboard.grafana.app/v2beta1/namespaces/{namespace}/variables/{name}	member
-GET	/apis/rules.alerting.grafana.app/v0alpha1/namespaces/{namespace}/{kind}/{uid}	member
-GET	/apis/rules.alerting.grafana.app/v0alpha1/namespaces/{namespace}/{kind}	member
-GET	/api/ruler/grafana/api/v1/export/rules	member
+# the org), editor, admin (of the org) or server (superadmin). The fourth column is the Grafana
+# action the route stands for: `a` one, `a,b` all of them, `a|b` any of them, `*resource` the one of
+# the kind in the path, `-:reason` none (open, own, shell or zenith, see permission_matrix.rs).
+# The fifth is the body that is sent, where an empty object would be refused before the handler asks
+# who calls.
+GET	/api/alert-notifiers	member	-:shell
+GET	/api/alertmanager/grafana/config/api/v1/alerts	member	alert.notifications:read|alert.notifications.receivers:read
+GET	/api/alertmanager/grafana/config/api/v1/receivers	member	alert.notifications:read|alert.notifications.receivers:read
+POST	/api/alertmanager/grafana/config/api/v1/templates/test	editor	alert.notifications.templates.test:write	{"name":"a","template":"x"}
+GET	/api/frontend/settings	member	-:shell
+GET	/api/plugins	member	-:shell
+GET	/api/plugins/{id}/settings	member	-:shell
+GET	/api/access-control/roles	admin	roles:read
+POST	/api/access-control/roles	admin	roles:write
+DELETE	/api/access-control/roles/{uid}	admin	roles:delete
+GET	/api/access-control/roles/{uid}	admin	roles:read
+PUT	/api/access-control/roles/{uid}	admin	roles:write
+GET	/api/access-control/roles/{uid}/assignments	admin	roles:read
+PUT	/api/access-control/roles/{uid}/assignments	admin	roles:write
+GET	/api/access-control/roles/{uid}/global-bindings	server	roles:read
+PUT	/api/access-control/roles/{uid}/global-bindings	server	roles:write
+GET	/api/access-control/status	member	-:own
+POST	/api/access-control/teams/roles/search	admin	teams.roles:read
+GET	/api/access-control/teams/{id}/roles	admin	teams.roles:read
+POST	/api/access-control/teams/{id}/roles	admin	teams.roles:add
+PUT	/api/access-control/teams/{id}/roles	admin	teams.roles:add,teams.roles:remove
+DELETE	/api/access-control/teams/{id}/roles/{uid}	admin	teams.roles:remove
+GET	/api/access-control/user/actions	member	-:own
+POST	/api/access-control/users/roles/search	admin	users.roles:read
+GET	/api/access-control/users/{id}/roles	admin	users.roles:read
+POST	/api/access-control/users/{id}/roles	admin	users.roles:add
+PUT	/api/access-control/users/{id}/roles	admin	users.roles:add,users.roles:remove
+DELETE	/api/access-control/users/{id}/roles/{uid}	admin	users.roles:remove
+GET	/api/access-control/{resource}/description	member	-:own
+GET	/api/access-control/{resource}/{id}	member	*resource
+POST	/api/access-control/{resource}/{id}	admin	*resource
+POST	/api/access-control/{resource}/{id}/builtInRoles/{role}	admin	*resource
+POST	/api/access-control/{resource}/{id}/teams/{team}	admin	*resource
+POST	/api/access-control/{resource}/{id}/users/{user}	admin	*resource
+POST	/api/admin/provisioning/access-control/reload	server	provisioning:reload
+POST	/api/admin/provisioning/alerting/reload	server	provisioning:reload
+POST	/api/admin/provisioning/dashboards/reload	server	provisioning:reload
+POST	/api/admin/provisioning/datasources/reload	server	provisioning:reload
+GET	/api/admin/settings	server	settings:read
+GET	/api/admin/stats	server	server.stats:read
+POST	/api/admin/users	server	users:create
+DELETE	/api/admin/users/{id}	server	users:delete
+POST	/api/admin/users/{id}/disable	server	users:disable
+POST	/api/admin/users/{id}/enable	server	users:enable
+GET	/api/admin/users/{id}/auth-tokens	server	users.authtoken:read
+POST	/api/admin/users/{id}/logout	server	users:logout
+POST	/api/admin/users/{id}/revoke-auth-token	server	users.authtoken:write
+GET	/api/admin/users/{id}/quotas	server	users.quotas:read
+PUT	/api/admin/users/{id}/quotas/{target}	server	users.quotas:write
+GET	/api/advisor/checks	admin	advisor.checks:read
+GET	/api/alertmanager/{uid}/api/v2/alerts	member	alert.instances:read|alert.instances.external:read
+GET	/api/alertmanager/{uid}/api/v2/alerts/groups	member	alert.instances:read|alert.instances.external:read
+DELETE	/api/alertmanager/{uid}/api/v2/silence/{id}	editor	alert.silences:write|alert.instances.external:write
+GET	/api/alertmanager/{uid}/api/v2/silence/{id}	member	alert.silences:read|alert.instances.external:read
+GET	/api/alertmanager/{uid}/api/v2/silences	member	alert.silences:read|alert.instances.external:read
+POST	/api/alertmanager/{uid}/api/v2/silences	editor	alert.silences:create|alert.silences:write|alert.instances.external:write	{}
+GET	/api/alertmanager/{uid}/api/v2/status	member	alert.instances:read|alert.instances.external:read
+DELETE	/api/alertmanager/{uid}/config/api/v1/alerts	editor	alert.notifications.external:write
+GET	/api/alertmanager/{uid}/config/api/v1/alerts	editor	alert.notifications.external:read
+POST	/api/alertmanager/{uid}/config/api/v1/alerts	editor	alert.notifications.external:write	{}
+GET	/api/alertmanager/grafana/api/v2/alerts	member	alert.instances:read|alert.instances.external:read
+GET	/api/alertmanager/grafana/api/v2/alerts/groups	member	alert.instances:read|alert.instances.external:read
+DELETE	/api/alertmanager/grafana/api/v2/silence/{id}	editor	alert.silences:write|alert.instances.external:write
+GET	/api/alertmanager/grafana/api/v2/silence/{id}	member	alert.silences:read|alert.instances.external:read
+GET	/api/alertmanager/grafana/api/v2/silences	member	alert.silences:read|alert.instances.external:read
+POST	/api/alertmanager/grafana/api/v2/silences	editor	alert.silences:create|alert.silences:write|alert.instances.external:write	{"matchers":[{"name":"a","value":"b","isRegex":false}],"startsAt":"2030-01-01T00:00:00Z","endsAt":"2031-01-01T00:00:00Z","createdBy":"x","comment":"x"}
+GET	/api/alertmanager/grafana/config/history	admin	alert.notifications.config-history:read
+POST	/api/alertmanager/grafana/config/history/{id}/_activate	admin	alert.notifications.config-history:write
+GET	/api/annotations	member	annotations:read
+POST	/api/annotations	editor	annotations:create
+POST	/api/annotations/graphite	editor	annotations:create
+POST	/api/annotations/mass-delete	editor	annotations:delete	{"dashboardUID":"mk","panelId":1}
+GET	/api/annotations/tags	member	annotations:read
+DELETE	/api/annotations/{id}	editor	annotations:delete
+GET	/api/annotations/{id}	member	annotations:read
+PATCH	/api/annotations/{id}	editor	annotations:write
+PUT	/api/annotations/{id}	editor	annotations:write
+GET	/api/convert/api/prom/rules	member	alert.rules:read
+POST	/api/convert/api/prom/rules	editor	alert.rules:create,alert.rules:write
+DELETE	/api/convert/api/prom/rules/{namespace}	editor	alert.rules:delete
+GET	/api/convert/api/prom/rules/{namespace}	member	alert.rules:read
+POST	/api/convert/api/prom/rules/{namespace}	editor	alert.rules:create,alert.rules:write	{"groups":[]}
+DELETE	/api/convert/api/prom/rules/{namespace}/{group}	editor	alert.rules:delete
+GET	/api/convert/api/prom/rules/{namespace}/{group}	member	alert.rules:read
+POST	/api/convert/api/v1/alerts	editor	alert.notifications:write	{"alertmanager_config":"route:\n  receiver: mk\nreceivers:\n- name: mk\n"}
+POST	/api/convert/api/v1/alerts/{identifier}/promote	editor	alert.notifications:write
+GET	/api/convert/prometheus/config/v1/rules	member	alert.rules:read
+POST	/api/convert/prometheus/config/v1/rules	editor	alert.rules:create,alert.rules:write
+DELETE	/api/convert/prometheus/config/v1/rules/{namespace}	editor	alert.rules:delete
+GET	/api/convert/prometheus/config/v1/rules/{namespace}	member	alert.rules:read
+POST	/api/convert/prometheus/config/v1/rules/{namespace}	editor	alert.rules:create,alert.rules:write	{"groups":[]}
+DELETE	/api/convert/prometheus/config/v1/rules/{namespace}/{group}	editor	alert.rules:delete
+GET	/api/convert/prometheus/config/v1/rules/{namespace}/{group}	member	alert.rules:read
+GET	/api/custom/apis	member	-:zenith
+POST	/api/custom/apis	admin	-:zenith
+DELETE	/api/custom/apis/{api}	admin	-:zenith
+PUT	/api/custom/apis/{api}	admin	-:zenith
+GET	/api/custom/apis/{api}/kinds	member	-:zenith
+POST	/api/custom/apis/{api}/kinds	admin	-:zenith
+DELETE	/api/custom/apis/{api}/kinds/{resource}	admin	-:zenith
+PUT	/api/custom/apis/{api}/kinds/{resource}	admin	-:zenith
+GET	/api/custom/apis/{api}/{resource}	member	-:zenith
+POST	/api/custom/apis/{api}/{resource}	editor	-:zenith
+DELETE	/api/custom/apis/{api}/{resource}/{name}	editor	-:zenith
+GET	/api/custom/apis/{api}/{resource}/{name}	member	-:zenith
+PUT	/api/custom/apis/{api}/{resource}/{name}	editor	-:zenith
+GET	/api/dashboard-defaults/folder/{uid}	member	-:zenith
+PUT	/api/dashboard-defaults/folder/{uid}	editor	-:zenith
+GET	/api/dashboard-defaults/org	member	-:zenith
+PUT	/api/dashboard-defaults/org	admin	-:zenith
+GET	/api/dashboard-defaults/user	member	-:own
+PUT	/api/dashboard-defaults/user	member	-:own
+GET	/api/dashboard/snapshots	member	snapshots:read
+POST	/api/dashboards/compatibility	member	dashboards:read	{"dashboardJson":{},"datasourceMappings":[{"uid":"mk","type":"prometheus"}]}
+POST	/api/dashboards/db	editor	dashboards:create|dashboards:write
+GET	/api/dashboards/home	member	dashboards:read
+GET	/api/dashboards/ids/{ids}	member	dashboards:read
+POST	/api/dashboards/import	editor	dashboards:create|dashboards:write
+POST	/api/dashboards/interpolate	member	dashboards:read
+GET	/api/dashboards/public-dashboards	member	dashboards:read
+GET	/api/dashboards/tags	member	dashboards:read
+GET	/api/dashboards/trash	editor	dashboards:delete
+DELETE	/api/dashboards/trash/{uid}	editor	dashboards:delete
+POST	/api/dashboards/trash/{uid}/restore	editor	dashboards:create
+DELETE	/api/dashboards/uid/{uid}	editor	dashboards:delete
+GET	/api/dashboards/uid/{uid}	member	dashboards:read
+GET	/api/dashboards/uid/{uid}/insights	member	dashboards:read
+GET	/api/dashboards/uid/{uid}/permissions	admin	dashboards.permissions:read
+POST	/api/dashboards/uid/{uid}/permissions	admin	dashboards.permissions:write
+GET	/api/dashboards/uid/{uid}/public-dashboards	member	dashboards:read
+POST	/api/dashboards/uid/{uid}/public-dashboards	editor	dashboards.public:write
+DELETE	/api/dashboards/uid/{uid}/public-dashboards/{link}	editor	dashboards.public:write
+PATCH	/api/dashboards/uid/{uid}/public-dashboards/{link}	editor	dashboards.public:write
+POST	/api/dashboards/uid/{uid}/restore	editor	dashboards:write
+GET	/api/dashboards/uid/{uid}/versions	member	dashboards:read
+GET	/api/dashboards/uid/{uid}/versions/{version}	member	dashboards:read
+GET	/api/dashboards/uid/{uid}/versions/{version}/diff/{other}	member	dashboards:read
+POST	/api/dashboards/variables/promote	editor	variables:write
+GET	/api/dashboards/variables/shared-clusters	member	variables:read
+GET	/api/dashboards/variables/shared-clusters/occurrences	member	variables:read
+POST	/api/dashboards/variables/shared-clusters/rescan	editor	variables:write
+GET	/api/datasources	member	datasources:read
+POST	/api/datasources	editor	datasources:create
+GET	/api/datasources/correlations	member	datasources:read
+GET	/api/datasources/id/{name}	member	datasources:read
+DELETE	/api/datasources/name/{name}	editor	datasources:delete
+GET	/api/datasources/name/{name}	member	datasources:read
+DELETE	/api/datasources/proxy/uid/{uid}/{*path}	editor	datasources:query
+GET	/api/datasources/proxy/uid/{uid}/{*path}	member	datasources:query
+POST	/api/datasources/proxy/uid/{uid}/{*path}	editor	datasources:query
+DELETE	/api/datasources/proxy/{id}/{*path}	editor	datasources:query
+GET	/api/datasources/proxy/{id}/{*path}	member	datasources:query
+POST	/api/datasources/proxy/{id}/{*path}	editor	datasources:query
+DELETE	/api/datasources/uid/{uid}	editor	datasources:delete
+GET	/api/datasources/uid/{uid}	member	datasources:read
+PUT	/api/datasources/uid/{uid}	editor	datasources:write
+GET	/api/datasources/uid/{uid}/correlations	member	datasources:read
+POST	/api/datasources/uid/{uid}/correlations	editor	datasources:write
+DELETE	/api/datasources/uid/{uid}/correlations/{correlation}	editor	datasources:write
+GET	/api/datasources/uid/{uid}/correlations/{correlation}	member	datasources:read
+PATCH	/api/datasources/uid/{uid}/correlations/{correlation}	editor	datasources:write
+GET	/api/datasources/uid/{uid}/health	member	datasources:query
+GET	/api/datasources/uid/{uid}/lbac/teams	admin	datasources.permissions:read
+PUT	/api/datasources/uid/{uid}/lbac/teams	admin	datasources.permissions:write
+GET	/api/datasources/uid/{uid}/resources/{*path}	member	datasources:query
+POST	/api/datasources/uid/{uid}/resources/{*path}	editor	datasources:query
+GET	/api/datasources/uid/{uid}/usage	editor	datasources:read
+GET	/api/datasources/{uid}/cache	admin	datasources:read
+POST	/api/datasources/{uid}/cache	admin	datasources:write
+POST	/api/datasources/{uid}/cache/clean	admin	datasources:write
+POST	/api/datasources/{uid}/cache/disable	admin	datasources:write
+POST	/api/datasources/{uid}/cache/enable	admin	datasources:write
+POST	/api/ds/query	member	datasources:query
+GET	/api/folders	member	folders:read
+POST	/api/folders	editor	folders:create
+DELETE	/api/folders/{uid}	editor	folders:delete
+GET	/api/folders/{uid}	member	folders:read
+PUT	/api/folders/{uid}	editor	folders:write
+GET	/api/folders/{uid}/counts	member	folders:read
+POST	/api/folders/{uid}/move	editor	folders:write
+GET	/api/folders/{uid}/permissions	admin	folders.permissions:read
+POST	/api/folders/{uid}/permissions	admin	folders.permissions:write
+POST	/api/frontend-log	member	-:own
+POST	/api/frontend-metrics	member	-:own
+GET	/api/geomap/tiles/{z}/{x}/{y}	member	-:zenith
+GET	/api/geomap/vector/{z}/{x}/{y}	member	-:zenith
+GET	/api/git-connections	admin	-:zenith
+POST	/api/git-connections	admin	-:zenith
+DELETE	/api/git-connections/{name}	admin	-:zenith
+GET	/api/git-connections/{name}/authorize	admin	-:zenith
+GET	/api/git-sync/{id}/jobs	admin	-:zenith
+POST	/api/git-sync/{id}/jobs	admin	-:zenith
+GET	/api/git-sync/{id}/webhook	open	-:open
+POST	/api/git-sync/{id}/webhook	open	-:open
+POST	/api/git-sync/{id}/write/{uid}	admin	-:zenith
+GET	/api/health	open	-:open
+GET	/api/keepers	admin	-:zenith
+POST	/api/keepers	admin	-:zenith
+DELETE	/api/keepers/{name}	admin	-:zenith
+POST	/api/keepers/{name}/test	admin	-:zenith
+GET	/api/library-elements	member	library.panels:read
+POST	/api/library-elements	editor	library.panels:create
+GET	/api/library-elements/name/{name}	member	library.panels:read
+DELETE	/api/library-elements/{uid}	editor	library.panels:delete
+GET	/api/library-elements/{uid}	member	library.panels:read
+PATCH	/api/library-elements/{uid}	editor	library.panels:write
+GET	/api/library-elements/{uid}/connections/	member	library.panels:read
+GET	/api/live/list	member	-:shell
+POST	/api/live/publish	editor	live:push	{"channel":"stream/a","data":1}
+GET	/api/live/push/{stream}	editor	live:push
+POST	/api/live/push/{stream}	editor	live:push
+GET	/api/live/ws	member	-:shell
+GET	/api/login/ping	member	-:own
+GET	/api/logs-drilldown	member	-:zenith
+PUT	/api/logs-drilldown	member	-:zenith
+GET	/api/logs-drilldown/defaults	member	-:zenith
+PUT	/api/logs-drilldown/defaults	admin	-:zenith
+GET	/api/notebooks	member	notebooks:read
+POST	/api/notebooks	editor	notebooks:create
+DELETE	/api/notebooks/{uid}	editor	notebooks:delete
+GET	/api/notebooks/{uid}	member	notebooks:read
+PUT	/api/notebooks/{uid}	editor	notebooks:write
+GET	/api/org	member	orgs:read
+PUT	/api/org	admin	orgs:write
+PUT	/api/org/address	admin	orgs:write
+GET	/api/org/banner	member	-:zenith
+PUT	/api/org/banner	admin	-:zenith	{"message":""}
+POST	/api/org/banner/dismiss	member	-:own
+GET	/api/org/invites	admin	org.users:add
+POST	/api/org/invites	admin	org.users:add	{"loginOrEmail":"a@example.com","role":"Viewer"}
+PATCH	/api/org/invites/{code}/revoke	admin	org.users:add
+GET	/api/org/preferences	member	orgs.preferences:read
+PATCH	/api/org/preferences	admin	orgs.preferences:write
+PUT	/api/org/preferences	admin	orgs.preferences:write
+GET	/api/org/quotas	admin	orgs.quotas:read
+GET	/api/org/users	admin	org.users:read
+POST	/api/org/users	admin	org.users:add
+GET	/api/org/users/lookup	admin	org.users:read
+GET	/api/org/users/search	admin	org.users:read
+DELETE	/api/org/users/{user_id}	admin	org.users:remove
+PATCH	/api/org/users/{user_id}	admin	org.users:write
+GET	/api/orgs	server	orgs:read
+POST	/api/orgs	server	orgs:create
+GET	/api/orgs/name/{name}	server	orgs:read
+DELETE	/api/orgs/{org_id}	server	orgs:delete
+GET	/api/orgs/{org_id}	server	orgs:read
+PUT	/api/orgs/{org_id}	server	orgs:write
+PUT	/api/orgs/{org_id}/address	server	orgs:write
+GET	/api/orgs/{org_id}/quotas	server	orgs.quotas:read
+PUT	/api/orgs/{org_id}/quotas/{target}	server	orgs.quotas:write
+GET	/api/orgs/{org_id}/users	server	org.users:read
+POST	/api/orgs/{org_id}/users	server	org.users:add
+GET	/api/orgs/{org_id}/users/search	server	org.users:read
+DELETE	/api/orgs/{org_id}/users/{user_id}	server	org.users:remove
+PATCH	/api/orgs/{org_id}/users/{user_id}	server	org.users:write
+GET	/api/playlists	member	playlists:read
+POST	/api/playlists	editor	playlists:write
+DELETE	/api/playlists/{uid}	editor	playlists:write
+GET	/api/playlists/{uid}	member	playlists:read
+PUT	/api/playlists/{uid}	editor	playlists:write
+GET	/api/playlists/{uid}/items	member	playlists:read
+GET	/api/prometheus/grafana/api/v1/alerts	member	alert.rules:read
+GET	/api/prometheus/grafana/api/v1/rules	member	alert.rules:read
+GET	/api/prometheus/{uid}/api/v1/rules	member	alert.rules:read
+GET	/api/public/dashboards/{token}	open	-:open
+GET	/api/public/dashboards/{token}/annotations	open	-:open
+POST	/api/public/dashboards/{token}/login	open	-:open
+POST	/api/public/dashboards/{token}/panels/{panel}/query	open	-:open
+GET	/api/query-history	member	-:own
+POST	/api/query-history	member	-:own
+DELETE	/api/query-history/star/{uid}	member	-:own
+POST	/api/query-history/star/{uid}	member	-:own
+DELETE	/api/query-history/{uid}	member	-:own
+PATCH	/api/query-history/{uid}	member	-:own
+GET	/api/reports	admin	-:zenith
+POST	/api/reports	admin	-:zenith
+GET	/api/reports/dashboards/{uid}	admin	-:zenith
+POST	/api/reports/email	admin	-:zenith
+GET	/api/reports/images/{image}	admin	-:zenith
+GET	/api/reports/render/csvs	member	-:zenith
+GET	/api/reports/render/pdfs	member	-:zenith
+GET	/api/reports/settings	admin	-:zenith
+POST	/api/reports/settings	admin	-:zenith
+POST	/api/reports/test-email	admin	-:zenith
+DELETE	/api/reports/{id}	admin	-:zenith
+GET	/api/reports/{id}	admin	-:zenith
+PUT	/api/reports/{id}	admin	-:zenith
+GET	/api/ruler/{uid}/api/v1/rules	member	alert.rules:read
+GET	/api/ruler/grafana/api/v1/rule/{uid}	member	alert.rules:read
+POST	/api/v1/rule/test/grafana	editor	alert.rules:read	{}
+GET	/api/ruler/grafana/api/v1/rule/{uid}/versions	member	alert.rules:read
+GET	/api/ruler/grafana/api/v1/rules	member	alert.rules:read
+GET	/api/ruler/grafana/api/v1/rules/{namespace}	member	alert.rules:read
+POST	/api/ruler/grafana/api/v1/rules/{namespace}	editor	alert.rules:create,alert.rules:write	{"name":"g","interval":"1m","rules":[]}
+GET	/api/ruler/grafana/api/v1/rules/{namespace}/{group}	member	alert.rules:read
+DELETE	/api/ruler/grafana/api/v1/rules/{namespace}/{group}	editor	alert.rules:delete
+DELETE	/api/ruler/{uid}/api/v1/rules/{namespace}	editor	alert.rules:delete
+GET	/api/ruler/{uid}/api/v1/rules/{namespace}	member	alert.rules:read
+POST	/api/ruler/{uid}/api/v1/rules/{namespace}	editor	alert.rules:create,alert.rules:write	{"name":"g","rules":[{"alert":"a","expr":"up"}]}
+DELETE	/api/ruler/{uid}/api/v1/rules/{namespace}/{group}	editor	alert.rules:delete
+GET	/api/ruler/{uid}/api/v1/rules/{namespace}/{group}	member	alert.rules:read
+GET	/api/scopes	member	-:zenith
+POST	/api/scopes	editor	-:zenith
+DELETE	/api/scopes/{uid}	editor	-:zenith
+GET	/api/scopes/{uid}	member	-:zenith
+PUT	/api/scopes/{uid}	editor	-:zenith
+GET	/api/search	member	-:shell
+GET	/api/search/sorting	member	-:shell
+GET	/api/secure-values	admin	-:zenith
+POST	/api/secure-values	admin	-:zenith
+DELETE	/api/secure-values/{name}	admin	-:zenith
+PUT	/api/secure-values/{name}	admin	-:zenith
+POST	/api/serviceaccounts	admin	serviceaccounts:create
+GET	/api/serviceaccounts/search	admin	serviceaccounts:read
+DELETE	/api/serviceaccounts/{id}	admin	serviceaccounts:delete
+GET	/api/serviceaccounts/{id}	admin	serviceaccounts:read
+PATCH	/api/serviceaccounts/{id}	admin	serviceaccounts:write
+GET	/api/serviceaccounts/{id}/tokens	admin	serviceaccounts:read
+POST	/api/serviceaccounts/{id}/tokens	admin	serviceaccounts:write
+DELETE	/api/serviceaccounts/{id}/tokens/{token_id}	admin	serviceaccounts:write
+POST	/api/short-urls	member	-:own
+GET	/api/snapshot/shared-options	member	snapshots:read
+POST	/api/snapshots	editor	snapshots:create
+GET	/api/snapshots-delete/{key}	editor	snapshots:delete
+DELETE	/api/snapshots/{key}	editor	snapshots:delete
+GET	/api/snapshots/{key}	member	snapshots:read
+GET	/api/stars	member	-:own
+DELETE	/api/stars/{kind}/{uid}	member	-:own
+PUT	/api/stars/{kind}/{uid}	member	-:own
+DELETE	/api/storage/delete/upload/{name}	admin	-:zenith
+GET	/api/storage/read/{uid}	member	-:zenith
+POST	/api/storage/upload	admin	-:zenith
+POST	/api/teams	admin	teams:create
+GET	/api/teams/search	admin	teams:read
+DELETE	/api/teams/{id}	admin	teams:delete
+GET	/api/teams/{id}	admin	teams:read
+PUT	/api/teams/{id}	admin	teams:write
+GET	/api/teams/{id}/members	admin	teams.permissions:read
+POST	/api/teams/{id}/members	admin	teams.permissions:write
+PUT	/api/teams/{id}/members	admin	teams.permissions:write
+DELETE	/api/teams/{id}/members/{user_id}	admin	teams.permissions:write
+PUT	/api/teams/{id}/members/{user_id}	admin	teams.permissions:write
+GET	/api/teams/{id}/preferences	admin	teams:read
+PATCH	/api/teams/{id}/preferences	admin	teams:write
+PUT	/api/teams/{id}/preferences	admin	teams:write
+GET	/api/user	member	-:own
+GET	/api/user/auth-tokens	member	-:own
+POST	/api/user/auth-tokens/rotate	member	-:own
+GET	/api/user/orgs	member	-:own
+GET	/api/user/preferences	member	-:own
+PATCH	/api/user/preferences	member	-:own
+PUT	/api/user/preferences	member	-:own
+GET	/api/user/quotas	member	-:own
+DELETE	/api/user/stars/dashboard/uid/{uid}	member	-:own
+POST	/api/user/stars/dashboard/uid/{uid}	member	-:own
+DELETE	/api/user/storage/{service}	member	-:own
+GET	/api/user/storage/{service}	member	-:own
+PATCH	/api/user/storage/{service}	member	-:own
+PUT	/api/user/storage/{service}	member	-:own
+GET	/api/user/teams	member	-:own
+POST	/api/user/using/{org_id}	member	-:own
+GET	/api/users	server	users:read
+GET	/api/users/lookup	member	-:own
+GET	/api/users/search	server	users:read
+GET	/api/users/{id}	server	users:read
+GET	/api/users/{id}/orgs	server	users:read
+GET	/api/users/{id}/teams	server	users:read
+GET	/api/v1/ngalert	admin	alert.notifications.external:read
+DELETE	/api/v1/ngalert/admin_config	admin	alert.notifications.external:write
+GET	/api/v1/ngalert/admin_config	admin	alert.notifications.external:read
+POST	/api/v1/ngalert/admin_config	admin	alert.notifications.external:write
+GET	/api/v1/ngalert/alertmanagers	admin	alert.notifications.external:read
+GET	/api/v1/notifications/history	member	alert.notifications:read|alert.notifications.receivers:read
+GET	/api/v1/provisioning/alert-rules	member	alert.rules:read|alert.provisioning:read|alert.rules.provisioning:read
+POST	/api/v1/provisioning/alert-rules	editor	alert.rules:create|alert.provisioning:write|alert.rules.provisioning:write	{"uid":"new","folderUID":"mk","ruleGroup":"g","title":"new","condition":"A","data":[{"refId":"A","datasourceUid":"mk","model":{}}]}
+GET	/api/v1/provisioning/alert-rules/export	member	alert.rules:read|alert.provisioning:read|alert.rules.provisioning:read
+DELETE	/api/v1/provisioning/alert-rules/{uid}	editor	alert.rules:delete|alert.provisioning:write|alert.rules.provisioning:write
+GET	/api/v1/provisioning/alert-rules/{uid}	member	alert.rules:read|alert.provisioning:read|alert.rules.provisioning:read
+PUT	/api/v1/provisioning/alert-rules/{uid}	editor	alert.rules:write|alert.provisioning:write|alert.rules.provisioning:write
+GET	/api/v1/provisioning/alert-rules/{uid}/export	member	alert.rules:read|alert.provisioning:read|alert.rules.provisioning:read
+GET	/api/v1/provisioning/contact-points	member	alert.notifications:read|alert.provisioning:read|alert.notifications.provisioning:read|alert.notifications.receivers:read
+POST	/api/v1/provisioning/contact-points	editor	alert.notifications:write|alert.provisioning:write|alert.notifications.provisioning:write|alert.notifications.receivers:create
+GET	/api/v1/provisioning/contact-points/export	member	alert.notifications:read|alert.provisioning:read|alert.notifications.provisioning:read|alert.notifications.receivers:read
+GET	/api/v1/provisioning/contact-points/export/	member	alert.notifications:read|alert.provisioning:read|alert.notifications.provisioning:read|alert.notifications.receivers:read
+DELETE	/api/v1/provisioning/contact-points/{uid}	editor	alert.notifications:write|alert.provisioning:write|alert.notifications.provisioning:write|alert.notifications.receivers:delete
+PUT	/api/v1/provisioning/contact-points/{uid}	editor	alert.notifications:write|alert.provisioning:write|alert.notifications.provisioning:write|alert.notifications.receivers:write
+DELETE	/api/v1/provisioning/folder/{folder}/rule-groups/{group}	editor	alert.rules:delete|alert.provisioning:write|alert.rules.provisioning:write
+GET	/api/v1/provisioning/folder/{folder}/rule-groups/{group}	member	alert.rules:read|alert.provisioning:read|alert.rules.provisioning:read
+PUT	/api/v1/provisioning/folder/{folder}/rule-groups/{group}	editor	alert.rules:write|alert.provisioning:write|alert.rules.provisioning:write
+GET	/api/v1/provisioning/folder/{folder}/rule-groups/{group}/export	member	alert.rules:read|alert.provisioning:read|alert.rules.provisioning:read
+GET	/api/v1/provisioning/mute-timings	member	alert.notifications:read|alert.provisioning:read|alert.notifications.provisioning:read|alert.notifications.time-intervals:read
+POST	/api/v1/provisioning/mute-timings	editor	alert.notifications:write|alert.provisioning:write|alert.notifications.provisioning:write|alert.notifications.time-intervals:write
+GET	/api/v1/provisioning/mute-timings/export	member	alert.notifications:read|alert.provisioning:read|alert.notifications.provisioning:read|alert.notifications.time-intervals:read
+GET	/api/v1/provisioning/mute-timings/export/	member	alert.notifications:read|alert.provisioning:read|alert.notifications.provisioning:read|alert.notifications.time-intervals:read
+DELETE	/api/v1/provisioning/mute-timings/{name}	editor	alert.notifications:write|alert.provisioning:write|alert.notifications.provisioning:write|alert.notifications.time-intervals:delete
+GET	/api/v1/provisioning/mute-timings/{name}	member	alert.notifications:read|alert.provisioning:read|alert.notifications.provisioning:read|alert.notifications.time-intervals:read
+PUT	/api/v1/provisioning/mute-timings/{name}	editor	alert.notifications:write|alert.provisioning:write|alert.notifications.provisioning:write|alert.notifications.time-intervals:write
+GET	/api/v1/provisioning/mute-timings/{name}/export	member	alert.notifications:read|alert.provisioning:read|alert.notifications.provisioning:read|alert.notifications.time-intervals:read
+GET	/api/v1/provisioning/mute-timings/{name}/export/	member	alert.notifications:read|alert.provisioning:read|alert.notifications.provisioning:read|alert.notifications.time-intervals:read
+DELETE	/api/v1/provisioning/policies	editor	alert.notifications:write|alert.provisioning:write|alert.notifications.provisioning:write|alert.notifications.routes:write
+GET	/api/v1/provisioning/policies	member	alert.notifications:read|alert.provisioning:read|alert.notifications.provisioning:read|alert.notifications.routes:read
+PUT	/api/v1/provisioning/policies	editor	alert.notifications:write|alert.provisioning:write|alert.notifications.provisioning:write|alert.notifications.routes:write
+GET	/api/v1/provisioning/policies/export	member	alert.notifications:read|alert.provisioning:read|alert.notifications.provisioning:read|alert.notifications.routes:read
+GET	/api/v1/provisioning/policies/export/	member	alert.notifications:read|alert.provisioning:read|alert.notifications.provisioning:read|alert.notifications.routes:read
+GET	/api/v1/provisioning/policy-trees	member	alert.notifications:read|alert.provisioning:read|alert.notifications.provisioning:read|alert.notifications.routes:read
+DELETE	/api/v1/provisioning/policy-trees/{name}	editor	alert.notifications:write|alert.provisioning:write|alert.notifications.provisioning:write|alert.notifications.routes:write
+GET	/api/v1/provisioning/policy-trees/{name}	member	alert.notifications:read|alert.provisioning:read|alert.notifications.provisioning:read|alert.notifications.routes:read
+PUT	/api/v1/provisioning/policy-trees/{name}	editor	alert.notifications:write|alert.provisioning:write|alert.notifications.provisioning:write|alert.notifications.routes:write
+GET	/api/v1/provisioning/templates	member	alert.notifications:read|alert.provisioning:read|alert.notifications.provisioning:read|alert.notifications.templates:read
+DELETE	/api/v1/provisioning/templates/{name}	editor	alert.notifications:write|alert.provisioning:write|alert.notifications.provisioning:write|alert.notifications.templates:delete
+GET	/api/v1/provisioning/templates/{name}	member	alert.notifications:read|alert.provisioning:read|alert.notifications.provisioning:read|alert.notifications.templates:read
+PUT	/api/v1/provisioning/templates/{name}	editor	alert.notifications:write|alert.provisioning:write|alert.notifications.provisioning:write|alert.notifications.templates:write
+GET	/api/v1/rules/deleted	editor	alert.rules:delete
+GET	/api/v1/rules/history	member	alert.rules:read
+GET	/api/v1/rules/{uid}/versions	member	alert.rules:read
+GET	/apis/dashboard.grafana.app/v2beta1/namespaces/{namespace}/variables	member	variables:read
+POST	/apis/dashboard.grafana.app/v2beta1/namespaces/{namespace}/variables	member	variables:create
+GET	/apis/dashboard.grafana.app/v2beta1/namespaces/{namespace}/variables/{name}	member	variables:read
+PATCH	/apis/dashboard.grafana.app/v2beta1/namespaces/{namespace}/variables/{name}	member	variables:write
+DELETE	/apis/dashboard.grafana.app/v2beta1/namespaces/{namespace}/variables/{name}	member	variables:delete
+GET	/apis/rules.alerting.grafana.app/v0alpha1/namespaces/{namespace}/{kind}/{uid}	member	alert.rules:read
+GET	/api/ruler/grafana/api/v1/export/rules	member	alert.rules:read
+GET	/apis/rules.alerting.grafana.app/v0alpha1/namespaces/{namespace}/{kind}	member	alert.rules:read
