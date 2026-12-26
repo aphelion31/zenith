@@ -152,6 +152,13 @@ pub fn plugin_list() -> String {
     lines.join("\n")
 }
 
+/// The ids no installed plugin may take.
+pub(crate) fn builtin_plugin_ids() -> Vec<String> {
+    let ids = installed_plugins();
+    let ids = ids.iter().filter_map(|plugin| plugin["id"].as_str());
+    ids.map(str::to_owned).collect()
+}
+
 async fn plugins(_me: Session, Query(query): Query<std::collections::HashMap<String, String>>) -> Json<Value> {
     let kind = query.get("type").map(String::as_str).unwrap_or_default();
     Json(json!(

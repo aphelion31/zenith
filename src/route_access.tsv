@@ -6,6 +6,8 @@ GET	/api/alertmanager/grafana/config/api/v1/alerts	member
 GET	/api/alertmanager/grafana/config/api/v1/receivers	member
 POST	/api/alertmanager/grafana/config/api/v1/templates/test	editor	{"name":"a","template":"x"}
 GET	/api/frontend/settings	member
+POST	/api/plugins/{id}/install	server
+POST	/api/plugins/{id}/uninstall	server
 GET	/api/plugins	member
 GET	/api/plugins/{id}/settings	member
 GET	/api/access-control/roles	admin

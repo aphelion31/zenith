@@ -26,6 +26,7 @@ mod orgs;
 #[cfg(test)]
 mod permission_matrix;
 mod platform;
+mod plugins;
 mod provision;
 mod reports;
 mod scopes;
@@ -79,6 +80,7 @@ fn app(state: AppState) -> Router {
         .merge(ui::router())
         .merge(data::router())
         .merge(platform::router())
+        .merge(plugins::router())
         .merge(reports::router())
         .merge(scopes::router())
         .merge(compat::router())
