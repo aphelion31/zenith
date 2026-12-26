@@ -15,8 +15,12 @@ use super::{bad, conflict, name, not_found, require, taken, teams};
 use crate::{AppState, error::Error, session, session::Session};
 
 /// The actions that change what someone may do here, the only ones a role may name while
-/// permissions are validated. Roles open things for reading, except playlists.
+/// permissions are validated. Roles open things for reading, except playlists and the managing of
+/// silences and notifications.
 pub(crate) const ACTIONS: &[&str] = &[
+    "alert.notifications:write",
+    "alert.silences:create",
+    "alert.silences:write",
     "dashboards:read",
     "datasources:query",
     "folders:read",

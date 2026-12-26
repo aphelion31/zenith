@@ -1148,3 +1148,30 @@ async fn a_team_may_edit_a_service_account_without_gaining_more(pool: PgPool) {
     assert_eq!(code, 200, "{actions}");
     assert!(actions.get("serviceaccounts:write").is_none(), "{actions}");
 }
+
+#[sqlx::test]
+async fn a_custom_role_lets_a_viewer_manage_silences_and_nothing_more(pool: PgPool) {
+    let id = viewer(&pool).await;
+    let silences = "/api/alertmanager/grafana/api/v2/silences";
+    let silence = json!({ "matchers": [{ "name": "a", "value": "b", "isRegex": false }],
+        "startsAt": "2030-01-01T00:00:00Z", "endsAt": "2031-01-01T00:00:00Z", "createdBy": "x", "comment": "x" });
+    let point = json!({ "uid": "hook", "name": "hook", "type": "webhook",
+        "settings": { "url": "http://127.0.0.1/x" } });
+    let points = "/api/v1/provisioning/contact-points";
+    assert_eq!(status(&pool, "POST", silences, USER, silence.clone()).await, 403);
+    let role = json!({ "name": "silencer", "uid": "silencer",
+        "permissions": [{ "action": "alert.silences:create" }] });
+    root(&pool, "POST", "/api/access-control/roles", role).await;
+    let give = json!({ "roleUid": "silencer" });
+    root(&pool, "POST", &format!("/api/access-control/users/{id}/roles"), give).await;
+
+    let (code, made) = call(&pool, "POST", silences, USER, Some(silence)).await;
+    assert_eq!(code, 200, "{made}");
+    // Creating a silence is not ending one, nor touching where alerts go.
+    let one = format!(
+        "/api/alertmanager/grafana/api/v2/silence/{}",
+        made["silenceID"].as_str().unwrap()
+    );
+    assert_eq!(status(&pool, "DELETE", &one, USER, Value::Null).await, 403);
+    assert_eq!(status(&pool, "POST", points, USER, point).await, 403);
+}
