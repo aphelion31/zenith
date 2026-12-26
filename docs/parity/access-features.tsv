@@ -56,10 +56,10 @@ accounts	Show the token only once	done	src/ui/admin.rs::change_account; test ui:
 accounts	Revoke a service account token	done	src/ui/admin.rs::edit_account; test ui::admin::tests::a_token_is_shown_once_and_can_be_revoked
 accounts	Reject expired or revoked tokens	done	src/access/tokens.rs; test access::tests::bad_expired_revoked_and_disabled_tokens_are_refused
 accounts	Grant a user edit rights over a service account	done	src/access/resources.rs::set_user; test access::tests::team_admins_and_service_account_editors_manage_only_theirs
-accounts	Grant a team edit rights over a service account	todo	src/access/resources.rs::set_team handles service account grants; only a test is missing for team-granted service account editing.
-accounts	Manage user and team service-account grants on the page	todo	src/ui/admin.rs::edit_account changes name, role, disabled state and tokens; it has no permissions editor.
-accounts	Inspect effective permissions of a token	todo	src/access/rights.rs::describe returns resource permission descriptions; src/ui/admin.rs::account_page has no token permission debugger.
-accounts	Migrate legacy API keys to service account tokens	todo	src/access/tokens.rs creates and revokes service tokens; it has no legacy API key migration workflow.
+accounts	Grant a team edit rights over a service account	done	test access::tests::a_team_may_edit_a_service_account_without_gaining_more
+accounts	Manage user and team service-account grants on the page	done	test access::tests::a_team_may_edit_a_service_account_without_gaining_more, access::tests::team_admins_and_service_account_editors_manage_only_theirs; the page is upstream, over /api/access-control/serviceaccounts
+accounts	Inspect effective permissions of a token	done	test access::tests::a_team_may_edit_a_service_account_without_gaining_more; GET /api/access-control/user/actions with the token
+accounts	Migrate legacy API keys to service account tokens	n/a	Zenith never had API keys, there is nothing to migrate
 permissions	Show inherited folder grants	done	src/access/resources.rs::inherited; test access::tests::folder_permissions_keep_the_defaults_and_show_what_is_inherited
 permissions	Grant a user folder administration	done	src/access/resources.rs::set_user; test access::tests::folder_permissions_keep_the_defaults_and_show_what_is_inherited
 permissions	Restrict a data source with an explicit access list	done	src/access/resources.rs::apply; test access::tests::a_data_source_with_its_own_list_is_closed_to_everyone_else
@@ -69,10 +69,10 @@ teams	Find folders owned by the current user's teams	todo	server done over /api,
 teams	Prefer a team-owned folder when saving a dashboard	todo	src/ui/dashboards.rs::edit saves a dashboard selection; no owned-team folder is preselected.
 teams	See owned folders on a team page	todo	src/ui/admin.rs::team_page loads team members and settings, but no folder ownership list.
 users	Copy a pending organization invitation link	done	test access::tests::the_users_pages_find_what_they_ask_for, access::tests::an_invitation_is_taken_at_the_first_sign_in_and_can_be_revoked
-accounts	Migrate a single legacy API key without breaking it	todo	src/access/tokens.rs creates new bearer tokens; it has no existing API key conversion.
-accounts	Migrate all legacy API keys at once	todo	src/access/tokens.rs creates service account tokens, but has no batch API key migration action.
+accounts	Migrate a single legacy API key without breaking it	n/a	Zenith never had API keys, there is nothing to migrate
+accounts	Migrate all legacy API keys at once	n/a	Zenith never had API keys, there is nothing to migrate
 roles	Assign a custom role to a team from the role page	todo	code: src/ui/admin/server.rs::edit_role accepts team_ selections; only a test is missing for the team assignment form.
 roles	Assign a custom role to a service account from the role page	todo	src/ui/admin/server.rs::role_page preserves existing service account holders, but does not offer service accounts for selection.
 teams	Create a folder for a team while creating the folder	todo	src/ui/folders.rs creates a regular folder; its form does not select or store a team owner.
 users	Search organization users by name or email	done	src/access/members.rs::members_of; test access::tests::members_are_listed_changed_and_removed_by_admins_only
-accounts	Create an expiring service-account token	todo	code: src/ui/admin.rs::edit_account passes secondsToLive to src/access/tokens.rs::create_token; only a page test is missing for a finite lifetime.
+accounts	Create an expiring service-account token	done	test access::tests::a_team_may_edit_a_service_account_without_gaining_more, access::tests::bad_expired_revoked_and_disabled_tokens_are_refused

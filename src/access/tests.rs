@@ -1102,3 +1102,49 @@ async fn the_users_pages_find_what_they_ask_for(pool: PgPool) {
         400
     );
 }
+
+#[sqlx::test]
+async fn a_team_may_edit_a_service_account_without_gaining_more(pool: PgPool) {
+    let id = viewer(&pool).await;
+    let team = root(&pool, "POST", "/api/teams", json!({ "name": "ops" })).await["teamId"]
+        .as_i64()
+        .unwrap();
+    root(
+        &pool,
+        "POST",
+        &format!("/api/teams/{team}/members"),
+        json!({ "userId": id }),
+    )
+    .await;
+    let (account, _, key) = service_account(&pool, "Viewer").await;
+    let (grants, tokens) = (
+        format!("/api/access-control/serviceaccounts/{account}"),
+        format!("/api/serviceaccounts/{account}/tokens"),
+    );
+    let finite = json!({ "name": "short", "secondsToLive": 3600 });
+    assert_eq!(status(&pool, "POST", &tokens, USER, finite.clone()).await, 403);
+    let edit = json!({ "permission": "Edit" });
+    let to_team = format!("{grants}/teams/{team}");
+    assert_eq!(status(&pool, "POST", &to_team, USER, edit.clone()).await, 403);
+    root(&pool, "POST", &to_team, edit).await;
+    assert_eq!(status(&pool, "POST", &tokens, USER, finite).await, 200);
+    let listed = root(&pool, "GET", &tokens, Value::Null).await;
+    assert!(
+        listed[1]["secondsUntilExpiration"].as_f64().unwrap() > 3000.0,
+        "{listed}"
+    );
+    let shown = root(&pool, "GET", &grants, Value::Null).await.to_string();
+    assert!(shown.contains("\"teamId\""), "{shown}");
+    // Editing the account gives no say over who else may, and raises nobody.
+    let more = json!({ "permission": "Admin" });
+    assert_eq!(status(&pool, "POST", &to_team, USER, more).await, 403);
+    let account = format!("/api/serviceaccounts/{account}");
+    assert_eq!(
+        status(&pool, "PATCH", &account, USER, json!({ "role": "Editor" })).await,
+        403
+    );
+    // What a token may do can be asked with the token itself.
+    let (code, actions) = bearer(&pool, "GET", "/api/access-control/user/actions", &key).await;
+    assert_eq!(code, 200, "{actions}");
+    assert!(actions.get("serviceaccounts:write").is_none(), "{actions}");
+}
