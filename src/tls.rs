@@ -61,6 +61,7 @@ fn load(cert: &str, key: &str, tls13: bool) -> anyhow::Result<TlsAcceptor> {
     let key = PrivateKeyDer::from_pem_file(key).with_context(|| format!("reading {key}"))?;
     let versions: &[_] = if tls13 { &[&TLS13] } else { &[&TLS13, &TLS12] };
     // Named explicitly, the process has no default provider to rely on.
+    #[allow(deprecated)]
     let mut config = ServerConfig::builder_with_provider(Arc::new(ring::default_provider()))
         .with_protocol_versions(versions)?
         .with_no_client_auth()
