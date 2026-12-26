@@ -40,7 +40,7 @@ try {
           };
         });
         if (baseURL === servers[0]) {
-          const login = await context.request.post('/login', { data: { user: 'admin', password: process.env.GRAFANA_ADMIN_PASSWORD } });
+          const login = await context.request.post('/login', { data: { user: process.env.GRAFANA_ADMIN_USER, password: process.env.GRAFANA_ADMIN_PASSWORD } });
           if (!login.ok()) throw new Error(`Login failed at ${baseURL}: ${login.status()}`);
           const preference = await context.request.put('/api/user/preferences', { data: { theme, timezone: 'utc' } });
           if (!preference.ok()) throw new Error(`Preference update failed at ${baseURL}: ${preference.status()}`);

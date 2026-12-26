@@ -528,6 +528,7 @@ fn exposition(pool: &PgPool) -> String {
         );
         let _ = writeln!(out, "zenith_database_query_duration_seconds_count {count}");
     }
+    crate::advisor::metrics(&mut out);
     let _ = writeln!(out, "# TYPE zenith_database_connections gauge");
     let _ = writeln!(out, "zenith_database_connections{{state=\"open\"}} {}", pool.size());
     let _ = writeln!(out, "zenith_database_connections{{state=\"idle\"}} {}", pool.num_idle());

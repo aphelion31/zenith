@@ -579,6 +579,18 @@ struct Export {
     resources: Vec<Value>,
 }
 
+/// A folder's title as the name of its directory.
+fn directory_name(title: &str) -> String {
+    let kept = |c: char| {
+        if c.is_alphanumeric() || " -_".contains(c) {
+            c
+        } else {
+            '-'
+        }
+    };
+    title.chars().map(kept).collect::<String>().trim().to_owned()
+}
+
 /// Writes the metadata files of the folders a dashboard is in, so that they keep their uids, and
 /// answers with its directory and each folder on the way with its own.
 async fn folders_of(
@@ -607,28 +619,22 @@ async fn folders_of(
     .map_err(database)?;
     let (mut directory, mut passed) = (String::new(), Vec::new());
     for (folder, title) in chain {
-        let mut name: String = title
-            .chars()
-            .map(|c| {
-                if c.is_alphanumeric() || " -_".contains(c) {
-                    c
-                } else {
-                    '-'
-                }
-            })
-            .collect();
-        name = name.trim().to_owned();
-        // Folders may share a title, their directories may not.
-        let taken: bool = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM folder f JOIN folder other ON other.org_id = f.org_id
-                 AND other.parent_id IS NOT DISTINCT FROM f.parent_id AND other.id <> f.id AND other.title = f.title
-                 WHERE f.org_id = $1 AND f.uid = $2)",
+        let mut name = directory_name(&title);
+        // Folders may share a title, or differ in what a directory cannot keep.
+        let siblings: Vec<String> = sqlx::query_scalar(
+            "SELECT other.title FROM folder f JOIN folder other ON other.org_id = f.org_id
+                 AND other.parent_id IS NOT DISTINCT FROM f.parent_id AND other.id <> f.id
+                 WHERE f.org_id = $1 AND f.uid = $2",
         )
         .bind(me.org_id)
         .bind(&folder)
-        .fetch_one(pool)
+        .fetch_all(pool)
         .await
         .map_err(database)?;
+        let lower = name.to_lowercase();
+        let taken = siblings
+            .iter()
+            .any(|other| directory_name(other).to_lowercase() == lower);
         if name.is_empty() || taken {
             name = format!("{name}-{folder}");
         }

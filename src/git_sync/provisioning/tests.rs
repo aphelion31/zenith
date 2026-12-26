@@ -507,7 +507,13 @@ async fn a_migration_keeps_the_folders_and_their_uids(pool: PgPool) {
         .execute(&pool)
         .await
         .unwrap();
-    for (uid, title, parent) in [("outer", "Team / Ops", None), ("inner", "Disks", Some("outer"))] {
+    for (uid, title, parent) in [
+        ("outer", "Team / Ops", None),
+        ("inner", "Disks", Some("outer")),
+        // Cleaned for a directory, both are named like the others, up to the case.
+        ("slash", "A/B", None),
+        ("dash", "a-b", None),
+    ] {
         let folder = json!({ "uid": uid, "title": title, "parentUid": parent });
         let (status, made) = call(&pool, "POST", "/api/folders", ADMIN, Some(folder)).await;
         assert_eq!(status, 200, "{made}");
@@ -515,6 +521,11 @@ async fn a_migration_keeps_the_folders_and_their_uids(pool: PgPool) {
     let board = json!({ "dashboard": { "uid": "full", "title": "Full" }, "folderUid": "inner" });
     let (status, made) = call(&pool, "POST", "/api/dashboards/db", ADMIN, Some(board)).await;
     assert_eq!(status, 200, "{made}");
+    for (uid, folder) in [("in-slash", "slash"), ("in-dash", "dash")] {
+        let board = json!({ "dashboard": { "uid": uid, "title": uid }, "folderUid": folder });
+        let (status, made) = call(&pool, "POST", "/api/dashboards/db", ADMIN, Some(board)).await;
+        assert_eq!(status, 200, "{made}");
+    }
 
     let spec = json!({ "title": "Demo", "type": "local", "local": { "path": "boards" },
                        "sync": { "enabled": false, "target": "folderless" }, "workflows": ["write"] });
@@ -540,5 +551,68 @@ async fn a_migration_keeps_the_folders_and_their_uids(pool: PgPool) {
     let (_, inner) = call(&pool, "GET", "/api/folders/inner", ADMIN, None).await;
     assert_eq!(inner["parentUid"], "outer", "{inner}");
     assert_eq!(inner["title"], "Disks", "{inner}");
+    for (uid, folder) in [("in-slash", "slash"), ("in-dash", "dash")] {
+        let (_, found) = call(&pool, "GET", &format!("/api/dashboards/uid/{uid}"), ADMIN, None).await;
+        assert_eq!(found["meta"]["folderUid"], folder, "{found}");
+    }
+    let mut directories: Vec<String> = std::fs::read_dir(&boards)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().to_lowercase())
+        .collect();
+    directories.sort();
+    directories.dedup();
+    assert_eq!(directories.len(), 3, "{directories:?}");
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[sqlx::test]
+async fn a_path_with_empty_or_dot_parts_reaches_no_file(pool: PgPool) {
+    let root = std::env::temp_dir().join(format!("zenith-dots-{}", std::process::id()));
+    let inner = root.join("repositories/boards/a/b");
+    std::fs::create_dir_all(&inner).unwrap();
+    let kept = r#"{"uid":"x","title":"Kept"}"#;
+    std::fs::write(inner.join("x.json"), kept).unwrap();
+    sqlx::query("INSERT INTO server_setting (key, value) VALUES ('paths.provisioning', $1)")
+        .bind(root.to_str().unwrap())
+        .execute(&pool)
+        .await
+        .unwrap();
+    let spec = json!({ "title": "Demo", "type": "local", "local": { "path": "boards" },
+                       "sync": { "enabled": false, "target": "folder" }, "workflows": ["write"] });
+    let new = json!({ "metadata": { "name": "demo" }, "spec": spec });
+    assert_eq!(ask(&pool, "POST", "/repositories", Some(new)).await.0, 200);
+    // The first call makes the account, which is then raised.
+    let files = format!("{BASE}/repositories/demo/files/");
+    call(&pool, "GET", &files, Some("user"), None).await;
+    sqlx::query("UPDATE org_member SET role = 'Editor' WHERE account_id = (SELECT id FROM account WHERE email = 'user@example.com')")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let save = json!({ "uid": "x", "title": "Taken" });
+    for path in [
+        "a/./b/x.json",
+        "a//b/x.json",
+        "a/%2E/b/x.json",
+        "a/%2E%2E/a/b/x.json",
+        "a%2F%2Fb/x.json",
+        "a%2F.%2Fb%2Fx.json",
+    ] {
+        for who in [ADMIN, Some("user")] {
+            for method in ["PUT", "DELETE"] {
+                let body = (method == "PUT").then(|| save.clone());
+                let (status, said) = call(&pool, method, &format!("{files}{path}"), who, body).await;
+                assert!(
+                    status == 400 || status == 403,
+                    "{who:?} {method} {path}: {status} {said}"
+                );
+                assert_eq!(
+                    std::fs::read_to_string(inner.join("x.json")).unwrap(),
+                    kept,
+                    "{method} {path}"
+                );
+            }
+        }
+    }
     std::fs::remove_dir_all(root).unwrap();
 }

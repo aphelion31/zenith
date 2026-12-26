@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: zenith-server
+    folder: Zenith
+    options:
+      path: dashboards/json
