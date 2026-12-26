@@ -15,8 +15,12 @@ use super::{bad, conflict, name, not_found, require, taken, teams};
 use crate::{AppState, error::Error, session, session::Session};
 
 /// The actions that change what someone may do here, the only ones a role may name while
-/// permissions are validated. Roles open things for reading, except playlists.
+/// permissions are validated. Roles open things for reading, except playlists and the managing of
+/// silences and notifications.
 pub(crate) const ACTIONS: &[&str] = &[
+    "alert.notifications:write",
+    "alert.silences:create",
+    "alert.silences:write",
     "dashboards:read",
     "datasources:query",
     "folders:read",
@@ -167,6 +171,10 @@ async fn find(tx: &mut PgConnection, org_id: i64, uid: &str) -> Result<(i64, boo
 /// Like `find`, for changing the role itself.
 async fn writable(me: &Session, tx: &mut PgConnection, uid: &str) -> Result<i64, Error> {
     me.require_org_admin()?;
+    // Said outright, so nobody takes a right for gone when it is not.
+    if uid.starts_with("basic_") {
+        return Err(bad("The permissions of a basic role cannot be changed or reset"));
+    }
     let (id, global) = find(tx, me.org_id, uid).await?;
     if global {
         me.require_admin()?;
