@@ -497,6 +497,7 @@ async fn resolve_variables(pool: &PgPool, me: &Session, dashboard: &mut Value) -
         .fetch_optional(pool)
         .await?;
         if let Some(mut model) = model.filter(Value::is_object) {
+            model.as_object_mut().unwrap().remove("__zenith_v2");
             model["libraryVariable"] = json!({ "uid": uid });
             if model.get("current").is_none() && entry.get("current").is_some() {
                 model["current"] = entry["current"].take();

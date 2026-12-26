@@ -325,12 +325,15 @@ pub(crate) async fn update(
     me: Session,
     State(pool): State<PgPool>,
     Path(uid): Path<String>,
-    Json(patch): Json<Patch>,
+    Json(mut patch): Json<Patch>,
 ) -> Result<Json<Value>, Error> {
     me.require_editor()?;
     let name = patch.name.as_deref().map(title).transpose()?;
     if patch.model.as_ref().is_some_and(|model| !model.is_object()) {
         return Err(bad("model must be an object"));
+    }
+    if let Some(model) = patch.model.as_mut().and_then(Value::as_object_mut) {
+        model.remove("__zenith_v2");
     }
     editable(&pool, &me, &uid).await?;
     crate::data::lbac::require_unlimited_mailed(&pool, &me, &uid).await?;

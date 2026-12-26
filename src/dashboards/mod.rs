@@ -19,7 +19,7 @@ pub mod templates;
 pub(crate) mod trash;
 pub(crate) mod variables;
 
-pub use folders::ensure as ensure_folder;
+pub use folders::{ensure as ensure_folder, ensure_under as ensure_folder_under};
 pub(crate) use store::remove as delete;
 pub use store::{provision, provision_removal};
 
