@@ -119,6 +119,7 @@ struct Row {
     uid: String,
     folder_uid: String,
     folder: String,
+    folder_path: String,
     /// The server leaves the `grafana_folder` label out.
     #[sqlx(default)]
     off_label: bool,
@@ -135,7 +136,12 @@ struct Row {
 async fn load(pool: &PgPool, me: &Session) -> Result<Vec<Row>, sqlx::Error> {
     let settings = Settings::load(pool).await?;
     let mut rows: Vec<Row> = sqlx::query_as(
-        "SELECT r.uid, r.folder_uid, f.title AS folder, r.rule_group, r.interval_seconds, r.evaluated_at,
+        "SELECT r.uid, r.folder_uid, f.title AS folder,
+             (WITH RECURSIVE up AS (
+                 SELECT g.parent_id, g.title AS path FROM folder g WHERE g.id = f.id
+                 UNION ALL SELECT p.parent_id, p.title || '/' || up.path FROM folder p JOIN up ON p.id = up.parent_id
+             ) SELECT path FROM up WHERE parent_id IS NULL) AS folder_path,
+             r.rule_group, r.interval_seconds, r.evaluated_at,
              r.error, r.took_seconds, r.spec,
              coalesce((SELECT jsonb_agg(to_jsonb(i) ORDER BY i.key) FROM alert_instance i
                  WHERE i.org_id = r.org_id AND i.rule_uid = r.uid), '[]') AS instances
@@ -256,7 +262,7 @@ impl Row {
                     .any(|query| sources.contains(&query.datasource_uid.as_str())))
             && search("search.rule_name", &self.spec.title)
             && search("search.rule_group", &self.rule_group)
-            && search("search.folder", &self.folder)
+            && search("search.folder", &self.folder_path)
             && noted("dashboard_uid", "__dashboardUid__")
             && noted("panel_id", "__panelId__")
     }
@@ -689,6 +695,29 @@ mod tests {
         assert_eq!(rule["alerts"], json!([]));
         assert_eq!(rule["totals"], json!({"alerting": 1, "normal": 1}));
         assert_eq!(rule["totalsFiltered"], json!({"alerting": 1}));
+    }
+
+    #[sqlx::test]
+    async fn frontend_search_folder_matches_parent_path(pool: PgPool) {
+        setup(&pool).await;
+        send(
+            &pool,
+            "POST",
+            "/api/folders",
+            json!({"uid":"parent", "title":"Platform"}),
+        )
+        .await;
+        send(
+            &pool,
+            "POST",
+            "/api/folders",
+            json!({"uid":"child", "title":"Database", "parentUid":"parent"}),
+        )
+        .await;
+        let rule = json!({"uid":"nested", "folderUID":"child", "ruleGroup":"g", "title":"Nested", "condition":"A", "data":[{"refId":"A"}]});
+        send(&pool, "POST", "/api/v1/provisioning/alert-rules", rule).await;
+        let found = get(&pool, &format!("{RULES}?search.folder=Platform%2FDatabase"), USER).await;
+        assert_eq!(found["data"]["groups"][0]["rules"][0]["uid"], "nested");
     }
 
     #[sqlx::test]
