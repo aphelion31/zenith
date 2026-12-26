@@ -19,6 +19,10 @@ use crate::{AppState, error::Error, session, session::Session};
 /// silences and notifications.
 pub(crate) const ACTIONS: &[&str] = &[
     "alert.notifications:write",
+    "alert.rules:create",
+    "alert.rules:delete",
+    "alert.rules:read",
+    "alert.rules:write",
     "alert.silences:create",
     "alert.silences:write",
     "dashboards:read",
@@ -43,6 +47,7 @@ fn known(action: &str, scope: &str) -> bool {
             || scope == "*"
             || of(kind)
             || (kind == "dashboards" && of("folders"))
+            || (action.starts_with("alert.rules:") && of("folders"))
             || (kind == "org" && of("users")))
 }
 

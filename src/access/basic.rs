@@ -148,6 +148,7 @@ fn per_object(action: &str) -> bool {
     ["dashboards", "folders", "datasources"]
         .iter()
         .any(|kind| action.split([':', '.']).next() == Some(kind))
+        || action.starts_with("alert.rules:")
 }
 
 fn refused() -> Error {
@@ -197,12 +198,35 @@ pub(crate) async fn gate(pool: &PgPool, me: &Session, parts: &Parts, removed: &[
         return Ok(());
     }
     for action in wanted.iter().filter(|action| gone(action)) {
-        if granted(me, pool, action, "").await? || (per_object(action) && listed(pool, me).await?) {
+        // A role may give a rule action on one folder, which the handler decides.
+        // The rules of another server have no folder here, so nothing on a folder lets them through.
+        let outside = action.starts_with("alert.rules:") && (path.starts_with("/api/convert/") || external(path));
+        let by_thing = !outside && per_object(action) && listed(pool, me).await?;
+        let by_folder = !outside && action.starts_with("alert.rules:") && named(pool, me, action).await?;
+        if granted(me, pool, action, "").await? || by_thing || by_folder {
             continue;
         }
         return Err(refused());
     }
     Ok(())
+}
+
+/// `/api/ruler/<source>/...` and `/api/prometheus/<source>/...`, rules that are not kept here.
+fn external(path: &str) -> bool {
+    let mut parts = path.split('/').skip(2);
+    matches!(parts.next(), Some("ruler" | "prometheus")) && parts.next() != Some("grafana")
+}
+
+/// Whether a custom role of this person, or of one of their teams, names the action on anything.
+pub(crate) async fn named(pool: &PgPool, me: &Session, action: &str) -> Result<bool, Error> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM role_permission p WHERE p.action = $3 AND role_allows($1, $2, $3, p.scope))",
+    )
+    .bind(me.org_id)
+    .bind(me.account_id)
+    .bind(action)
+    .fetch_one(pool)
+    .await?)
 }
 
 /// Whether any permission list or custom role names this person, their role or one of their teams.

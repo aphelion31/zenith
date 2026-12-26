@@ -845,6 +845,28 @@ async fn sent_notifications_are_listed_only_for_folders_one_may_see(pool: PgPool
         html.contains("Nothing was sent") && !html.contains("10.0.0.1"),
         "{html}"
     );
+    // Reading rules taken from the basic role: the attempt is in no count and names no group.
+    for role in ["Editor", "Admin"] {
+        sqlx::query("UPDATE org_member SET role = $1 WHERE account_id = (SELECT id FROM account WHERE email = 'user@example.com')")
+            .bind(role)
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO basic_role_removed (org_id, role, action)
+             SELECT org_id, $1, 'alert.rules:read' FROM notification_history LIMIT 1",
+        )
+        .bind(role)
+        .execute(&pool)
+        .await
+        .unwrap();
+        let by = json!({"type":"counts", "groupBy":{"receiver":true,"ruleUID":true}});
+        let counts = crate::tests::call(&pool, "POST", listing, Some("user"), Some(by)).await;
+        assert_eq!(counts.0, 200, "{role}: {}", counts.1);
+        assert_eq!(counts.1["counts"], json!([{"count":0,"values":[]}]), "{role}");
+        let entries = crate::tests::call(&pool, "POST", listing, Some("user"), Some(json!({}))).await;
+        assert_eq!(entries.1["entries"], json!([]), "{role}");
+    }
 }
 
 #[sqlx::test]
