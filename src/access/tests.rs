@@ -1289,7 +1289,7 @@ async fn an_action_taken_from_editors_stays_only_where_it_was_given(pool: PgPool
     assert!(!found.to_string().contains("in-b"), "{found}");
     assert_eq!(
         status(&pool, "GET", "/api/dashboards/uid/in-b", USER, Value::Null).await,
-        403
+        404
     );
 
     let reset = "/api/access-control/roles/hard-reset";

@@ -58,6 +58,15 @@ fn defaults(role: &str) -> Vec<&'static str> {
         .filter(|(of, _)| roles.contains(of))
         .map(|(_, action)| action)
         .collect();
+    // Held by Admins here, though the frontend is not told of them.
+    if role == "Admin" {
+        found.extend([
+            "datasources.permissions:read",
+            "datasources.permissions:write",
+            "roles:delete",
+            "roles:write",
+        ]);
+    }
     found.sort_unstable();
     found.dedup();
     found
