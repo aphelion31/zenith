@@ -969,7 +969,20 @@ time_intervals:
         tree["routes"][0]["routes"][0]["object_matchers"],
         json!([["severity", "=", "critical"]])
     );
-    assert_eq!(post(good).await.0, 409, "the names are taken");
+    // Again, under other names, so that nothing is overwritten.
+    assert_eq!(post(good).await.0, 303);
+    let saved = call(&pool, "GET", points, ADMIN, None).await.1;
+    let names: Vec<&str> = saved
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|p| p["name"].as_str())
+        .collect();
+    assert_eq!(names, ["hook", "hook_am"]);
+    let tree = call(&pool, "GET", "/api/v1/provisioning/policies", ADMIN, None).await.1;
+    let inner = &tree["routes"][0]["routes"][0];
+    assert_eq!(tree["routes"][0]["receiver"], "hook_am", "{tree}");
+    assert_eq!(inner["mute_time_intervals"], json!(["weekend_am"]), "{tree}");
 }
 
 /// A Mimir that knows one group, and writes down what it is asked.

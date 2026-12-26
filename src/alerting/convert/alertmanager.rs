@@ -1,13 +1,17 @@
 //! Brings in an Alertmanager configuration: receivers become contact points, time intervals become
-//! mute timings and the route tree becomes one policy under the root, picked by a label. Nothing
-//! existing is replaced, and whatever cannot be carried over refuses the whole file.
+//! mute timings, templates and inhibition rules keep their kind and the route tree becomes one
+//! policy under the root, picked by a label. Nothing existing is replaced: a taken name gets the
+//! label's value as a suffix, as Grafana does it. Inhibition rules of an earlier import under the
+//! same value are replaced. Whatever cannot be carried over refuses the whole file.
 
-use axum::{Json, extract::Path, extract::State, http::StatusCode};
+use std::collections::{HashMap, HashSet};
+
+use axum::{Json, extract::Path, extract::Query, extract::State, http::StatusCode};
 use serde_json::{Map, Value, json};
 use sqlx::PgPool;
 
 use crate::{
-    alerting::{contact_points, mute_timings, policies, routing::Matcher},
+    alerting::{contact_points, inhibitions, mute_timings, policies, routing::Matcher, templates},
     error::Error,
     session::Session,
 };
@@ -55,7 +59,7 @@ const KINDS: [Kind; 8] = [
         "telegram_configs",
         "telegram",
         true,
-        &[("bot_token", "bottoken"), ("chat_id", "chatid")],
+        &[("bot_token", "bottoken"), ("chat_id", "chatid"), ("api_url", "apiUrl")],
     ),
     ("msteams_configs", "teams", true, &[("webhook_url", "url")]),
 ];
@@ -87,19 +91,57 @@ fn plain(value: &Value) -> String {
     value.as_str().map_or_else(|| value.to_string(), str::to_owned)
 }
 
-/// The sign-in of an `http_config`, in the settings of a webhook.
+const HTTP: &str = "Of http_config only basic_auth, authorization, oauth2 and tls_config with inline certificates \
+     can be imported";
+
+/// A `tls_config` in the form of a contact point. Files and the server name have no counterpart.
+fn tls(config: &Value) -> Result<Value, Error> {
+    let mut out = Map::new();
+    for (name, value) in only(config, &["ca", "cert", "key", "insecure_skip_verify"], HTTP)? {
+        let ours = match name.as_str() {
+            "ca" => "caCertificate",
+            "cert" => "clientCertificate",
+            "key" => "clientKey",
+            _ => "insecureSkipVerify",
+        };
+        out.insert(ours.into(), value.clone());
+    }
+    Ok(Value::Object(out))
+}
+
+/// The sign-in and TLS of an `http_config`, in the settings of a webhook.
 fn sign_in(config: &Value, settings: &mut Map<String, Value>) -> Result<(), Error> {
-    const PROBLEM: &str = "Of http_config only basic_auth and authorization can be imported";
-    for (name, part) in only(config, &["basic_auth", "authorization"], PROBLEM)? {
+    const KNOWN: [&str; 4] = ["basic_auth", "authorization", "oauth2", "tls_config"];
+    for (name, part) in only(config, &KNOWN, HTTP)? {
         let fields: &[(&str, &str)] = match name.as_str() {
             "basic_auth" => &[("username", "username"), ("password", "password")],
-            _ => &[
+            "authorization" => &[
                 ("type", "authorization_scheme"),
                 ("credentials", "authorization_credentials"),
             ],
+            "tls_config" => {
+                settings.insert("tlsConfig".into(), tls(part)?);
+                continue;
+            }
+            _ => {
+                const OAUTH: [&str; 6] = [
+                    "client_id",
+                    "client_secret",
+                    "token_url",
+                    "scopes",
+                    "endpoint_params",
+                    "tls_config",
+                ];
+                let mut oauth = only(part, &OAUTH, HTTP)?.clone();
+                if let Some(config) = oauth.get_mut("tls_config") {
+                    *config = tls(config)?;
+                }
+                settings.insert("oauth2".into(), Value::Object(oauth));
+                continue;
+            }
         };
         let known: Vec<&str> = fields.iter().map(|(theirs, _)| *theirs).collect();
-        let part = only(part, &known, PROBLEM)?;
+        let part = only(part, &known, HTTP)?;
         for (theirs, ours) in fields {
             if let Some(value) = part.get(*theirs) {
                 settings.insert((*ours).into(), json!(plain(value)));
@@ -109,8 +151,35 @@ fn sign_in(config: &Value, settings: &mut Map<String, Value>) -> Result<(), Erro
     Ok(())
 }
 
-/// The contact points of one receiver.
-fn receiver(receiver: &Value) -> Result<Vec<Value>, Error> {
+/// What `global` gives every destination of a kind that does not say it itself.
+const DEFAULTS: [(&str, &str, &str); 6] = [
+    ("slack", "api_url", "slack_api_url"),
+    ("pagerduty", "url", "pagerduty_url"),
+    ("opsgenie", "api_key", "opsgenie_api_key"),
+    ("opsgenie", "api_url", "opsgenie_api_url"),
+    ("telegram", "api_url", "telegram_api_url"),
+    ("webhook", "http_config", "http_config"),
+];
+
+/// Refuses what of `global` would be lost. Mail servers are settings of the server, and the other
+/// prefixes belong to destinations that cannot be imported at all.
+fn check_global(global: &Map<String, Value>) -> Result<(), Error> {
+    const UNUSED: [&str; 6] = ["smtp_", "victorops_", "wechat_", "webex_", "jira_", "rocketchat_"];
+    let carried = |key: &str| {
+        key == "resolve_timeout"
+            || UNUSED.iter().any(|prefix| key.starts_with(prefix))
+            || DEFAULTS.iter().any(|(.., theirs)| *theirs == key)
+    };
+    match global.keys().all(|key| carried(key)) {
+        true => Ok(()),
+        false => Err(refuse(
+            "A global setting cannot be imported, move it into the receivers that use it",
+        )),
+    }
+}
+
+/// The contact points of one receiver, none for one that sends nowhere.
+fn receiver(receiver: &Value, global: &Map<String, Value>) -> Result<Vec<Value>, Error> {
     let name = receiver["name"].as_str().ok_or(UNREADABLE)?;
     let mut points = Vec::new();
     for (key, configs) in receiver.as_object().ok_or(UNREADABLE)? {
@@ -122,9 +191,16 @@ fn receiver(receiver: &Value) -> Result<Vec<Value>, Error> {
             .find(|kind| kind.0 == key)
             .ok_or(refuse("A receiver has a kind of destination that cannot be imported"))?;
         for config in list(configs)? {
+            let mut config = config.as_object().ok_or(UNREADABLE)?.clone();
+            for (_, field, theirs) in DEFAULTS.iter().filter(|(of, ..)| *of == kind) {
+                // PagerDuty's two keys and the like stay as the receiver has them.
+                if let Some(value) = global.get(*theirs) {
+                    config.entry(*field).or_insert_with(|| value.clone());
+                }
+            }
             let mut settings = Map::new();
             let mut send_resolved = resolved;
-            for (field, value) in config.as_object().ok_or(UNREADABLE)? {
+            for (field, value) in &config {
                 match field.as_str() {
                     "send_resolved" => send_resolved = value.as_bool().ok_or(UNREADABLE)?,
                     "http_config" if kind == "webhook" => sign_in(value, &mut settings)?,
@@ -133,7 +209,12 @@ fn receiver(receiver: &Value) -> Result<Vec<Value>, Error> {
                             .iter()
                             .find(|(theirs, _)| *theirs == field)
                             .ok_or(refuse("A destination has a setting that cannot be imported"))?;
-                        settings.insert((*ours).into(), json!(plain(value)));
+                        let mut value = plain(value);
+                        // Alertmanager takes the address of the API, a contact point that of the alerts.
+                        if kind == "opsgenie" && field == "api_url" {
+                            value = format!("{}/v2/alerts", value.trim_end_matches('/'));
+                        }
+                        settings.insert((*ours).into(), json!(value));
                     }
                 }
             }
@@ -143,10 +224,48 @@ fn receiver(receiver: &Value) -> Result<Vec<Value>, Error> {
             }));
         }
     }
-    if points.is_empty() {
-        return Err(refuse("A receiver without any destination cannot be imported"));
-    }
     Ok(points)
+}
+
+/// An inhibition rule with every way of writing matchers turned into one.
+fn inhibition(value: &Value) -> Result<Value, Error> {
+    const PROBLEM: &str = "An inhibition rule cannot be read";
+    const KNOWN: [&str; 7] = [
+        "source_match",
+        "source_match_re",
+        "source_matchers",
+        "target_match",
+        "target_match_re",
+        "target_matchers",
+        "equal",
+    ];
+    only(value, &KNOWN, PROBLEM)?;
+    let side = |side: &str| -> Result<Value, Error> {
+        let mut found = Vec::new();
+        for (key, operator) in [("match", "="), ("match_re", "=~")] {
+            for (label, wanted) in value[format!("{side}_{key}")].as_object().into_iter().flatten() {
+                found.push(json!({ "label": label, "type": operator, "value": plain(wanted) }));
+            }
+        }
+        for text in list(&value[format!("{side}_matchers")])? {
+            let read = text.as_str().and_then(Matcher::split);
+            let (label, operator, wanted) = read.ok_or(refuse(PROBLEM))?;
+            found.push(json!({ "label": label, "type": operator, "value": wanted }));
+        }
+        let works = found.iter().all(|one| {
+            let text = |key: &str| one[key].as_str().unwrap_or_default();
+            Matcher::new(text("label"), text("type"), text("value")).is_some()
+        });
+        // An empty side would match every alert.
+        match works && !found.is_empty() {
+            true => Ok(Value::Array(found)),
+            false => Err(refuse(PROBLEM)),
+        }
+    };
+    Ok(
+        json!({ "source_matchers": side("source")?, "target_matchers": side("target")?,
+        "equal": list(&value["equal"])? }),
+    )
 }
 
 /// A route as a policy, with every way of writing matchers turned into `object_matchers`.
@@ -191,20 +310,18 @@ fn route(value: &Value) -> Result<Value, Error> {
 struct Plan {
     points: Vec<Value>,
     timings: Vec<Value>,
+    templates: Vec<(String, String)>,
+    inhibitions: Vec<Value>,
     route: Value,
 }
 
 fn read(file: &str) -> Result<Plan, Error> {
     let mut document: Value = serde_yaml_ng::from_str(file).map_err(|_| UNREADABLE)?;
+    let mut templates = Vec::new();
     // Mimir wraps the configuration next to its template files.
     if let Some(inner) = document["alertmanager_config"].as_str() {
-        if document["template_files"]
-            .as_object()
-            .is_some_and(|files| !files.is_empty())
-        {
-            return Err(refuse(
-                "Template files cannot be imported, add them on the Templates page",
-            ));
+        for (name, body) in document["template_files"].as_object().into_iter().flatten() {
+            templates.push((name.clone(), body.as_str().ok_or(UNREADABLE)?.to_owned()));
         }
         document = serde_yaml_ng::from_str(inner).map_err(|_| UNREADABLE)?;
     }
@@ -222,27 +339,23 @@ fn read(file: &str) -> Result<Plan, Error> {
         &KNOWN,
         "The configuration has a section that cannot be imported",
     )?;
-    if !list(&document["inhibit_rules"])?.is_empty() {
-        return Err(refuse("Inhibition rules cannot be imported, Zenith has none"));
-    }
-    if !list(&document["templates"])?.is_empty() {
+    // `templates` names files, which have to come with the configuration.
+    if templates.is_empty() && !list(&document["templates"])?.is_empty() {
         return Err(refuse(
-            "Template files cannot be imported, add them on the Templates page",
+            "Send the template files with the configuration, or add them on the Templates page",
         ));
     }
-    // Mail servers are settings of the server, anything else shared would be lost.
-    let global = document["global"].as_object().into_iter().flatten();
-    if global
-        .into_iter()
-        .any(|(key, _)| !key.starts_with("smtp_") && key != "resolve_timeout")
-    {
-        return Err(refuse(
-            "Move the global addresses and keys into the receivers that use them",
-        ));
-    }
+    let global = document["global"].as_object().cloned().unwrap_or_default();
+    check_global(&global)?;
     let mut points = Vec::new();
+    // A receiver that sends nowhere is the built in empty one.
+    let mut silent = HashMap::new();
     for one in list(&document["receivers"])? {
-        points.extend(receiver(one)?);
+        let made = receiver(one, &global)?;
+        if made.is_empty() {
+            silent.insert(plain(&one["name"]), policies::EMPTY_RECEIVER.to_owned());
+        }
+        points.extend(made);
     }
     let mut timings = list(&document["time_intervals"])?.to_vec();
     timings.extend_from_slice(list(&document["mute_time_intervals"])?);
@@ -261,11 +374,52 @@ fn read(file: &str) -> Result<Plan, Error> {
             )?;
         }
     }
+    let inhibitions = list(&document["inhibit_rules"])?.iter().map(inhibition);
+    let mut route = route(&document["route"])?;
+    renamed(&mut route, &silent, &HashMap::new());
     Ok(Plan {
         points,
         timings,
-        route: route(&document["route"])?,
+        templates,
+        inhibitions: inhibitions.collect::<Result<_, _>>()?,
+        route,
     })
+}
+
+/// `name`, or with `_suffix` and then a number after it, whichever is free first. It is then taken.
+fn free(name: &str, suffix: &str, taken: &mut HashSet<String>) -> String {
+    let mut candidate = name.to_owned();
+    let mut n = 0;
+    while !taken.insert(candidate.clone()) {
+        candidate = match n {
+            0 => format!("{name}_{suffix}"),
+            _ => format!("{name}_{suffix}_{n:02}"),
+        };
+        n += 1;
+    }
+    candidate
+}
+
+/// Follows new names through a route tree.
+fn renamed(route: &mut Value, receivers: &HashMap<String, String>, timings: &HashMap<String, String>) {
+    if let Some(new) = route["receiver"].as_str().and_then(|old| receivers.get(old)) {
+        route["receiver"] = new.clone().into();
+    }
+    for key in ["mute_time_intervals", "active_time_intervals"] {
+        for name in route.get_mut(key).and_then(Value::as_array_mut).into_iter().flatten() {
+            if let Some(new) = name.as_str().and_then(|old| timings.get(old)) {
+                *name = new.clone().into();
+            }
+        }
+    }
+    for child in route
+        .get_mut("routes")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+    {
+        renamed(child, receivers, timings);
+    }
 }
 
 /// The uids of the contact points and the names of the mute timings an import created.
@@ -281,24 +435,37 @@ async fn planned(me: &Session, pool: &PgPool, file: &str, label: &str, value: &s
     if label.is_empty() || value.is_empty() {
         return Err(refuse("Name the label that picks the imported policy"));
     }
-    let plan = read(file)?;
-    let taken: bool =
-        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM contact_point WHERE org_id = $1 AND name = ANY($2))")
-            .bind(me.org_id)
-            .bind(
-                plan.points
-                    .iter()
-                    .filter_map(|p| p["name"].as_str())
-                    .collect::<Vec<_>>(),
-            )
-            .fetch_one(pool)
-            .await?;
-    if taken {
-        return Err(Error::new(
-            StatusCode::CONFLICT,
-            "A contact point with the name of a receiver exists",
-        ));
+    let mut plan = read(file)?;
+    let taken = async |sql: &'static str| -> Result<HashSet<String>, sqlx::Error> {
+        let names: Vec<String> = sqlx::query_scalar(sql).bind(me.org_id).fetch_all(pool).await?;
+        Ok(names.into_iter().collect())
+    };
+    let mut names = taken("SELECT name FROM contact_point WHERE org_id = $1").await?;
+    names.insert(policies::EMPTY_RECEIVER.to_owned());
+    // Destinations of one receiver share its name, so it is chosen once.
+    let mut receivers = HashMap::new();
+    for point in &mut plan.points {
+        let old = plain(&point["name"]);
+        let new = receivers
+            .entry(old.clone())
+            .or_insert_with(|| free(&old, value, &mut names));
+        point["name"] = new.clone().into();
     }
+    let mut names = taken("SELECT name FROM mute_timing WHERE org_id = $1").await?;
+    let mut timings = HashMap::new();
+    for timing in &mut plan.timings {
+        let old = plain(&timing["name"]);
+        let new = free(&old, value, &mut names);
+        timing["name"] = new.clone().into();
+        timings.insert(old, new);
+    }
+    let mut names = taken("SELECT name FROM notification_template WHERE org_id = $1").await?;
+    for (name, _) in &mut plan.templates {
+        *name = free(name, value, &mut names);
+    }
+    receivers.retain(|old, new| old != new);
+    timings.retain(|old, new| old != new);
+    renamed(&mut plan.route, &receivers, &timings);
     Ok(plan)
 }
 
@@ -306,9 +473,13 @@ async fn planned(me: &Session, pool: &PgPool, file: &str, label: &str, value: &s
 /// takes alerts whose `label` is `value`. What was created is removed again when a later part fails.
 pub async fn import(me: Session, pool: PgPool, file: &str, label: &str, value: &str) -> Result<Made, Error> {
     let plan = planned(&me, &pool, file, label, value).await?;
-    let (mut points, mut timings) = (Vec::new(), Vec::new());
-    let done = create(&me, &pool, plan, (label, value), &mut points, &mut timings).await;
+    let (mut points, mut timings, mut added) = (Vec::new(), Vec::new(), Vec::new());
+    let done = create(&me, &pool, plan, (label, value), &mut points, &mut timings, &mut added).await;
     if done.is_err() {
+        for name in std::mem::take(&mut added) {
+            let expected = Query(templates::Expected::default());
+            templates::remove(me.clone(), State(pool.clone()), Path(name), expected).await?;
+        }
         for uid in std::mem::take(&mut points) {
             let _ = contact_points::remove(me.clone(), State(pool.clone()), Path(uid)).await?;
         }
@@ -326,7 +497,13 @@ async fn create(
     (label, value): (&str, &str),
     points: &mut Vec<String>,
     timings: &mut Vec<String>,
+    added: &mut Vec<String>,
 ) -> Result<(), Error> {
+    for (name, body) in plan.templates {
+        let content = serde_json::from_value(json!({ "template": body })).map_err(|_| UNREADABLE)?;
+        let _ = templates::save(me.clone(), State(pool.clone()), Path(name.clone()), Json(content)).await?;
+        added.push(name);
+    }
     for timing in plan.timings {
         let name = plain(&timing["name"]);
         let timing = serde_json::from_value(timing).map_err(|_| UNREADABLE)?;
@@ -346,5 +523,7 @@ async fn create(
     let mut tree = policies::load(pool, me.org_id).await?;
     tree.routes.insert(0, child);
     let _ = policies::save(me.clone(), State(pool.clone()), Json(tree)).await?;
+    // Last, as nothing after them can fail and leave them behind.
+    inhibitions::replace(pool, me.org_id, value, &plan.inhibitions).await?;
     Ok(())
 }
