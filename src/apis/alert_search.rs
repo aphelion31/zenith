@@ -490,6 +490,12 @@ mod tests {
         assert_eq!(defaults["items"][0]["resource"]["name"], "b");
         assert_eq!(defaults["items"][0]["fields"]["title"], "Beta");
         assert_eq!(defaults["items"][0]["fields"]["folder"], "open");
+        let projection = json!({"apiVersion":"search.grafana.app/v0alpha1", "kind":"SearchQuery", "fields":["type", "for", "keepFiringFor", "datasourceUIDs", "lastError"]});
+        let (code, projected) = call(&pool, "POST", path, Some("user"), Some(projection)).await;
+        assert_eq!(code, 200, "{projected}");
+        assert_eq!(projected["items"][0]["fields"]["type"], "alertrule");
+        assert!(projected["items"][0]["fields"].get("lastError").is_none());
+        assert!(projected["items"][0]["fields"].get("for").is_none());
         let query = json!({"apiVersion":"search.grafana.app/v0alpha1", "kind":"SearchQuery", "fields":["title","folder","labels","interval"],"limit":1,"sort":[{"field":"title","direction":"asc"}],
             "where":{"filter":{"field":"labels","operator":"In","values":["team=ops"]}}});
         let (status, first) = call(&pool, "POST", path, Some("user"), Some(query.clone())).await;
