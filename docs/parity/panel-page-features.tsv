@@ -22,7 +22,7 @@ inspect	Download a panel diagnostics summary	done	src/ui/diagnostics.rs; test ui
 interact	Run a saved panel action with confirmation	done	src/ui/dashboards.rs; test ui::dashboards::tests::a_panel_action_runs_only_as_saved_and_confirmed
 interact	Pan and zoom the time range directly from a panel	done	tests: tests/ui-compare/flows.mjs 'pan the time range on a panel', 'zoom the time range on a panel'
 interact	Isolate a series from the legend	done	tests/ui-compare/flows.mjs 'isolate a series from the legend' passes in the UI comparison workflow
-interact	Change a series color from the legend	todo	src/ui/shared.rs::Legend::arrange controls order and limit; no legend color-picker handler exists.
+interact	Change a series color from the legend	done	tests: tests/ui-compare/flows.mjs 'change a series color from the legend'
 interact	Sort legend series using the configured order	done	src/ui/shared.rs::Legend::arrange; test ui::shared::tests::a_legend_is_ordered_and_limited_and_a_tooltip_fits_its_box
 interact	Change legend order by clicking a displayed heading	done	tests/ui-compare/flows.mjs 'order the legend by a heading' passes in the UI comparison workflow
 editor	Reorder transformation steps	done	src/ui/dashboards/transforms.rs; test ui::dashboards::transforms::tests::steps_are_reordered_switched_off_and_deleted
