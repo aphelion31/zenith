@@ -47,8 +47,16 @@ pub(crate) async fn data(
     pool: &PgPool,
     me: &Session,
     service: &str,
-) -> Result<Option<BTreeMap<String, String>>, Error> {
-    Ok(stored(pool, me, service).await?.map(|kept| kept.data))
+) -> Result<Option<(BTreeMap<String, String>, i64)>, Error> {
+    let found: Option<(Stored<BTreeMap<String, String>>, i64)> = sqlx::query_as(
+        "SELECT data, revision FROM user_storage WHERE org_id = $1 AND account_id = $2 AND service = $3",
+    )
+    .bind(me.org_id)
+    .bind(me.account_id)
+    .bind(service)
+    .fetch_optional(pool)
+    .await?;
+    Ok(found.map(|(data, revision)| (data.0, revision)))
 }
 
 /// Validates a service name and data size shared by both APIs.
@@ -75,17 +83,14 @@ pub(crate) async fn create(
     me: &Session,
     service: &str,
     data: &BTreeMap<String, String>,
-) -> Result<(), Error> {
+) -> Result<i64, Error> {
     validate(service, data)?;
-    let done = sqlx::query("INSERT INTO user_storage (org_id, account_id, service, data) SELECT $1, $2, $3, $4 WHERE (SELECT count(*) FROM user_storage WHERE org_id = $1 AND account_id = $2) < $5 ON CONFLICT DO NOTHING")
-        .bind(me.org_id).bind(me.account_id).bind(service).bind(Stored(data)).bind(SERVICES).execute(pool).await?;
-    if done.rows_affected() == 0 {
-        return Err(Error::new(
-            StatusCode::CONFLICT,
-            "It exists already or the service limit was reached",
-        ));
-    }
-    Ok(())
+    let done: Option<i64> = sqlx::query_scalar("INSERT INTO user_storage (org_id, account_id, service, data) SELECT $1, $2, $3, $4 WHERE (SELECT count(*) FROM user_storage WHERE org_id = $1 AND account_id = $2) < $5 ON CONFLICT DO NOTHING RETURNING revision")
+        .bind(me.org_id).bind(me.account_id).bind(service).bind(Stored(data)).bind(SERVICES).fetch_optional(pool).await?;
+    done.ok_or(Error::new(
+        StatusCode::CONFLICT,
+        "It exists already or the service limit was reached",
+    ))
 }
 
 /// Replace only the exact data read earlier.
@@ -93,21 +98,21 @@ pub(crate) async fn compare_and_swap(
     pool: &PgPool,
     me: &Session,
     service: &str,
-    before: &BTreeMap<String, String>,
+    before: i64,
     after: &BTreeMap<String, String>,
-) -> Result<bool, Error> {
+) -> Result<Option<i64>, Error> {
     validate(service, after)?;
-    let done = sqlx::query(
-        "UPDATE user_storage SET data = $1 WHERE org_id = $2 AND account_id = $3 AND service = $4 AND data = $5",
+    let revision = sqlx::query_scalar(
+        "UPDATE user_storage SET data = $1 WHERE org_id = $2 AND account_id = $3 AND service = $4 AND revision = $5 RETURNING revision",
     )
     .bind(Stored(after))
     .bind(me.org_id)
     .bind(me.account_id)
     .bind(service)
-    .bind(Stored(before))
-    .execute(pool)
+    .bind(before)
+    .fetch_optional(pool)
     .await?;
-    Ok(done.rows_affected() == 1)
+    Ok(revision)
 }
 
 async fn store(pool: &PgPool, me: &Session, service: &str, kept: Kept) -> Result<Json<Kept>, Error> {

@@ -251,6 +251,27 @@ async fn user_storage_and_names_belong_to_the_caller(pool: PgPool) {
     ok(&pool, "POST", &format!("{base}/"), new.clone()).await;
     assert_eq!(call(&pool, "POST", base, ME, Some(new)).await.0, 409);
     let read = ok(&pool, "GET", &mine, Value::Null).await;
+    let original_version = read["metadata"]["resourceVersion"].clone();
+    let changed = ok(&pool, "PATCH", &mine, json!({"spec":{"data":{"a":"temporary"}}})).await;
+    let restored = ok(&pool, "PATCH", &mine, json!({"spec":{"data":{"a":"1"}}})).await;
+    assert_ne!(
+        changed["metadata"]["resourceVersion"],
+        restored["metadata"]["resourceVersion"]
+    );
+    assert_ne!(original_version, restored["metadata"]["resourceVersion"]);
+    assert_eq!(
+        call(
+            &pool,
+            "PATCH",
+            &mine,
+            ME,
+            Some(json!({"metadata":{"resourceVersion":original_version},"spec":{"data":{"a":"stale"}}}))
+        )
+        .await
+        .0,
+        409
+    );
+    let read = restored;
     let patch = json!({ "metadata": { "resourceVersion": read["metadata"]["resourceVersion"] },
                         "spec": { "data": { "a": null, "c": "3" } } });
     let after = ok(&pool, "PATCH", &mine, patch.clone()).await;

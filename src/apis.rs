@@ -13,7 +13,6 @@ use axum::{
 };
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde_json::{Map, Value, json};
-use sha2::{Digest as _, Sha256};
 use sqlx::PgPool;
 
 mod alert_rules;
@@ -688,14 +687,9 @@ fn service<'a>(me: &Session, name: &'a str) -> Result<&'a str, Error> {
     Ok(service)
 }
 
-fn revision(data: &BTreeMap<String, String>) -> String {
-    let digest = Sha256::digest(serde_json::to_vec(data).unwrap_or_default());
-    hex::encode(&digest[..8])
-}
-
-fn storage_of(me: &Session, name: &str, data: &BTreeMap<String, String>) -> Value {
+fn storage_of(me: &Session, name: &str, data: &BTreeMap<String, String>, revision: i64) -> Value {
     json!({ "apiVersion": "userstorage.grafana.app/v0alpha1", "kind": "UserStorage",
-            "metadata": { "name": name, "namespace": namespace(me.org_id), "resourceVersion": revision(data) },
+            "metadata": { "name": name, "namespace": namespace(me.org_id), "resourceVersion": revision.to_string() },
             "spec": { "data": data } })
 }
 
@@ -705,8 +699,10 @@ async fn storage_read(
     Path((namespace, name)): Path<(String, String)>,
 ) -> Result<Json<Value>, Error> {
     within(&me, &namespace)?;
-    let data = user_storage::data(&pool, &me, service(&me, &name)?).await?;
-    Ok(Json(storage_of(&me, &name, &data.ok_or(NOT_FOUND)?)))
+    let (data, revision) = user_storage::data(&pool, &me, service(&me, &name)?)
+        .await?
+        .ok_or(NOT_FOUND)?;
+    Ok(Json(storage_of(&me, &name, &data, revision)))
 }
 
 async fn storage_create(
@@ -719,8 +715,8 @@ async fn storage_create(
     let name = body["metadata"]["name"].as_str().ok_or(BAD)?;
     let service = service(&me, name)?;
     let data: BTreeMap<String, String> = serde_json::from_value(body["spec"]["data"].clone()).map_err(|_| BAD)?;
-    user_storage::create(&pool, &me, service, &data).await?;
-    Ok((StatusCode::CREATED, Json(storage_of(&me, name, &data))))
+    let revision = user_storage::create(&pool, &me, service, &data).await?;
+    Ok((StatusCode::CREATED, Json(storage_of(&me, name, &data, revision))))
 }
 
 /// A merge patch: a value of null removes its key. A named `resourceVersion` must still be current.
@@ -733,9 +729,9 @@ async fn storage_patch(
     within(&me, &namespace)?;
     let service = service(&me, &name)?;
     for _ in 0..8 {
-        let before = user_storage::data(&pool, &me, service).await?.ok_or(NOT_FOUND)?;
+        let (before, version) = user_storage::data(&pool, &me, service).await?.ok_or(NOT_FOUND)?;
         if let Some(read) = body["metadata"]["resourceVersion"].as_str()
-            && read != revision(&before)
+            && read != version.to_string()
         {
             return Err(Error::new(StatusCode::CONFLICT, "It was changed by someone else"));
         }
@@ -747,8 +743,8 @@ async fn storage_patch(
                 None => return Err(BAD),
             };
         }
-        if user_storage::compare_and_swap(&pool, &me, service, &before, &data).await? {
-            return Ok(Json(storage_of(&me, &name, &data)));
+        if let Some(revision) = user_storage::compare_and_swap(&pool, &me, service, version, &data).await? {
+            return Ok(Json(storage_of(&me, &name, &data, revision)));
         }
     }
     Err(Error::new(StatusCode::CONFLICT, "It was changed by someone else"))
