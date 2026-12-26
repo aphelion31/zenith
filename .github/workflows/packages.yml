@@ -1,0 +1,45 @@
+# Purpose: Build the Debian and RPM repositories and install Zenith from each.
+# Caller: GitHub Actions, when the packaging changes, or by hand.
+# Dependencies: Docker of the runner.
+# Main functions: Build the image, package it, install with apt and dnf, keep the repositories.
+# Side effects: Uploads the repositories as an artifact. Publishes nothing.
+name: packages
+
+on:
+  pull_request:
+    branches: [master, develop]
+    paths: ["packaging/**", ".github/workflows/packages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+      - name: Image
+        run: DOCKER_BUILDKIT=1 docker build -t zenith:package .
+      - name: Packages and repositories
+        run: sh packaging/build.sh zenith:package "$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" dist
+      - name: Install with apt
+        run: |
+          docker run --rm -v "$PWD/dist/deb:/repo:ro" debian:12 sh -ec '
+            echo "deb [trusted=yes] file:/repo ./" >/etc/apt/sources.list.d/zenith.list
+            apt-get update -qq && apt-get install -qq -y zenith
+            zenith version && zenith plugins | grep -q timeseries
+            test -f /usr/share/zenith/frontend/plugin-metadata.json
+            test "$(stat -c %a /etc/zenith/zenith.env)" = 600'
+      - name: Install with dnf
+        run: |
+          docker run --rm -v "$PWD/dist/rpm:/repo:ro" fedora:41 sh -ec '
+            printf "[zenith]\nname=zenith\nbaseurl=file:///repo\ngpgcheck=0\n" >/etc/yum.repos.d/zenith.repo
+            dnf install -q -y zenith
+            zenith version'
+      - uses: actions/upload-artifact@v6
+        with:
+          name: zenith-repositories
+          path: dist
+          retention-days: 7

@@ -1,8 +1,8 @@
 # Covers: references/grafana/docs/sources/administration/{announcement-banner,back-up-grafana,cli,grafana-advisor,plugin-management,provisioning}, setup-grafana/{installation,configure-security,set-up-for-high-availability,set-up-grafana-monitoring,set-up-grafana-live,set-up-https}.
 # Not covered yet: setup-grafana/configure-grafana per-setting details, data-source management, migration recipes and vendor cloud-specific pages.
 # area	feature	state	note
-install	Install Zenith from a Debian package repository	todo	Dockerfile builds an Alpine image; the repo has no Debian package or APT repository definition.
-install	Install Zenith from an RPM package repository	todo	Dockerfile builds an Alpine image; the repo has no RPM package or repository definition.
+install	Install Zenith from a Debian package repository	todo	packaging/build.sh and workflow packages.yml build the repository and install from it with apt; it is not signed or published anywhere yet.
+install	Install Zenith from an RPM package repository	todo	packaging/build.sh and workflow packages.yml build the repository and install from it with dnf; it is not signed or published anywhere yet.
 install	Install Zenith with a Helm chart	todo	Dockerfile provides an image; there is no Helm chart or values file in the repo.
 install	Perform a Kubernetes rolling upgrade	todo	Dockerfile provides an image; the repo has no Kubernetes Deployment or rolling-upgrade manifest.
 install	Back up the database and server configuration	todo	README.md identifies PostgreSQL and the encryption key; scripts contain no full server backup command.
