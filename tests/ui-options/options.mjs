@@ -18,7 +18,6 @@ const rows = (await readFile('docs/parity/panel-options.tsv', 'utf8'))
 
 // What a row needs besides the list: another value, a setting beside it, something kept in the browser.
 const special = {
-  'text options.css': { value: 'h1 { color: red }', extra: { 'options.mode': 'html', 'options.content': '<h1>Hello</h1>' } },
   'logs options.controlsStorageKey': { value: 'zz', extra: { 'options.showControls': true }, storage: { 'zz.controlsExpanded': 'true' } },
   'logstable options.fieldSelectorWidth': { value: 500 },
   // The buttons to filter are in the tooltip that a click keeps open.
@@ -29,11 +28,17 @@ const special = {
   'geomap options.basemap.config.delivery#protomaps': { value: 'zxy', extra: { 'options.basemap.config.server': 'https://zz.example/pm/' } },
   'geomap options.basemap.config.server#protomaps': { value: 'https://zz.example/pm/' },
   // Labels need tiles, which the map that comes with the frontend has.
-  'geomap options.basemap.config.showLabels#protomaps': { value: false, extra: { 'options.view': { id: 'coords', lat: -2, lon: 115, zoom: 4 } } },
+  'geomap options.basemap.config.showLabels#protomaps': { value: false, extra: { 'options.basemap.config.server': 'https://zz.example/pm/', 'options.basemap.config.delivery': 'zxy', 'options.view': { id: 'coords', lat: -2, lon: 115, zoom: 4 } } },
   'geomap options.basemap.config.accessToken#maplibre': { value: 'zz', extra: { 'options.basemap.config.url': 'mapbox://styles/zz/zz' } },
 };
 
-const style = JSON.stringify({ version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#ff0000' } }] });
+const background = { id: 'bg', type: 'background', paint: { 'background-color': '#ff0000' } };
+// A Protomaps style with one label, and a vector tile with one place for it to name.
+const label = { id: 'zz', type: 'symbol', source: 'protomaps', 'source-layer': 'places', layout: { 'text-field': 'ZZZZ', 'text-size': 40 }, paint: { 'text-color': '#ffffff' } };
+const style = JSON.stringify({ version: 8, sources: {}, layers: [background] });
+const labelled = JSON.stringify({ version: 8, sources: { protomaps: { type: 'vector', tiles: [] } }, layers: [background, label] });
+// Tile { layer { version 2, name "places", feature { point at the middle }, extent 4096 } }
+const tile = Buffer.from('1a187802' + '0a06706c61636573' + '12091801220509802080 20'.replaceAll(' ', '') + '288020', 'hex');
 const square = { type: 'Polygon', coordinates: [[[80, -30], [140, -30], [140, 20], [80, 20], [80, -30]]] };
 const geojson = JSON.stringify({ type: 'FeatureCollection', features: [{ type: 'Feature', id: 'Jakarta', properties: { name: 'zz' }, geometry: square }] });
 const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="red"/></svg>';
@@ -41,6 +46,8 @@ const feed = `<?xml version="1.0"?><rss version="2.0" xmlns:media="http://search
 
 function answer(url) {
   if (url.includes('geojson')) return { contentType: 'application/json', body: geojson };
+  if (url.includes('/pm/styles/')) return { contentType: 'application/json', body: labelled };
+  if (url.endsWith('.mvt')) return { contentType: 'application/x-protobuf', body: tile };
   if (url.endsWith('.json')) return { contentType: 'application/json', body: style };
   if (url.endsWith('.svg')) return { contentType: 'image/svg+xml', body: picture };
   if (url.includes('feed')) return { contentType: 'application/rss+xml', body: feed };
@@ -111,8 +118,6 @@ async function look(row, panel, name) {
   const stored = await page.evaluate(() => Object.keys(localStorage).sort());
   await context.close();
   console.log(name, 'asked', JSON.stringify([...asked]));
-  const frames = await Promise.all(page.frames().slice(1).map((f) => f.content().catch((e) => e.message)));
-  if (row.kind === 'text') console.log(name, 'frames', JSON.stringify(frames).slice(0, 600), (await page.locator('#pageContent').innerHTML()).slice(-900));
   return { shot, rest: JSON.stringify([[...asked].sort(), stored]) };
 }
 
