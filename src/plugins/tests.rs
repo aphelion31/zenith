@@ -273,12 +273,28 @@ async fn a_route_adds_the_secret_and_keeps_its_role() {
         [("token".to_owned(), "s3cret".to_owned())].into(),
     );
     let get = axum::http::Method::GET;
-    assert!(proxy::matching(&routes, &get, "echoes").is_none());
-    let (route, _) = proxy::matching(&routes, &get, "admin/x").unwrap();
+    let found = |routes: &Value, path: &'static str| {
+        proxy::matching(routes, &get, path)
+            .unwrap()
+            .map(|(r, rest)| (r["path"].clone(), rest))
+    };
+    assert_eq!(found(&routes, "echoes"), None);
+    let guarded = json!([{ "path": "admin", "reqRole": "Admin" }, { "path": "" }]);
+    // Every spelling the other side reads as /admin meets the route that guards it.
+    for path in ["admin/x", "%61dmin/x", "%61%64min/x", "admin%2fx", "admin%2Fx"] {
+        assert_eq!(found(&guarded, path), Some((json!("admin"), "x")), "{path}");
+    }
+    assert_eq!(found(&guarded, "admin/a%2fb%20"), Some((json!("admin"), "a%2fb%20")));
+    // Encoded twice stays a name of its own.
+    assert_eq!(found(&guarded, "%2561dmin"), Some((json!(""), "%2561dmin")));
+    for path in ["/admin", "%2fadmin", "a//admin", "a%2f/b", "admin%5cx"] {
+        assert!(proxy::matching(&guarded, &get, path).is_err(), "{path}");
+    }
+    let (route, _) = proxy::matching(&routes, &get, "admin/x").unwrap().unwrap();
     assert!(proxy::permit(route, "Editor", &|_| true).is_err());
     assert!(proxy::permit(route, "Admin", &|_| true).is_ok());
     let ask = async |path: &str| {
-        let (route, rest) = proxy::matching(&routes, &get, path).unwrap();
+        let (route, rest) = proxy::matching(&routes, &get, path).unwrap().unwrap();
         let mut asked = HeaderMap::new();
         asked.insert(header::COOKIE, "session=1".parse().unwrap());
         proxy::through(

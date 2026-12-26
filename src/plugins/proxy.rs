@@ -67,23 +67,59 @@ fn filled(text: &str, values: &Values) -> Result<String, Error> {
     Ok(out)
 }
 
+/// The path as the other side reads it, and for each of its bytes where the next one starts in
+/// the encoded path.
+fn decoded(raw: &str) -> (Vec<u8>, Vec<usize>) {
+    let bytes = raw.as_bytes();
+    let (mut out, mut ends, mut at) = (Vec::new(), Vec::new(), 0);
+    while at < bytes.len() {
+        let hex = bytes
+            .get(at + 1..at + 3)
+            .filter(|_| bytes[at] == b'%')
+            .and_then(|hex| std::str::from_utf8(hex).ok())
+            .filter(|hex| hex.bytes().all(|b| b.is_ascii_hexdigit()))
+            .and_then(|hex| u8::from_str_radix(hex, 16).ok());
+        out.push(hex.unwrap_or(bytes[at]));
+        at += if hex.is_some() { 3 } else { 1 };
+        ends.push(at);
+    }
+    (out, ends)
+}
+
 /// The first route for this method whose path is the request's, or a folder above it, and what of
-/// the request's path is left.
-pub(crate) fn matching<'a, 'b>(routes: &'a Value, method: &Method, path: &'b str) -> Option<(&'a Value, &'b str)> {
-    routes.as_array()?.iter().find_map(|route| {
+/// the request's path is left, encoded as it came. Routes are chosen by the decoded path, as the
+/// other side reads it, so no spelling gets past the route that guards a folder.
+pub(crate) fn matching<'a, 'b>(
+    routes: &'a Value,
+    method: &Method,
+    raw: &'b str,
+) -> Result<Option<(&'a Value, &'b str)>, Error> {
+    let Some(routes) = routes.as_array().filter(|routes| !routes.is_empty()) else {
+        return Ok(None);
+    };
+    let (path, ends) = decoded(raw);
+    // Some servers merge `//` or read `\\` as `/`, which would turn one folder into another after
+    // it was checked.
+    if path.starts_with(b"/") || path.contains(&b'\\') || path.windows(2).any(|two| two == b"//") {
+        return Err(refused(StatusCode::BAD_REQUEST, "The path has an empty segment"));
+    }
+    Ok(routes.iter().find_map(|route| {
         let wanted = route["method"].as_str().unwrap_or("*");
         if !matches!(wanted, "" | "*") && !wanted.eq_ignore_ascii_case(method.as_str()) {
             return None;
         }
         let prefix = route["path"].as_str().unwrap_or_default().trim_matches('/');
-        let rest = match prefix {
-            "" => path,
-            _ => path
-                .strip_prefix(prefix)
-                .filter(|r| r.is_empty() || r.starts_with('/'))?,
-        };
-        Some((route, rest.trim_start_matches('/')))
-    })
+        if prefix.is_empty() {
+            return Some((route, raw));
+        }
+        let after = path.strip_prefix(prefix.as_bytes())?;
+        if !after.is_empty() && after[0] != b'/' {
+            return None;
+        }
+        // Past the prefix, and past the slash after it however it is written.
+        let used = prefix.len() + usize::from(!after.is_empty());
+        Some((route, &raw[ends[used - 1]..]))
+    }))
 }
 
 /// `reqRole` and `reqAction` of the route.
@@ -228,8 +264,11 @@ pub(super) async fn app(
     if crate::data::escapes(path) {
         return Err(refused(StatusCode::BAD_REQUEST, "The path must stay below the route"));
     }
-    let (route, rest) = matching(&routes, &method, path).ok_or_else(missing)?;
     let held = crate::boot::actions(&pool, &me).await?;
+    let (route, rest) = matching(&routes, &method, path)?.ok_or_else(missing)?;
+    if !held.contains_key("plugins.app:access") {
+        return Err(refused(StatusCode::FORBIDDEN, "You may not use apps"));
+    }
     permit(route, &me.org_role, &|action| held.contains_key(action))?;
     let values = Values {
         url: String::new(),

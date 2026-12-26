@@ -169,7 +169,7 @@ async fn handle(
     // An installed plugin may say where some paths go, and with which secrets.
     if proxied
         && let Some(routes) = crate::plugins::proxy::routes_of(&pool, &crate::plugins::policy(), &source.kind).await?
-        && let Some((route, rest)) = crate::plugins::proxy::matching(&routes, &method, raw)
+        && let Some((route, rest)) = crate::plugins::proxy::matching(&routes, &method, raw)?
     {
         let held = crate::boot::actions(&pool, &me).await?;
         crate::plugins::proxy::permit(route, &me.org_role, &|action| held.contains_key(action))?;

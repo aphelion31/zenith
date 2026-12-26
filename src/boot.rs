@@ -268,8 +268,15 @@ fn assets(prefix: &str) -> Result<Value, Error> {
     })
 }
 
-fn start_html(boot: &Value) -> String {
+/// `solo` is one panel by itself, which other pages embed.
+fn start_html(boot: &Value, solo: bool) -> String {
     let prefix = base_path(boot["settings"]["appSubUrl"].as_str().unwrap_or_default());
+    // Under Orbit: its button at the bottom right and the bar of a borrowed account, as on the other tools.
+    let orbit = if prefix.starts_with("/tools/") && !solo {
+        "<script defer src=\"/api/v1/orbit/session-bar.js\"></script>"
+    } else {
+        ""
+    };
     let theme = if boot["user"]["theme"] == "light" {
         "light"
     } else {
@@ -300,7 +307,7 @@ fn start_html(boot: &Value) -> String {
         .map(|path| format!("<script type=\"module\" src=\"{path}\"></script>"))
         .collect::<String>();
     format!(
-        "<!doctype html><html lang=\"{language}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Zenith</title><base href=\"{prefix}/\"><link rel=\"icon\" href=\"{prefix}/static/zenith-mark.svg\">{links}<link rel=\"stylesheet\" href=\"{theme_path}\"><style>{LOADER_CSS}</style></head><body class=\"theme-{theme}\"><div id=\"reactRoot\">{LOADER}</div><script id=\"zenith-boot\" type=\"application/json\">{json}</script><script src=\"{prefix}/static/grafana-boot.js\"></script>{scripts}</body></html>"
+        "<!doctype html><html lang=\"{language}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Zenith</title><base href=\"{prefix}/\"><link rel=\"icon\" href=\"{prefix}/static/zenith-mark.svg\">{links}<link rel=\"stylesheet\" href=\"{theme_path}\"><style>{LOADER_CSS}</style>{orbit}</head><body class=\"theme-{theme}\"><div id=\"reactRoot\">{LOADER}</div><script id=\"zenith-boot\" type=\"application/json\">{json}</script><script src=\"{prefix}/static/grafana-boot.js\"></script>{scripts}</body></html>"
     )
 }
 
@@ -333,7 +340,9 @@ pub(crate) async fn grafana_pages(State(state): State<AppState>, request: Reques
     {
         return next.run(request).await;
     }
+    let solo = path.starts_with("/d-solo/");
     let (mut parts, body) = request.into_parts();
+    parts.extensions.insert(crate::access::basic::Shell);
     let me = match Session::from_request_parts(&mut parts, &state).await {
         Ok(me) => me,
         Err(error) => return error.into_response(),
@@ -349,7 +358,7 @@ pub(crate) async fn grafana_pages(State(state): State<AppState>, request: Reques
                 (header::REFERRER_POLICY, "no-referrer"),
                 (header::CACHE_CONTROL, "no-store"),
             ],
-            Html(start_html(&boot)),
+            Html(start_html(&boot, solo)),
         ).into_response(),
         Ok(_) => Error::new(StatusCode::SERVICE_UNAVAILABLE, "Frontend assets unavailable").into_response(),
         Err(error) => error.into_response(),
@@ -814,11 +823,16 @@ pub(crate) async fn actions(pool: &PgPool, me: &Session) -> Result<Map<String, V
         "Viewer" => &["Viewer"],
         _ => &[],
     };
+    let gone = match me.is_admin {
+        true => Default::default(),
+        false => crate::access::basic::removed(pool, me.org_id, &me.org_role).await?,
+    };
     let of_role = include_str!("boot_permissions.tsv")
         .lines()
         .filter_map(|line| line.split_once('\t'))
         .filter(|(role, _)| roles.contains(role))
-        .map(|(_, action)| action.to_owned());
+        .map(|(_, action)| action.to_owned())
+        .filter(|action| !gone.contains(action));
     let custom: Vec<String> = sqlx::query_scalar(
         "SELECT DISTINCT action FROM role_permission WHERE role_id IN (
              SELECT role_id FROM account_role WHERE org_id = $1 AND account_id = $2
@@ -1047,14 +1061,23 @@ mod tests {
     fn start_page_escapes_user_data_and_sets_prefixed_base() {
         let boot = json!({"user":{"name":"</script><script>alert(1)</script>","theme":"dark","language":"en-US"},
             "settings":{"appSubUrl":"/tools/zenith"},"assets":{"dark":"/tools/zenith/public/build/dark.css", "jsFiles":[{"filePath":"/tools/zenith/public/build/app.js"}]}});
-        let html = start_html(&boot);
+        let html = start_html(&boot, false);
+        let bar = "<script defer src=\"/api/v1/orbit/session-bar.js\"></script>";
+        assert!(html.contains(bar) && !start_html(&boot, true).contains(bar));
         assert!(html.contains("<base href=\"/tools/zenith/\">"));
         assert!(html.contains("\\u003c/script\\u003e"));
         assert!(!html.contains("</script><script>alert"));
         assert!(html.contains("/tools/zenith/static/grafana-boot.js"));
         assert!(html.contains("<div id=\"reactRoot\"><div class=\"orbit-loader\""));
         assert!(html.contains("@keyframes orbitSpin"));
+        assert!(html.contains(".theme-dark .orbit-loader { --orbit-loader-bg: #111217;"));
         assert!(html.contains("<script type=\"module\" src=\"/tools/zenith/public/build/app.js\"></script>"));
+        let mut alone = boot;
+        alone["settings"]["appSubUrl"] = "".into();
+        assert!(
+            !start_html(&alone, false).contains(bar),
+            "outside Orbit there is no such script"
+        );
     }
 
     #[test]
