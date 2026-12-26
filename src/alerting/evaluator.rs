@@ -12,7 +12,7 @@ use std::{
 use chrono::{DateTime, Utc};
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
-use sqlx::PgPool;
+use sqlx::{Connection as _, PgConnection, PgPool};
 use tokio::{sync::Semaphore, task::JoinSet};
 
 use super::{
@@ -58,6 +58,8 @@ const GRACE: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 5 });
 struct Runs {
     tasks: JoinSet<()>,
     slots: Arc<Semaphore>,
+    /// The advisory lock that tells the other servers the claims of this one are alive.
+    lock: Option<(PgConnection, i32)>,
     /// The rules whose claim this process holds.
     held: Arc<Mutex<HashSet<(i64, String)>>>,
 }
@@ -67,7 +69,52 @@ impl Runs {
         Self {
             tasks: JoinSet::new(),
             slots: Arc::new(Semaphore::new(slots)),
+            lock: None,
             held: Arc::default(),
+        }
+    }
+
+    /// The id of the lock this process holds, taken again under a new id when its connection is
+    /// gone. None when the database gives none, the claims then last until they expire.
+    async fn holder(&mut self, pool: &PgPool) -> Option<i32> {
+        if let Some((connection, id)) = &mut self.lock
+            && connection.ping().await.is_ok()
+        {
+            return Some(*id);
+        }
+        self.lock = take_lock(pool)
+            .await
+            .inspect_err(|error| tracing::warn!(%error, "claims of alert rules last until they expire"))
+            .ok();
+        self.lock.as_ref().map(|(_, id)| *id)
+    }
+}
+
+/// The class of the advisory locks servers hold while they live.
+const LIVING: i32 = 901;
+
+/// A connection of its own, so the lock goes when this process or its network does.
+async fn take_lock(pool: &PgPool) -> Result<(PgConnection, i32), sqlx::Error> {
+    let mut connection = pool.acquire().await?.detach();
+    // A host that vanishes is noticed in seconds, not in the hours the system waits by itself.
+    for setting in [
+        "SET tcp_keepalives_idle = 5",
+        "SET tcp_keepalives_interval = 5",
+        "SET tcp_keepalives_count = 3",
+    ] {
+        sqlx::query(setting).execute(&mut connection).await?;
+    }
+    loop {
+        let id: i32 = sqlx::query_scalar("SELECT (random() * 2147483646)::int")
+            .fetch_one(&mut connection)
+            .await?;
+        let taken: bool = sqlx::query_scalar("SELECT pg_try_advisory_lock($1, $2)")
+            .bind(LIVING)
+            .bind(id)
+            .fetch_one(&mut connection)
+            .await?;
+        if taken {
+            return Ok((connection, id));
         }
     }
 }
@@ -161,13 +208,17 @@ async fn start(pool: &PgPool, now: DateTime<Utc>, runs: &mut Runs) -> Result<(),
     let recording = !settings.is("recording_rules.enabled", "false");
     // Checked before the claim, so a rule that is skipped does not look evaluated.
     let execute = !settings.is("unified_alerting.execute_alerts", "false");
+    let holder = runs.holder(pool).await;
     let due: Vec<Due> = sqlx::query_as(
-        "UPDATE alert_rule r SET evaluated_at = $1, running_until = $1 + make_interval(secs => $5 *
+        "UPDATE alert_rule r SET evaluated_at = $1, running_by = $6, running_until = $1 + make_interval(secs => $5 *
              CASE WHEN r.prometheus IS NULL AND NOT EXISTS (SELECT 1 FROM rule_sequence s
                  WHERE s.org_id = r.org_id AND s.folder_uid = r.folder_uid AND s.rule_group = r.rule_group) THEN 1 ELSE (SELECT count(*) FROM alert_rule o
                  WHERE o.org_id = r.org_id AND o.folder_uid = r.folder_uid AND o.rule_group = r.rule_group) END)
          WHERE NOT is_paused
-         AND (running_until IS NULL OR running_until <= $1)
+         AND (running_until IS NULL OR running_until <= $1 OR (running_by IS NOT NULL AND NOT EXISTS
+             (SELECT 1 FROM pg_locks l WHERE l.locktype = 'advisory' AND l.granted AND l.objsubid = 2
+                 AND l.classid::bigint = $7 AND l.objid::bigint = r.running_by
+                 AND l.database = (SELECT oid FROM pg_database WHERE datname = current_database()))))
          AND (evaluated_at IS NULL OR evaluated_at <= $1 - make_interval(secs => interval_seconds))
          AND ($2 OR NOT spec ? 'record')
          AND $3 AND org_id <> ALL($4)
@@ -182,6 +233,8 @@ async fn start(pool: &PgPool, now: DateTime<Utc>, runs: &mut Runs) -> Result<(),
     .bind(execute)
     .bind(settings.disabled_orgs())
     .bind(lease(&settings).as_secs_f64())
+    .bind(holder)
+    .bind(i64::from(LIVING))
     .fetch_all(pool)
     .await?;
     let spread = if settings.is("unified_alerting.disable_jitter", "true") || cfg!(test) {
@@ -1349,6 +1402,31 @@ mod tests {
             .unwrap();
         tick(&pool, Utc::now()).await.unwrap();
         assert_eq!(claims(&pool).await, 0);
+    }
+
+    #[sqlx::test]
+    async fn the_claims_of_a_server_that_died_are_taken_over_at_once(pool: PgPool) {
+        hanging(&pool).await;
+        let mut first = Runs::new(AT_ONCE);
+        let now = Utc::now();
+        start(&pool, now, &mut first).await.unwrap();
+        // Due again, but its server lives and the claim holds.
+        let later = now + chrono::Duration::seconds(90);
+        let mut second = Runs::new(AT_ONCE);
+        start(&pool, later, &mut second).await.unwrap();
+        assert!(second.tasks.is_empty());
+        // The connection that holds the lock goes, as when the process is killed.
+        let (connection, _) = first.lock.take().unwrap();
+        connection.close().await.unwrap();
+        // The database drops the lock a moment after the connection.
+        for _ in 0..100 {
+            start(&pool, later, &mut second).await.unwrap();
+            if !second.tasks.is_empty() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert_eq!(second.tasks.len(), 1);
     }
 
     #[sqlx::test]
