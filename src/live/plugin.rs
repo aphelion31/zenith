@@ -85,7 +85,7 @@ impl Feed {
         let mut due = Vec::new();
         for channel in channels {
             let Some(pace) = pace(channel) else { continue };
-            if self.ticks % pace.every != 0 || rand::random::<f64>() < pace.drop {
+            if !self.ticks.is_multiple_of(pace.every) || rand::random::<f64>() < pace.drop {
                 continue;
             }
             let walk = self
