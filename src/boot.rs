@@ -427,7 +427,7 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         "sqlConnectionLimits":{"connMaxLifetime":14400,"maxIdleConns":100,"maxOpenConns":100},
         "supportBundlesEnabled":false,"tokenExpirationDayLimit":"","trustedTypesDefaultPolicyEnabled":false,
         "unifiedAlerting":{"alertStateHistoryBackend":"annotations","minInterval":"10s","notificationHistoryEnabled":false,
-            "recordingRulesEnabled":false,"stateHistory":{"backend":"annotations","prometheusMetricName":"GRAFANA_ALERTS"}},
+            "recordingRulesEnabled":true,"stateHistory":{"backend":"annotations","prometheusMetricName":"GRAFANA_ALERTS"}},
         "unifiedAlertingEnabled":true,"verifyEmailEnabled":false,"viewersCanEdit":false
     });
     result
@@ -1028,7 +1028,7 @@ mod tests {
             ("dashboards.panel_series_limit", "42"),
             ("dashboards.min_refresh_interval", "1m"),
             ("unified_alerting.min_interval", "2m"),
-            ("recording_rules.enabled", "true"),
+            ("recording_rules.enabled", "false"),
             ("date_formats.full_date", "DD/MM/YYYY"),
             ("date_formats.interval_day", "DD/MM"),
             ("date_formats.default_timezone", "UTC"),
@@ -1049,7 +1049,7 @@ mod tests {
             assert_eq!(settings["panelSeriesLimit"], 42);
             assert_eq!(settings["minRefreshInterval"], "1m");
             assert_eq!(settings["unifiedAlerting"]["minInterval"], "2m");
-            assert_eq!(settings["unifiedAlerting"]["recordingRulesEnabled"], true);
+            assert_eq!(settings["unifiedAlerting"]["recordingRulesEnabled"], false);
             assert_eq!(settings["dateFormats"]["fullDate"], "DD/MM/YYYY");
             assert_eq!(settings["dateFormats"]["interval"]["day"], "DD/MM");
             assert_eq!(settings["dateFormats"]["defaultTimezone"], "UTC");
