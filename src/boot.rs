@@ -483,8 +483,15 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
 pub(crate) fn feature_toggles() -> Value {
     let mut flags: Value =
         serde_json::from_str(include_str!("boot_features.json")).expect("valid bundled feature defaults");
-    // Orbit owns identity, and Zenith does not yet implement notification history or alert triage.
-    for name in ["enableSCIM", "alertingNotificationHistory", "alertingTriage"] {
+    // Orbit owns identity. Zenith has no alert notification history or triage, and its ruler
+    // does not apply the backend filters, so the frontend must filter its own rule list.
+    for name in [
+        "enableSCIM",
+        "alertingNotificationHistory",
+        "alertingTriage",
+        "alertingUIUseBackendFilters",
+        "alertingUIUseFullyCompatBackendFilters",
+    ] {
         flags[name] = false.into();
     }
     flags
@@ -966,7 +973,13 @@ mod tests {
         expected_permissions["dashboards:read"] = true.into();
         assert_eq!(boot["user"]["permissions"], expected_permissions);
         let mut expected_flags = fixture["settings"]["featureToggles"].clone();
-        for name in ["enableSCIM", "alertingNotificationHistory", "alertingTriage"] {
+        for name in [
+            "enableSCIM",
+            "alertingNotificationHistory",
+            "alertingTriage",
+            "alertingUIUseBackendFilters",
+            "alertingUIUseFullyCompatBackendFilters",
+        ] {
             expected_flags[name] = false.into();
         }
         assert_eq!(settings["featureToggles"], expected_flags);
