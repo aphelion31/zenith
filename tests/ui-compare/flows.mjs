@@ -132,10 +132,15 @@ async function timeEditor(page) {
   // The source of the three functions that took longest, the build being minified.
   const nodes = new Map(profile.nodes.map((node) => [node.id, node.callFrame]));
   const spent = new Map();
-  profile.samples.forEach((id, i) => spent.set(id, (spent.get(id) ?? 0) + profile.timeDeltas[i]));
+  // By function, one function being many nodes of the profile.
+  profile.samples.forEach((id, i) => {
+    const frame = nodes.get(id);
+    const key = JSON.stringify([frame.url, frame.functionName, frame.lineNumber, frame.columnNumber]);
+    spent.set(key, (spent.get(key) ?? 0) + profile.timeDeltas[i]);
+  });
   const hot = [];
-  for (const [id, time] of [...spent].filter(([id]) => nodes.get(id).url).sort((a, b) => b[1] - a[1]).slice(0, 3)) {
-    const { url, functionName, lineNumber, columnNumber } = nodes.get(id);
+  for (const [key, time] of [...spent].filter(([key]) => JSON.parse(key)[0]).sort((a, b) => b[1] - a[1]).slice(0, 3)) {
+    const [url, functionName, lineNumber, columnNumber] = JSON.parse(key);
     const source = (await (await page.request.get(url)).text()).split('\n')[lineNumber] ?? '';
     hot.push(`${Math.round(time / 1000)} ms ${functionName} ${url}:${lineNumber}:${columnNumber}`);
     hot.push(source.slice(Math.max(0, columnNumber - 1500), columnNumber + 1500));
