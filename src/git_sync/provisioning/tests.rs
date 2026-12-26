@@ -1,0 +1,228 @@
+//! A repository added, read and removed the way upstream's provisioning page does it, reading an
+//! archive served on the loopback address.
+
+use serde_json::{Value, json};
+use sqlx::PgPool;
+
+use crate::tests::call;
+
+const ADMIN: Option<&str> = Some("superadmin");
+const BASE: &str = "/apis/provisioning.grafana.app/v0alpha1/namespaces/default";
+
+/// A `.tar.gz` as a repository host makes it: one top folder, then the files.
+fn archive(name: &str, text: &str) -> Vec<u8> {
+    let mut header = [0u8; 512];
+    let name = format!("repo-main/{name}");
+    header[..name.len()].copy_from_slice(name.as_bytes());
+    header[124..136].copy_from_slice(format!("{:011o}\0", text.len()).as_bytes());
+    header[156] = b'0';
+    let mut tar = header.to_vec();
+    tar.extend_from_slice(text.as_bytes());
+    tar.resize(tar.len().div_ceil(512) * 512 + 1024, 0);
+    let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    std::io::Write::write_all(&mut gz, &tar).unwrap();
+    gz.finish().unwrap()
+}
+
+async fn ask(pool: &PgPool, method: &str, path: &str, body: Option<Value>) -> (u16, Value) {
+    call(pool, method, &format!("{BASE}{path}"), ADMIN, body).await
+}
+
+async fn settled(pool: &PgPool, job: &str) -> Value {
+    for _ in 0..100 {
+        let (_, found) = ask(pool, "GET", &format!("/repositories/demo/jobs/{job}"), None).await;
+        if !found["status"]["finished"].is_null() {
+            return found;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    panic!("the job did not end")
+}
+
+#[sqlx::test]
+async fn a_repository_is_added_pulled_and_removed(pool: PgPool) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/main.tar.gz", listener.local_addr().unwrap());
+    let body = archive("a.json", r#"{"uid":"from-git","title":"From Git"}"#);
+    let host = axum::Router::new().fallback(move || std::future::ready(body.clone()));
+    tokio::spawn(async move { axum::serve(listener, host).await });
+
+    let spec = json!({ "title": "Demo", "type": "git", "git": { "url": url },
+                       "sync": { "enabled": false, "target": "folder" }, "workflows": [] });
+    let new = json!({ "metadata": { "name": "demo" }, "spec": spec, "secure": { "token": { "create": "s3cret" } } });
+    let (status, tried) = ask(&pool, "POST", "/repositories/new/test", Some(new.clone())).await;
+    assert!(status == 200 && tried["success"] == true, "{tried}");
+    let (status, made) = ask(&pool, "POST", "/repositories", Some(new.clone())).await;
+    assert_eq!(status, 200, "{made}");
+    assert!(!made.to_string().contains("s3cret"), "{made}");
+    assert_eq!(ask(&pool, "POST", "/repositories", Some(new)).await.0, 409);
+
+    let (_, job) = ask(
+        &pool,
+        "POST",
+        "/repositories/demo/jobs",
+        Some(json!({ "action": "pull" })),
+    )
+    .await;
+    let uid = job["metadata"]["uid"].as_str().unwrap_or_else(|| panic!("{job}"));
+    let done = settled(&pool, uid).await;
+    assert_eq!(done["status"]["state"], "success", "{done}");
+    let found = call(&pool, "GET", "/api/dashboards/uid/from-git", ADMIN, None).await.1;
+    assert_eq!(found["meta"]["folderUid"], "demo", "{found}");
+
+    let (_, listed) = ask(&pool, "GET", "/repositories?fieldSelector=metadata.name%3Ddemo", None).await;
+    assert_eq!(listed["items"][0]["status"]["sync"]["state"], "success", "{listed}");
+    let (_, settings) = ask(&pool, "GET", "/settings", None).await;
+    assert_eq!(settings["items"][0]["name"], "demo", "{settings}");
+    let (_, shown) = ask(&pool, "GET", "/repositories/demo/files/a.json", None).await;
+    assert_eq!(shown["resource"]["dryRun"]["spec"]["uid"], "from-git", "{shown}");
+    let (_, files) = ask(&pool, "GET", "/repositories/demo/files/", None).await;
+    assert_eq!(files["items"][0]["path"], "a.json", "{files}");
+    // An archive with no workflow takes no change.
+    let save = json!({ "uid": "from-git", "title": "Changed" });
+    assert_eq!(
+        ask(&pool, "PUT", "/repositories/demo/files/a.json", Some(save)).await.0,
+        403
+    );
+    let path = "/apis/dashboard.grafana.app/v1/namespaces/default/dashboards/from-git";
+    let board = call(&pool, "GET", path, ADMIN, None).await.1;
+    assert_eq!(
+        board["metadata"]["annotations"]["grafana.app/managerId"], "demo",
+        "{board}"
+    );
+    assert_eq!(
+        board["metadata"]["annotations"]["grafana.app/sourcePath"], "a.json",
+        "{board}"
+    );
+    let (_, stats) = ask(&pool, "GET", "/stats", None).await;
+    assert_eq!(stats["managed"][0]["stats"][0]["count"], 1, "{stats}");
+
+    let viewer = call(&pool, "GET", &format!("{BASE}/repositories"), None, None).await;
+    assert_eq!(viewer.0, 401);
+    assert_eq!(ask(&pool, "DELETE", "/repositories/demo", None).await.0, 200);
+    let gone = call(&pool, "GET", "/api/dashboards/uid/from-git", ADMIN, None).await;
+    assert_eq!(gone.0, 404);
+}
+
+#[sqlx::test]
+async fn a_github_app_connection_lists_its_repositories(pool: PgPool) {
+    use rsa::pkcs8::{EncodePrivateKey as _, LineEnding};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let host = axum::Router::new()
+        .route(
+            "/api/v3/app/installations/7/access_tokens",
+            axum::routing::post(async || (axum::http::StatusCode::CREATED, r#"{"token":"short"}"#)),
+        )
+        .route(
+            "/api/v3/installation/repositories",
+            axum::routing::get(
+                async || r#"{"repositories":[{"name":"boards","owner":{"login":"team"},"html_url":"u"}]}"#,
+            ),
+        );
+    tokio::spawn(async move { axum::serve(listener, host).await });
+
+    let key = rsa::RsaPrivateKey::new(&mut rand::thread_rng(), 2048).unwrap();
+    let pem = key.to_pkcs8_pem(LineEnding::LF).unwrap();
+    let pem = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, pem.as_bytes());
+    let new = json!({ "metadata": { "name": "app" },
+                      "spec": { "title": "App", "type": "github", "url": url,
+                                "github": { "appID": "1", "installationID": "7" } },
+                      "secure": { "privateKey": { "create": pem } } });
+    let (status, _) = ask(&pool, "POST", "/connections?dryRun=All", Some(new.clone())).await;
+    assert_eq!(status, 200);
+    let (status, made) = ask(&pool, "POST", "/connections", Some(new)).await;
+    assert_eq!(status, 200, "{made}");
+    assert!(!made.to_string().contains("PRIVATE"), "{made}");
+    assert_eq!(made["status"]["conditions"][0]["status"], "True", "{made}");
+    let (status, found) = ask(&pool, "GET", "/connections/app/repositories", None).await;
+    assert_eq!(status, 200, "{found}");
+    assert_eq!(found["items"][0]["owner"], "team", "{found}");
+    assert_eq!(ask(&pool, "DELETE", "/connections/app", None).await.0, 200);
+    assert_eq!(ask(&pool, "GET", "/connections/app", None).await.0, 404);
+}
+
+#[sqlx::test]
+async fn a_push_writes_the_dashboards_no_repository_holds(pool: PgPool) {
+    let board = json!({ "dashboard": { "uid": "mine", "title": "Mine" } });
+    assert_eq!(
+        call(&pool, "POST", "/api/dashboards/db", ADMIN, Some(board)).await.0,
+        200
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/main.tar.gz", listener.local_addr().unwrap());
+    let body = archive("a.json", r#"{"uid":"a","title":"A"}"#);
+    let host = axum::Router::new().fallback(move || std::future::ready(body.clone()));
+    tokio::spawn(async move { axum::serve(listener, host).await });
+    let spec = json!({ "title": "Demo", "type": "git", "git": { "url": url },
+                       "sync": { "enabled": false, "target": "folderless" }, "workflows": ["write"] });
+    let new = json!({ "metadata": { "name": "demo" }, "spec": spec });
+    assert_eq!(ask(&pool, "POST", "/repositories", Some(new)).await.0, 200);
+
+    // An archive takes no writes, which the job says.
+    let (_, job) = ask(
+        &pool,
+        "POST",
+        "/repositories/demo/jobs",
+        Some(json!({ "action": "push", "push": {} })),
+    )
+    .await;
+    let uid = job["metadata"]["uid"].as_str().unwrap_or_else(|| panic!("{job}"));
+    let done = settled(&pool, uid).await;
+    assert_eq!(done["status"]["state"], "error", "{done}");
+    assert!(
+        done["status"]["message"].as_str().unwrap().starts_with("mine:"),
+        "{done}"
+    );
+}
+
+#[sqlx::test]
+async fn directories_become_folders_and_a_saved_file_shows_at_once(pool: PgPool) {
+    let root = std::env::temp_dir().join(format!("zenith-provisioning-{}", std::process::id()));
+    let folder = root.join("repositories/boards/team");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(
+        folder.join("_folder.json"),
+        r#"{"metadata":{"name":"team-uid"},"spec":{"title":"Team"}}"#,
+    )
+    .unwrap();
+    std::fs::write(folder.join("a.json"), r#"{"uid":"a","title":"A"}"#).unwrap();
+    sqlx::query("INSERT INTO server_setting (key, value) VALUES ('paths.provisioning', $1)")
+        .bind(root.to_str().unwrap())
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let spec = json!({ "title": "Demo", "type": "local", "local": { "path": "boards" },
+                       "sync": { "enabled": false, "target": "folder" }, "workflows": ["write"] });
+    let new = json!({ "metadata": { "name": "demo" }, "spec": spec });
+    let (status, made) = ask(&pool, "POST", "/repositories", Some(new)).await;
+    assert_eq!(status, 200, "{made}");
+    let save = json!({ "uid": "b", "title": "B" });
+    let (status, saved) = ask(&pool, "POST", "/repositories/demo/files/team/b.json", Some(save)).await;
+    assert_eq!(status, 200, "{saved}");
+    for uid in ["a", "b"] {
+        let found = call(&pool, "GET", &format!("/api/dashboards/uid/{uid}"), ADMIN, None)
+            .await
+            .1;
+        assert_eq!(found["meta"]["folderUid"], "team-uid", "{found}");
+    }
+    let found = call(&pool, "GET", "/api/folders/team-uid", ADMIN, None).await.1;
+    assert_eq!(found["title"], "Team", "{found}");
+    assert_eq!(found["parentUid"], "demo", "{found}");
+
+    let title = json!({ "title": "New one", "type": "folder" });
+    let (status, made) = ask(&pool, "POST", "/repositories/demo/files/fresh/", Some(title)).await;
+    assert_eq!(status, 200, "{made}");
+    assert!(folder.parent().unwrap().join("fresh/_folder.json").exists());
+
+    assert_eq!(
+        ask(&pool, "DELETE", "/repositories/demo/files/team/b.json", None)
+            .await
+            .0,
+        200
+    );
+    let gone = call(&pool, "GET", "/api/dashboards/uid/b", ADMIN, None).await;
+    assert_eq!(gone.0, 404);
+    std::fs::remove_dir_all(root).unwrap();
+}

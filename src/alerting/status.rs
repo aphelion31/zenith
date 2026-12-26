@@ -8,6 +8,7 @@ use axum::{
     http::StatusCode,
     routing::get,
 };
+use base64::{Engine as _, engine::general_purpose::URL_SAFE};
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -46,6 +47,31 @@ fn all<'a>(params: &'a [(String, String)], name: &str) -> Vec<&'a str> {
 
 fn one<'a>(params: &'a [(String, String)], name: &str) -> Option<&'a str> {
     all(params, name).first().copied()
+}
+
+fn rule_matcher(text: &str) -> Option<Matcher> {
+    if !text.trim_start().starts_with('{') {
+        return Matcher::parse(text);
+    }
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Input {
+        name: String,
+        value: String,
+        is_regex: bool,
+        is_equal: bool,
+    }
+    let input: Input = serde_json::from_str(text).ok()?;
+    if input.name.trim().is_empty() {
+        return None;
+    }
+    let operator = match (input.is_equal, input.is_regex) {
+        (true, false) => "=",
+        (false, false) => "!=",
+        (true, true) => "=~",
+        (false, true) => "!~",
+    };
+    Matcher::new(&input.name, operator, &input.value)
 }
 
 #[derive(Deserialize)]
@@ -154,9 +180,8 @@ impl Row {
         }
     }
 
-    fn view(&self) -> Value {
-        let rule = &self.spec.0;
-        let health = if self.evaluated_at.is_none() {
+    fn health(&self) -> &'static str {
+        if self.evaluated_at.is_none() {
             "unknown"
         } else if !self.error.is_empty() {
             "error"
@@ -164,7 +189,11 @@ impl Row {
             "nodata"
         } else {
             "ok"
-        };
+        }
+    }
+
+    fn view(&self) -> Value {
+        let rule = &self.spec.0;
         let state = rule.record.is_none().then(|| self.state());
         let kind = if rule.record.is_some() { "recording" } else { "alerting" };
         let mut totals = BTreeMap::new();
@@ -178,7 +207,7 @@ impl Row {
             .collect();
         json!({
             "uid": self.uid, "name": rule.title, "folderUid": self.folder_uid, "type": kind,
-            "state": state, "health": health, "lastError": self.error,
+            "state": state, "health": self.health(), "lastError": self.error,
             "query": json!(rule.data).to_string(), "isPaused": rule.is_paused,
             "duration": seconds(&rule.pending), "keepFiringFor": seconds(&rule.keep_firing),
             "labels": rule.labels, "annotations": rule.annotations,
@@ -195,11 +224,31 @@ impl Row {
             let has = self.spec.annotations.get(annotation).map(String::as_str);
             one(params, param).is_none_or(|wanted| has == Some(wanted))
         };
+        let search = |param: &str, value: &str| {
+            one(params, param).is_none_or(|wanted| value.to_lowercase().contains(&wanted.to_lowercase()))
+        };
+        let kind = if self.spec.record.is_some() {
+            "recording"
+        } else {
+            "alerting"
+        };
+        let sources = all(params, "datasource_uid");
         among("folder_uid", &self.folder_uid)
             && among("rule_group", &self.rule_group)
             && among("rule_uid", &self.uid)
             && among("rule_name", &self.spec.title)
             && among("state", self.state())
+            && among("rule_type", kind)
+            && among("health", self.health())
+            && (sources.is_empty()
+                || self
+                    .spec
+                    .data
+                    .iter()
+                    .any(|query| sources.contains(&query.datasource_uid.as_str())))
+            && search("search.rule_name", &self.spec.title)
+            && search("search.rule_group", &self.rule_group)
+            && search("search.folder", &self.folder)
             && noted("dashboard_uid", "__dashboardUid__")
             && noted("panel_id", "__panelId__")
     }
@@ -208,24 +257,66 @@ impl Row {
 /// Rules with their state, by group.
 pub async fn rules(me: Session, Shared(pool): Shared<PgPool>, Params(params): Pairs) -> Result<Json<Value>, Error> {
     let mut rows = load(&pool, &me).await?;
-    rows.retain(|row| row.wanted(&params));
+    let matchers: Option<Vec<Matcher>> = all(&params, "rule_matcher").into_iter().map(rule_matcher).collect();
+    let matchers = matchers.ok_or_else(|| Error::new(StatusCode::BAD_REQUEST, "A rule matcher is invalid"))?;
+    rows.retain(|row| row.wanted(&params) && matchers.iter().all(|matcher| matcher.accepts(&row.spec.labels)));
+    let limit = |name| one(&params, name).and_then(|v| v.parse::<usize>().ok());
+    let group_limit = limit("group_limit")
+        .or_else(|| limit("max_groups"))
+        .unwrap_or(usize::MAX);
+    let rule_limit = limit("rule_limit").unwrap_or(usize::MAX);
+    let alert_limit = if one(&params, "exclude_alerts") == Some("true") {
+        0
+    } else {
+        limit("limit_alerts").unwrap_or(usize::MAX)
+    };
+    let cursor = one(&params, "group_next_token")
+        .and_then(|token| URL_SAFE.decode(token).ok())
+        .and_then(|bytes| String::from_utf8(bytes).ok());
     let mut totals: BTreeMap<&str, u32> = BTreeMap::new();
     let mut groups = Vec::new();
+    let mut next = None;
+    let mut count = 0;
+    let mut seeking = cursor.is_some();
     for group in rows.chunk_by(|a, b| (&a.folder_uid, &a.rule_group) == (&b.folder_uid, &b.rule_group)) {
+        let key = format!("{}/{}", group[0].folder_uid, group[0].rule_group);
+        if seeking {
+            if cursor.as_deref() != Some(key.as_str()) {
+                continue;
+            }
+            seeking = false;
+        }
+        if groups.len() >= group_limit || count >= rule_limit {
+            next = Some(URL_SAFE.encode(key));
+            break;
+        }
+        count += group.len();
         for row in group {
             *totals.entry(row.state()).or_default() += 1;
         }
+        let views: Vec<Value> = group
+            .iter()
+            .map(|row| {
+                let mut value = row.view();
+                if let Some(alerts) = value["alerts"].as_array_mut() {
+                    alerts.truncate(alert_limit);
+                }
+                value
+            })
+            .collect();
         groups.push(json!({
             "name": group[0].rule_group, "file": group[0].folder, "folderUid": group[0].folder_uid,
             "interval": group[0].interval_seconds,
             "evaluationTime": group.iter().map(|row| row.took_seconds).sum::<f64>(),
             "lastEvaluation": group.iter().filter_map(|row| row.evaluated_at).max(),
-            "rules": group.iter().map(Row::view).collect::<Vec<_>>(),
+            "rules": views,
         }));
     }
-    Ok(Json(
-        json!({ "status": "success", "data": { "groups": groups, "totals": totals } }),
-    ))
+    let mut data = json!({ "groups": groups, "totals": totals });
+    if let Some(next) = next {
+        data["groupNextToken"] = json!(next);
+    }
+    Ok(Json(json!({ "status": "success", "data": data })))
 }
 
 /// Every alert that is pending or fires.
@@ -476,6 +567,75 @@ mod tests {
     async fn hide(pool: &PgPool) {
         let items = json!({ "items": [{ "role": "Editor", "permission": 2 }] });
         send(pool, "POST", "/api/folders/infra/permissions", items).await;
+    }
+
+    #[sqlx::test]
+    async fn frontend_rule_list_limits_alerts_and_pages_groups(pool: PgPool) {
+        setup(&pool).await;
+        let rule = json!({
+            "uid": "other", "folderUID": "infra", "ruleGroup": "memory", "title": "Memory",
+            "condition": "C", "data": [{ "refId": "C" }], "for": "5m"
+        });
+        send(&pool, "POST", "/api/v1/provisioning/alert-rules", rule).await;
+        let first = get(&pool, &format!("{RULES}?group_limit=1&limit_alerts=1"), USER).await;
+        assert_eq!(first["data"]["groups"].as_array().unwrap().len(), 1);
+        assert_eq!(
+            first["data"]["groups"][0]["rules"][0]["alerts"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        let token = first["data"]["groupNextToken"].as_str().unwrap();
+        let next = get(&pool, &format!("{RULES}?group_limit=1&group_next_token={token}"), USER).await;
+        assert_eq!(next["data"]["groups"].as_array().unwrap().len(), 1);
+        assert_ne!(first["data"]["groups"][0]["name"], next["data"]["groups"][0]["name"]);
+        let excluded = get(&pool, &format!("{RULES}?exclude_alerts=true"), USER).await;
+        assert!(
+            excluded["data"]["groups"][0]["rules"][0]["alerts"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    #[sqlx::test]
+    async fn frontend_rule_list_searches_names_and_filters_rule_type(pool: PgPool) {
+        setup(&pool).await;
+        let found = get(
+            &pool,
+            &format!("{RULES}?search.rule_name=replica&search.folder=INFRA&rule_type=alerting"),
+            USER,
+        )
+        .await;
+        let rules = found["data"]["groups"][0]["rules"].as_array().unwrap();
+        assert_eq!(rules.len(), 1);
+        assert_eq!(rules[0]["name"], "Replica lag");
+        let found = get(&pool, &format!("{RULES}?rule_type=recording"), USER).await;
+        assert!(found["data"]["groups"].as_array().unwrap().is_empty());
+    }
+
+    #[sqlx::test]
+    async fn frontend_rule_list_filters_health_and_datasource(pool: PgPool) {
+        setup(&pool).await;
+        let found = get(&pool, &format!("{RULES}?health=ok"), USER).await;
+        let rules = found["data"]["groups"][0]["rules"].as_array().unwrap();
+        assert_eq!(rules.len(), 1);
+        assert_eq!(rules[0]["name"], "Disk full");
+        let found = get(&pool, &format!("{RULES}?datasource_uid=absent"), USER).await;
+        assert!(found["data"]["groups"].as_array().unwrap().is_empty());
+    }
+
+    #[sqlx::test]
+    async fn frontend_rule_list_filters_rule_label_matchers(pool: PgPool) {
+        setup(&pool).await;
+        let found = get(&pool, &format!("{RULES}?rule_matcher=team%3D%22other%22"), USER).await;
+        assert!(found["data"]["groups"].as_array().unwrap().is_empty());
+        let found = get(&pool, &format!("{RULES}?rule_matcher=team%3D%22ops%22"), USER).await;
+        assert_eq!(found["data"]["groups"][0]["rules"].as_array().unwrap().len(), 2);
+        let query = "rule_matcher=%7B%22name%22%3A%22team%22%2C%22value%22%3A%22ops%22%2C%22isRegex%22%3Afalse%2C%22isEqual%22%3Atrue%7D";
+        let found = get(&pool, &format!("{RULES}?{query}"), USER).await;
+        assert_eq!(found["data"]["groups"][0]["rules"].as_array().unwrap().len(), 2);
     }
 
     #[sqlx::test]

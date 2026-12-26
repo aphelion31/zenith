@@ -1,5 +1,5 @@
 //! What every page of the frontend asks for besides its own data: feature flags, app manifests,
-//! stars, provisioning settings and quota usage.
+//! stars and quota usage.
 //! Dependencies: dashboards::search (stars), session. Main functions: the handlers of `super::router`.
 
 use axum::{
@@ -27,15 +27,6 @@ pub(super) async fn flags(_me: Session) -> Json<Value> {
 /// Zenith runs no app platform apps.
 pub(super) async fn manifests(_me: Session) -> Json<Value> {
     Json(json!({ "items": [] }))
-}
-
-/// Dashboards are not provisioned from repositories through these addresses.
-pub(super) async fn provisioning(me: Session, Path(namespace): Path<String>) -> Result<Json<Value>, Error> {
-    within(&me, &namespace)?;
-    Ok(Json(
-        json!({ "apiVersion": "provisioning.grafana.app/v0alpha1", "kind": "RepositoryViewList",
-        "metadata": {}, "items": [] }),
-    ))
 }
 
 #[derive(Deserialize)]

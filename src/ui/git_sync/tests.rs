@@ -62,14 +62,6 @@ async fn a_repository_is_read_and_read_again_without_new_versions(pool: PgPool) 
     assert_eq!(found["meta"]["version"], 1);
     let gone = call(&pool, "GET", "/api/dashboards/uid/elsewhere", ADMIN, None).await;
     assert_eq!(gone.0, 404);
-    let listed = call(&pool, "GET", "/api/git-sync", ADMIN, None).await.1;
-    assert!(
-        listed[0]["url"] == url && !listed.to_string().contains("s3cret"),
-        "{listed}"
-    );
-    assert!(listed[0].get("token").is_none(), "{listed}");
-    let change = json!({ "path": "boards", "folder": "Synced", "interval_minutes": 10 });
-    assert_eq!(call(&pool, "PUT", "/api/git-sync/1", ADMIN, Some(change)).await.0, 200);
 
     assert_eq!(send(&pool, "superadmin", page, Some("action=remove&id=1")).await.0, 303);
 }

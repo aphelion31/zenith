@@ -13,6 +13,7 @@ pub mod deliveries;
 pub mod evaluator;
 pub mod export;
 pub mod external;
+pub mod frontend;
 pub mod groups;
 pub mod inhibitions;
 mod loki;
@@ -105,6 +106,7 @@ pub fn router() -> Router<AppState> {
         .merge(config_history::router())
         .merge(export::router())
         .merge(external::router())
+        .merge(frontend::router())
         .merge(ruler::router())
         .merge(groups::router())
         .merge(mute_timings::router())

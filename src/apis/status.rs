@@ -10,7 +10,7 @@ use axum::{
 };
 use serde_json::{Value, json};
 
-pub(super) async fn refusals(response: Response) -> Response {
+pub(crate) async fn refusals(response: Response) -> Response {
     let code = response.status();
     if !code.is_client_error() && !code.is_server_error() {
         return response;
