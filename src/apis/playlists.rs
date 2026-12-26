@@ -93,7 +93,7 @@ async fn remove(
     Path((namespace, name)): Path<(String, String)>,
 ) -> Result<Json<Value>, Error> {
     within(&me, &namespace)?;
-    playlists::remove(me, State(pool), Path(name)).await?;
+    let _ = playlists::remove(me, State(pool), Path(name)).await?;
     Ok(Json(
         json!({ "apiVersion": "v1", "kind": "Status", "status": "Success" }),
     ))
