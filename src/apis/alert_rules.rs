@@ -50,6 +50,24 @@ mod tests {
     use crate::tests::call;
 
     #[sqlx::test]
+    async fn discovery_lists_rule_resources_without_unimplemented_verbs(pool: PgPool) {
+        let (status, discovery) = call(&pool, "GET", "/apis", Some("user"), None).await;
+        assert_eq!(status, 200);
+        let group = discovery["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|group| group["metadata"]["name"] == "rules.alerting.grafana.app")
+            .unwrap();
+        let resources = group["versions"][0]["resources"].as_array().unwrap();
+        assert_eq!(resources.len(), 2);
+        assert!(resources.iter().all(|resource| resource["verbs"] == json!(["get"])));
+        let (status, group) = call(&pool, "GET", "/apis/rules.alerting.grafana.app", Some("user"), None).await;
+        assert_eq!(status, 200);
+        assert_eq!(group["preferredVersion"]["version"], "v0alpha1");
+    }
+
+    #[sqlx::test]
     async fn alert_rule_resource_obeys_folder_and_namespace(pool: PgPool) {
         let admin = Some("superadmin");
         assert_eq!(

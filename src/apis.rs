@@ -42,7 +42,7 @@ type Group = (
     &'static [(&'static str, &'static str, &'static str)],
 );
 
-const GROUPS: [Group; 7] = [
+const GROUPS: [Group; 8] = [
     (
         "dashboard.grafana.app",
         &["v1", "v2"],
@@ -64,6 +64,14 @@ const GROUPS: [Group; 7] = [
         "playlist.grafana.app",
         &["v1"],
         &[("playlists", "playlist", "Playlist")],
+    ),
+    (
+        "rules.alerting.grafana.app",
+        &["v0alpha1"],
+        &[
+            ("alertrules", "alertrule", "AlertRule"),
+            ("recordingrules", "recordingrule", "RecordingRule"),
+        ],
     ),
     (
         "notifications.alerting.grafana.app",
@@ -234,9 +242,14 @@ async fn groups(_me: Session) -> Json<Value> {
                     let resources: Vec<Value> = resources
                         .iter()
                         .map(|(plural, singular, kind)| {
+                            let verbs = if *name == "rules.alerting.grafana.app" {
+                                vec!["get"]
+                            } else {
+                                vec!["get", "list", "create", "update", "patch", "delete"]
+                            };
                             json!({ "resource": plural, "singularResource": singular, "scope": "Namespaced",
                                     "responseKind": { "group": name, "version": version, "kind": kind },
-                                    "verbs": ["get", "list", "create", "update", "patch", "delete"] })
+                                    "verbs": verbs })
                         })
                         .collect();
                     json!({ "version": version, "freshness": "Current", "resources": resources })
