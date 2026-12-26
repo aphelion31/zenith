@@ -675,7 +675,7 @@ async fn sent_notifications_are_listed_only_for_folders_one_may_see(pool: PgPool
         crate::tests::call(&pool, "POST", listing, Some("user"), Some(filtered))
             .await
             .0,
-        403
+        422
     );
     let matched = crate::tests::call(
         &pool,
@@ -718,6 +718,23 @@ async fn sent_notifications_are_listed_only_for_folders_one_may_see(pool: PgPool
     assert_eq!(bad.0, 400);
     let counts = crate::tests::call(&pool, "POST", listing, ADMIN, Some(json!({"type":"counts"}))).await;
     assert_eq!(counts.1["counts"][0]["count"], 1);
+    let visible = crate::tests::call(&pool, "POST", listing, Some("user"), Some(json!({}))).await;
+    assert_eq!(visible.0, 200);
+    assert_eq!(visible.1["entries"].as_array().unwrap().len(), 1);
+    sqlx::query(
+        "UPDATE notification_history SET alerts = alerts || $1::jsonb, group_labels = $2, group_key = $3 WHERE id = $4",
+    )
+    .bind(json!([{"status":"firing","labels":{"secret":"hidden"},"url":"/alerting/rules/missing"}]))
+    .bind(json!({"secret":"hidden"}))
+    .bind("private-group")
+    .bind(id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let mixed = crate::tests::call(&pool, "POST", listing, Some("user"), Some(json!({}))).await;
+    assert_eq!(mixed.1["entries"], json!([]));
+    let mixed_details = crate::tests::call(&pool, "POST", historian, Some("user"), Some(request.clone())).await;
+    assert_eq!(mixed_details.1["alerts"], json!([]));
     let (_, _, html) = send(&pool, "superadmin", "/alerting/notifications", None).await;
     assert!(
         html.contains("Disk &#60;full&#62;") && html.contains("refused by 10.0.0.1"),
@@ -729,9 +746,11 @@ async fn sent_notifications_are_listed_only_for_folders_one_may_see(pool: PgPool
     let permissions = "/api/folders/infra/permissions";
     api(&pool, "POST", permissions, json!({ "items": [] })).await;
     let hidden_list = crate::tests::call(&pool, "POST", listing, Some("user"), Some(json!({}))).await;
-    assert_eq!(hidden_list.0, 403);
+    assert_eq!(hidden_list.0, 200);
+    assert_eq!(hidden_list.1["entries"], json!([]));
     let hidden = crate::tests::call(&pool, "POST", historian, Some("user"), Some(request)).await;
-    assert_eq!(hidden.0, 403);
+    assert_eq!(hidden.0, 200);
+    assert_eq!(hidden.1["alerts"], json!([]));
     let (_, _, html) = send(&pool, "user", "/alerting/notifications", None).await;
     assert!(
         html.contains("Nothing was sent") && !html.contains("10.0.0.1"),
