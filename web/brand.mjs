@@ -84,6 +84,9 @@ swap(
   `name={${said('managed', 'Zenith-managed')}}`
 );
 
+// The device id library reports how it is used to its maker. Zenith never calls out.
+swap('public/app/core/services/backend_srv.ts', 'FingerprintJS.load()', 'FingerprintJS.load({ monitoring: false })');
+
 // The mascot wears the upstream logo, so every picture of it becomes Zenith's mark.
 const mark = readFileSync(join(import.meta.dirname, '../static/zenith-mark.svg'), 'utf8')
   .replace('<svg ', '<svg width="120" height="120" ');

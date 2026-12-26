@@ -10,7 +10,7 @@ use sqlx::PgPool;
 
 use crate::{AppState, access, error::Error, orgs, session::Session};
 
-pub const USAGE: &str = "usage: zenith [serve | migrate | create-org <name> | set-role <email> <Viewer|Editor|Admin> [org-id] | rotate-key | rotate-data-key]";
+pub const USAGE: &str = "usage: zenith [serve | version | plugins | migrate | create-org <name> | set-role <email> <Viewer|Editor|Admin> [org-id] | rotate-key | rotate-data-key]";
 
 type Check = fn(&str) -> bool;
 
@@ -225,6 +225,11 @@ async fn report(
 /// Every optional setting. `section.key` is read from `ZENITH_SECTION_KEY`.
 const SETTINGS: &[(&str, Check)] = &[
     ("auditing.enabled", flag),
+    ("secretscan.enabled", flag),
+    ("secretscan.base_url", crate::access::leaks::private_address),
+    ("secretscan.interval", |v| crate::data::query::duration(v).is_some()),
+    ("secretscan.oncall_url", crate::access::leaks::private_address),
+    ("secretscan.revoke", flag),
     ("security.egress.host_deny_list", |v| !v.is_empty()),
     ("security.egress.header_drop_list", |v| !v.is_empty()),
     ("security.egress.cookie_drop_list", |v| !v.is_empty()),
@@ -741,6 +746,14 @@ pub async fn store(pool: &PgPool, settings: &Settings) -> sqlx::Result<()> {
 }
 
 /// Runs one administration command and returns what to print.
+/// The line `zenith version` prints.
+pub fn version() -> String {
+    let commit = std::env::var("ZENITH_COMMIT").unwrap_or_default();
+    format!("zenith {} {commit}", env!("CARGO_PKG_VERSION"))
+        .trim_end()
+        .to_owned()
+}
+
 pub async fn command(pool: &PgPool, args: &[&str]) -> anyhow::Result<String> {
     match args {
         ["create-org", name] => {
