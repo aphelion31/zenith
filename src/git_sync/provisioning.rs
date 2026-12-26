@@ -219,7 +219,7 @@ async fn shape(pool: &PgPool, me: &Session, kept: &Kept, found: &Repository) -> 
             "finalizers": finalizers.cloned().unwrap_or_else(|| json!(["cleanup", REMOVE])),
         },
         "spec": spec_of(kept, found),
-        "secure": if token { json!({ "token": { "name": "token" } }) } else { json!({}) },
+        "secure": secure_names(found, token),
         "status": {
             "observedGeneration": kept.generation,
             "health": { "healthy": !failed, "message": last.filter(|_| failed).map(|job| vec![job.2]) },
@@ -228,6 +228,19 @@ async fn shape(pool: &PgPool, me: &Session, kept: &Kept, found: &Repository) -> 
             "conditions": [],
         },
     }))
+}
+
+/// Which secrets are set, never what they are.
+fn secure_names(found: &Repository, token: bool) -> Value {
+    let mut names = json!({});
+    if token {
+        names["token"] = json!({ "name": "token" });
+    }
+    let secrets = Key::from_env().open(&owner(found.org_id), &found.token);
+    if secrets.is_ok_and(|secrets| secrets.contains_key(super::SIGNING_KEY)) {
+        names["commitSigningKey"] = json!({ "name": super::SIGNING_KEY });
+    }
+    names
 }
 
 fn token_is_empty(found: &Repository) -> bool {
@@ -276,8 +289,33 @@ fn stored(body: &Value) -> Value {
     spec
 }
 
-fn seal(org_id: i64, token: String) -> Result<Vec<u8>, Error> {
-    Key::from_env().seal(&owner(org_id), &Secrets::from([("token".to_owned(), token)]))
+/// The sealed secrets of a repository: what was typed, over what is already kept.
+fn seal(org_id: i64, kept: &[u8], token: &str, key: &str) -> Result<Vec<u8>, Error> {
+    let mut secrets = match kept {
+        [] => Secrets::new(),
+        kept => Key::from_env().open(&owner(org_id), kept)?,
+    };
+    for (name, typed) in [("token", token), (super::SIGNING_KEY, key)] {
+        if !typed.is_empty() {
+            secrets.insert(name.to_owned(), typed.to_owned());
+        }
+    }
+    Key::from_env().seal(&owner(org_id), &secrets)
+}
+
+/// The signing key that was typed, once it is one this server can sign with.
+fn typed_key(body: &Value) -> Result<&str, Error> {
+    let key = body["secure"]["commitSigningKey"]["create"]
+        .as_str()
+        .unwrap_or_default();
+    let method = body["spec"]["commit"]["signingMethod"].as_str().unwrap_or_default();
+    if !["", "ssh"].contains(&method) {
+        return Err(bad("Only SSH keys sign commits"));
+    }
+    if !key.is_empty() {
+        super::sign::Key::read(key).map_err(refused)?;
+    }
+    Ok(key)
 }
 
 async fn create(
@@ -318,7 +356,7 @@ async fn create(
     )
     .bind(me.org_id)
     .bind(&new.url)
-    .bind(seal(me.org_id, new.token.clone())?)
+    .bind(seal(me.org_id, &[], &new.token, typed_key(&body)?)?)
     .bind(if new.kind == "local" { "" } else { new.path.as_str() })
     .bind(&new.folder)
     .bind(new.interval_minutes)
@@ -348,11 +386,7 @@ async fn replace(
         return Err(bad("The type of a repository cannot be changed"));
     }
     let branch = check(&pool, &me, &limits, &new).await?;
-    let sealed = if new.token.is_empty() {
-        old.token
-    } else {
-        seal(me.org_id, new.token.clone())?
-    };
+    let sealed = seal(me.org_id, &old.token, &new.token, typed_key(&body)?)?;
     let done = sqlx::query(
         "UPDATE git_sync SET url = $3, token = $4, path = $5, folder = $6, interval_minutes = $7, branch = $8,
              name = $9, spec = $10, generation = generation + 1,
@@ -418,10 +452,11 @@ async fn test(
     let tried = async {
         let new = reading(&body["spec"], typed_token(&body))?;
         let branch = check(&pool, &me, &limits, &new).await?;
-        let token = match (new.token.is_empty(), find(&pool, &me, &name).await) {
-            (true, Ok((_, old))) => old.token,
-            _ => seal(me.org_id, new.token.clone())?,
-        };
+        let kept = find(&pool, &me, &name)
+            .await
+            .map(|(_, old)| old.token)
+            .unwrap_or_default();
+        let token = seal(me.org_id, &kept, &new.token, typed_key(&body)?)?;
         let sync = Repository {
             id: 0,
             org_id: me.org_id,

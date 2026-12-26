@@ -11,6 +11,7 @@ pub(crate) mod connections;
 mod hosts;
 mod jobs;
 mod provisioning;
+mod sign;
 mod smart;
 mod tree;
 
@@ -148,6 +149,7 @@ async fn login(pool: &PgPool, sync: &Repository) -> Result<(String, String), Str
     let mut user = setting(pool, sync, "tokenUser").await?;
     if user.is_empty() {
         user = match sync.kind.as_str() {
+            "github" => "x-access-token".into(),
             "gitlab" => "oauth2".into(),
             "bitbucket" => "x-token-auth".into(),
             _ => String::new(),
@@ -159,7 +161,7 @@ async fn login(pool: &PgPool, sync: &Repository) -> Result<(String, String), Str
         format!("{user}:{token}")
     };
     let mut url = sync.url.trim_end_matches('/').to_owned();
-    if hosted(&sync.kind) && !url.ends_with(".git") {
+    if (hosted(&sync.kind) || sync.kind == "github") && !url.ends_with(".git") {
         url.push_str(".git");
     }
     Ok((url, token))
@@ -226,6 +228,9 @@ pub struct New {
     /// For `github`, empty means `main`.
     pub branch: String,
 }
+
+/// The secret beside the token that signs commits.
+const SIGNING_KEY: &str = "signingKey";
 
 const COLUMNS: &str = "id, org_id, url, token, path, folder, interval_minutes,
     to_char(last_run AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI \"UTC\"') AS last_run, last_result,
@@ -494,7 +499,9 @@ async fn put_file(
     }
     let author = author(pool, sync.id).await?;
     let author = author.as_ref().map(|(name, email)| (name.as_str(), email.as_str()));
-    if is_smart(&sync.kind, &sync.url) {
+    let signer = signer(pool, sync).await.map_err(refused)?;
+    // GitHub's file API cannot sign with a key of ours, so a signed commit goes over git itself.
+    if is_smart(&sync.kind, &sync.url) || signer.is_some() {
         let (url, token) = login(pool, sync).await.map_err(refused)?;
         let remote = smart::Remote {
             url: &url,
@@ -505,12 +512,15 @@ async fn put_file(
             content,
             message,
             author,
+            signer: signer
+                .as_ref()
+                .map(|(key, name, email)| (key, name.as_str(), email.as_str())),
             base: &sync.branch,
             branch,
         };
         // Plain git has no pull requests, a named branch is only pushed.
         smart::push(remote, commit).await.map_err(refused)?;
-        return match branch.filter(|branch| hosted(&sync.kind) && *branch != sync.branch) {
+        return match branch.filter(|branch| sync.kind != "git" && *branch != sync.branch) {
             Some(head) => open_request(pool, sync, head, message).await.map_err(refused),
             None => Ok(None),
         };
@@ -527,8 +537,37 @@ async fn put_file(
     hosts::put(&sync.url, &token, change).await.map_err(refused)
 }
 
-/// Offers a branch of a GitLab or Bitbucket repository for merging.
+/// The key a repository signs its commits with, and whose it is.
+async fn signer(pool: &PgPool, sync: &Repository) -> Result<Option<(sign::Key, String, String)>, String> {
+    let (method, name, email): (Option<String>, Option<String>, Option<String>) = sqlx::query_as(
+        "SELECT spec->'commit'->>'signingMethod', spec->'commit'->>'signerName', spec->'commit'->>'signerEmail'
+         FROM git_sync WHERE id = $1",
+    )
+    .bind(sync.id)
+    .fetch_one(pool)
+    .await
+    .map_err(|_| "The database did not answer")?;
+    if method.is_none_or(|method| method.is_empty()) {
+        return Ok(None);
+    }
+    let secrets = Key::from_env()
+        .open(&owner(sync.org_id), &sync.token)
+        .map_err(|_| "The stored key cannot be read")?;
+    let key = sign::Key::read(secrets.get(SIGNING_KEY).map_or("", String::as_str))?;
+    // These would end the line of a commit early.
+    let plain = |text: Option<String>, otherwise: &str| {
+        let text = text.unwrap_or_default().replace(['<', '>', '\n', '\r', '\0'], "");
+        if text.is_empty() { otherwise.to_owned() } else { text }
+    };
+    Ok(Some((key, plain(name, "Zenith"), plain(email, "zenith@localhost"))))
+}
+
+/// Offers a branch of a hosted repository for merging.
 async fn open_request(pool: &PgPool, sync: &Repository, head: &str, title: &str) -> Result<Option<String>, String> {
+    if sync.kind == "github" {
+        let token = token(pool, sync).await?;
+        return hosts::pull_request(&sync.url, &token, head, &sync.branch, title).await;
+    }
     let request = hosts::Request {
         address: &sync.url,
         token: &token(pool, sync).await?,
@@ -1402,6 +1441,70 @@ mod tests {
             assert_eq!(written["pullRequest"], request);
             git(&bare, &["rev-parse", "--verify", &format!("offer/{kind}")]);
         }
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[sqlx::test]
+    async fn a_commit_signed_with_an_ssh_key_is_verified_by_git(pool: PgPool) {
+        use crate::tests::call;
+        let root = std::env::temp_dir().join(format!("zenith-signed-{}", std::process::id()));
+        let (bare, work) = (root.join("team.git"), root.join("work"));
+        std::fs::create_dir_all(&work).unwrap();
+        let run = |program: &str, at: &std::path::Path, args: &[&str]| {
+            let done = std::process::Command::new(program)
+                .args(args)
+                .current_dir(at)
+                .output()
+                .unwrap();
+            assert!(
+                done.status.success(),
+                "{args:?}: {}",
+                String::from_utf8_lossy(&done.stderr)
+            );
+        };
+        run("git", &root, &["init", "--bare", "-b", "main", "team.git"]);
+        run("git", &work, &["init", "-b", "main"]);
+        std::fs::write(work.join("one.json"), r#"{"uid":"one","title":"one"}"#).unwrap();
+        run("git", &work, &["add", "-A"]);
+        run(
+            "git",
+            &work,
+            &["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-m", "boards"],
+        );
+        run("git", &work, &["push", bare.to_str().unwrap(), "main"]);
+        run(
+            "ssh-keygen",
+            &root,
+            &["-t", "ed25519", "-N", "", "-C", "test", "-f", "key"],
+        );
+        let key = std::fs::read_to_string(root.join("key")).unwrap();
+        let public = std::fs::read_to_string(root.join("key.pub")).unwrap();
+        std::fs::write(root.join("allowed"), format!("bot@example.com {public}")).unwrap();
+
+        let url = git_host(bare.clone()).await;
+        let base = "/apis/provisioning.grafana.app/v0alpha1/namespaces/default/repositories";
+        let new = json!({
+            "metadata": { "name": "signed" },
+            "spec": { "title": "Signed", "type": "git", "git": { "url": url, "branch": "main" },
+                      "workflows": ["write"], "sync": { "enabled": false, "target": "folderless" },
+                      "commit": { "signingMethod": "ssh", "signerName": "Bot", "signerEmail": "bot@example.com" } },
+            "secure": { "commitSigningKey": { "create": key } },
+        });
+        let (status, made) = call(&pool, "POST", base, Some("superadmin"), Some(new)).await;
+        assert_eq!(status, 200, "{made}");
+        assert!(made["secure"]["commitSigningKey"].is_object(), "{made}");
+        assert!(!made.to_string().contains("PRIVATE KEY"), "{made}");
+        let save = json!({ "uid": "one", "title": "Signed" });
+        let file = format!("{base}/signed/files/one.json");
+        let (status, saved) = call(&pool, "PUT", &file, Some("superadmin"), Some(save)).await;
+        assert_eq!(status, 200, "{saved}");
+
+        let allowed = format!("gpg.ssh.allowedSignersFile={}", root.join("allowed").display());
+        run(
+            "git",
+            &bare,
+            &["-c", "gpg.format=ssh", "-c", &allowed, "verify-commit", "main"],
+        );
         std::fs::remove_dir_all(root).unwrap();
     }
 

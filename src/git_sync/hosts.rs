@@ -200,7 +200,11 @@ pub(super) async fn put(address: &str, token: &str, change: Change<'_>) -> Resul
     let Some(branch) = branch else {
         return Ok(None);
     };
-    let request = json!({ "title": change.message, "head": branch, "base": change.base });
+    open_pull(&api, branch, change.base, change.message).await
+}
+
+async fn open_pull(api: &Api, branch: &str, base: &str, title: &str) -> Result<Option<String>, String> {
+    let request = json!({ "title": title, "head": branch, "base": base });
     let opened = api.send(Method::POST, "pulls", Some(request)).await?;
     // The branch has its pull request already.
     if opened.status().as_u16() == 422 {
@@ -211,6 +215,17 @@ pub(super) async fn put(address: &str, token: &str, change: Change<'_>) -> Resul
     }
     let opened: Value = opened.json().await.map_err(|_| "The repository host sent no JSON")?;
     Ok(opened["html_url"].as_str().map(str::to_owned))
+}
+
+/// A pull request for a branch that was pushed over git itself.
+pub(super) async fn pull_request(
+    address: &str,
+    token: &str,
+    head: &str,
+    base: &str,
+    title: &str,
+) -> Result<Option<String>, String> {
+    open_pull(&Api::open(address, token).await?, head, base, title).await
 }
 
 /// A branch offered for merging on GitLab or Bitbucket.

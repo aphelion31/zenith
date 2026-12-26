@@ -14,7 +14,7 @@ setup	Connect a generic Git repository over smart HTTP	done	src/git_sync/smart.r
 setup	Connect using a GitHub App installation	done	src/git_sync/provisioning/tests.rs::a_github_app_connection_lists_its_repositories.
 setup	Connect GitLab with provider-specific merge request integration	done	test git_sync::tests::gitlab_and_bitbucket_open_their_own_requests; upstream wizard over /apis
 setup	Connect Bitbucket with provider-specific pull request integration	done	test git_sync::tests::gitlab_and_bitbucket_open_their_own_requests; upstream wizard over /apis; Bitbucket Cloud only
-setup	Sign Git commits	todo	src/git_sync/smart.rs::push writes an unsigned commit without a signature; src/git_sync/hosts.rs::put delegates commits to GitHub.
+setup	Sign Git commits	done	test git_sync::tests::a_commit_signed_with_an_ssh_key_is_verified_by_git; upstream commit signing fields; SSH ed25519 keys only, no GPG or S/MIME
 setup	Choose the Git commit author	done	spec.commit author name and email; the plain git test in src/git_sync.rs.
 setup	Select a repository-level read-only, direct or pull request write mode	done	spec.workflows, enforced by src/git_sync/provisioning/files.rs; a_repository_is_added_pulled_and_removed.
 sync	Pull dashboard files on demand	done	src/git_sync.rs::sync_now; test ui::git_sync::tests::a_repository_is_read_and_read_again_without_new_versions
