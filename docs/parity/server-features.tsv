@@ -60,8 +60,8 @@ live	Reject a WebSocket from another origin	done	src/live.rs::connect; test live
 security	Send a webhook when a service token is exposed	todo	src/access/tokens.rs::revoke handles manual revocation, but there is no leak-detection webhook.
 security	Use a HashiCorp Vault key to encrypt database credentials	done	src/data/wrapping.rs, test data::wrapping::tests::every_provider_opens_what_it_sealed (HTTP stubs only, not tried against the service); zenith rotate-data-key
 security	Rotate an encrypted data key without replacing the root key	done	src/data/wrapping.rs, test data::wrapping::tests::every_provider_opens_what_it_sealed (HTTP stubs only, not tried against the service); zenith rotate-data-key
-admin	View the server version from the command line	todo	src/platform.rs::USAGE lists serve, migrate, create-org, set-role and rotate-key; it has no version command.
-admin	List installed plugins from the command line	todo	src/platform.rs::command handles organization commands, and src/main.rs links built-in modules without a plugin registry.
+admin	View the server version from the command line	done	src/main.rs `zenith version`, src/platform.rs::version
+admin	List installed plugins from the command line	done	src/main.rs `zenith plugins`; test boot::tests::the_command_line_lists_a_plugin_to_a_line. All are built in, none is installed or removed.
 provision	Reload provisioned data sources without restarting	done	src/provision.rs::reload_datasources; test provision::tests::data_sources_are_applied_once_updated_on_change_and_never_removed
 provision	Reload provisioned dashboards without restarting	done	src/provision.rs::reload_dashboards; test provision::tests::dashboards_are_loaded_into_their_folder
 provision	Preserve manually created resources during provisioning	done	src/provision.rs::data_source; test provision::tests::an_object_made_by_hand_is_left_alone

@@ -10,7 +10,7 @@ use sqlx::PgPool;
 
 use crate::{AppState, access, error::Error, orgs, session::Session};
 
-pub const USAGE: &str = "usage: zenith [serve | migrate | create-org <name> | set-role <email> <Viewer|Editor|Admin> [org-id] | rotate-key | rotate-data-key]";
+pub const USAGE: &str = "usage: zenith [serve | version | plugins | migrate | create-org <name> | set-role <email> <Viewer|Editor|Admin> [org-id] | rotate-key | rotate-data-key]";
 
 type Check = fn(&str) -> bool;
 
@@ -734,6 +734,14 @@ pub async fn store(pool: &PgPool, settings: &Settings) -> sqlx::Result<()> {
 }
 
 /// Runs one administration command and returns what to print.
+/// The line `zenith version` prints.
+pub fn version() -> String {
+    let commit = std::env::var("ZENITH_COMMIT").unwrap_or_default();
+    format!("zenith {} {commit}", env!("CARGO_PKG_VERSION"))
+        .trim_end()
+        .to_owned()
+}
+
 pub async fn command(pool: &PgPool, args: &[&str]) -> anyhow::Result<String> {
     match args {
         ["create-org", name] => {
