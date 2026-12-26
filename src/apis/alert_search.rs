@@ -49,10 +49,10 @@ async fn search(
     {
         return Err(BAD);
     }
-    if let Some(sort) = obj.get("sort") {
-        if sort != &json!([{ "field": "title", "direction": "asc" }]) {
-            return Err(BAD);
-        }
+    if let Some(sort) = obj.get("sort")
+        && sort != &json!([{ "field": "title", "direction": "asc" }])
+    {
+        return Err(BAD);
     }
     let size = match obj.get("limit") {
         None => 100,
@@ -161,10 +161,10 @@ async fn search(
             }
             data["lastError"] = state["lastError"].clone();
         }
-        if let Some(where_) = obj.get("where") {
-            if !matches_where(where_, &data, 0)? {
-                continue;
-            }
+        if let Some(where_) = obj.get("where")
+            && !matches_where(where_, &data, 0)?
+        {
+            continue;
         }
         let selected = match fields {
             Some(fields) => fields
@@ -228,7 +228,8 @@ fn matches_where(node: &Value, data: &Value, depth: usize) -> Result<bool, Error
             return Err(BAD);
         }
         let pattern = regex.get("pattern").and_then(Value::as_str).ok_or(BAD)?;
-        let compiled = regex::RegexBuilder::new(pattern)
+        let (key, pattern) = pattern.split_once('=').filter(|(key, _)| !key.is_empty()).ok_or(BAD)?;
+        let compiled = regex::RegexBuilder::new(&format!("^(?:{pattern})$"))
             .size_limit(1 << 20)
             .build()
             .map_err(|_| BAD)?;
@@ -237,12 +238,14 @@ fn matches_where(node: &Value, data: &Value, depth: usize) -> Result<bool, Error
             .map(|v| v.as_bool().ok_or(BAD))
             .transpose()?
             .unwrap_or(false);
-        let hit = data["labels"]
+        let value = data["labels"]
             .as_array()
             .into_iter()
             .flatten()
             .filter_map(Value::as_str)
-            .any(|label| compiled.is_match(label));
+            .find_map(|label| label.strip_prefix(key).and_then(|tail| tail.strip_prefix('=')))
+            .unwrap_or("");
+        let hit = compiled.is_match(value);
         return Ok(hit != negate);
     }
     if let Some(filter) = object.get("filter") {
@@ -294,6 +297,16 @@ fn matches_where(node: &Value, data: &Value, depth: usize) -> Result<bool, Error
 mod tests {
     use super::*;
     use crate::tests::call;
+
+    #[test]
+    fn label_regex_matches_complete_values_and_missing_labels() {
+        let data = json!({"labels":["team", "team=ops"]});
+        let node = |pattern: &str, negate| json!({"regex":{"field":"labels", "pattern":pattern, "negate":negate}});
+        assert!(matches_where(&node("team=ops", false), &data, 0).unwrap());
+        assert!(!matches_where(&node("team=op", false), &data, 0).unwrap());
+        assert!(matches_where(&node("missing=.*", false), &data, 0).unwrap());
+        assert!(!matches_where(&node("missing=.*", true), &data, 0).unwrap());
+    }
 
     #[sqlx::test]
     async fn search_filters_pages_and_respects_folder_access(pool: PgPool) {
