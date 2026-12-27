@@ -960,7 +960,7 @@ fn samples(data: &Value, legend: &str) -> Vec<Frame> {
         let mut value = Field::new("Value", Values::Number(values));
         value.labels = labels;
         let mut frame = Frame::new(name, vec![Field::new("Time", Values::Time(times)), value]);
-        frame.instant_vector = data["resultType"] == "vector";
+        frame.instant_vector = matches!(data["resultType"].as_str(), Some("vector" | "scalar"));
         frame
     };
     let result = &data["result"];

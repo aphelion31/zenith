@@ -59,7 +59,7 @@ pub struct Frame {
     pub notice: Option<String>,
     /// The rows are exemplars, single observations drawn as points over a chart.
     pub exemplar: bool,
-    /// Instant metric vector, interpreted as a number by server-side expressions.
+    /// Instant metric vector or scalar, interpreted as a number by server-side expressions.
     pub instant_vector: bool,
     /// The rows are log lines in the shape the logs view reads.
     pub logs: bool,
