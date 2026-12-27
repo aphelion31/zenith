@@ -19,12 +19,7 @@ use super::{
     state::{Policy, Reading},
     templates,
 };
-use crate::{
-    AppState, access,
-    dashboards::permissions::{self, EDIT, VIEW},
-    error::Error,
-    session::Session,
-};
+use crate::{AppState, access, dashboards::permissions, error::Error, session::Session};
 
 const MAX_TITLE_CHARS: usize = 190;
 const NOT_FOUND: Error = Error::new(StatusCode::NOT_FOUND, "Alert rule not found");
@@ -341,7 +336,7 @@ pub fn from_row(org_id: i64, (uid, spec): Row) -> Rule {
 pub async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Vec<Rule>>, Error> {
     let rows: Vec<Row> = sqlx::query_as(
         "SELECT r.uid, r.spec FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
-         WHERE r.org_id = $1 AND access_level(NULL, f.id, $2, $3) > 0
+         WHERE r.org_id = $1 AND may_rules(f.id, $2, $3, 'alert.rules:read')
          ORDER BY r.folder_uid, r.rule_group, r.position, r.title",
     )
     .bind(me.org_id)
@@ -352,30 +347,70 @@ pub async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Vec<Ru
     Ok(Json(rows.into_iter().map(|row| from_row(me.org_id, row)).collect()))
 }
 
+/// What is asked of the rules of a folder. A group is replaced by creating, writing and deleting.
+#[derive(Clone, Copy)]
+pub enum Verb {
+    Read,
+    Create,
+    Write,
+    Delete,
+    Replace,
+}
+
+impl Verb {
+    fn actions(self) -> &'static [&'static str] {
+        match self {
+            Self::Read => &["alert.rules:read"],
+            Self::Create => &["alert.rules:create"],
+            Self::Write => &["alert.rules:write"],
+            Self::Delete => &["alert.rules:delete"],
+            Self::Replace => &["alert.rules:create", "alert.rules:write", "alert.rules:delete"],
+        }
+    }
+}
+
 /// A rule follows the permissions of its folder: hidden with it, changed by those who may edit there.
-async fn require(pool: &PgPool, me: &Session, uid: &str, min: i32) -> Result<(), Error> {
-    let level: Option<i32> = sqlx::query_scalar(
-        "SELECT access_level(NULL, f.id, $3, $4)
-         FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
-         WHERE r.org_id = $1 AND r.uid = $2",
+async fn require(pool: &PgPool, me: &Session, uid: &str, verb: Verb) -> Result<(), Error> {
+    let folder: Option<String> = sqlx::query_scalar("SELECT folder_uid FROM alert_rule WHERE org_id = $1 AND uid = $2")
+        .bind(me.org_id)
+        .bind(uid)
+        .fetch_optional(pool)
+        .await?;
+    match folder {
+        Some(folder) => require_folder(pool, me, &folder, verb).await,
+        None => Err(NOT_FOUND),
+    }
+    .map_err(|error| match error.status() {
+        StatusCode::NOT_FOUND => NOT_FOUND,
+        _ => error,
+    })
+}
+
+/// The same for all rules of a folder. A custom role can give an action on a folder to someone the
+/// folder itself does not let edit, and what the org took from a basic role is not theirs by it.
+pub async fn require_folder(pool: &PgPool, me: &Session, uid: &str, verb: Verb) -> Result<(), Error> {
+    let found: Option<(i32, bool)> = sqlx::query_as(
+        "SELECT access_level(NULL, f.id, $3, $4),
+             (SELECT bool_and(may_rules(f.id, $3, $4, a)) FROM unnest($5::text[]) a)
+         FROM folder f WHERE f.org_id = $1 AND f.uid = $2",
     )
     .bind(me.org_id)
     .bind(uid)
     .bind(me.account_id)
     .bind(&me.org_role)
+    .bind(verb.actions())
     .fetch_optional(pool)
     .await?;
-    permissions::need(level.unwrap_or(0), min, "Alert rule not found")
-}
-
-/// The same for all rules of a folder.
-pub async fn require_folder(pool: &PgPool, me: &Session, uid: &str, min: i32) -> Result<(), Error> {
-    permissions::folder(&mut *pool.acquire().await?, me, uid, min).await?;
-    Ok(())
+    match found {
+        Some((_, true)) => Ok(()),
+        // Someone who cannot see the folder is not told it exists.
+        Some((level, false)) if level > 0 => permissions::need(level, i32::MAX, "Folder not found"),
+        _ => Err(Error::new(StatusCode::NOT_FOUND, "Folder not found")),
+    }
 }
 
 pub async fn read(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<Json<Rule>, Error> {
-    require(&pool, &me, &uid, VIEW).await?;
+    require(&pool, &me, &uid, Verb::Read).await?;
     let row: Option<Row> = sqlx::query_as("SELECT uid, spec FROM alert_rule WHERE org_id = $1 AND uid = $2")
         .bind(me.org_id)
         .bind(uid)
@@ -405,7 +440,7 @@ pub async fn create(
     Json(rule): Json<Rule>,
 ) -> Result<(StatusCode, Json<Rule>), Error> {
     rule.check()?;
-    require_folder(&pool, &me, &rule.folder_uid, EDIT).await?;
+    require_folder(&pool, &me, &rule.folder_uid, Verb::Create).await?;
     rule.admit(&pool, me.org_id).await?;
     require_savable(&pool, &me, &rule).await?;
     let mut tx = pool.begin().await?;
@@ -438,9 +473,16 @@ pub async fn update(
     Path(uid): Path<String>,
     Json(rule): Json<Rule>,
 ) -> Result<Json<Rule>, Error> {
-    require(&pool, &me, &uid, EDIT).await?;
+    let from: Option<String> = sqlx::query_scalar("SELECT folder_uid FROM alert_rule WHERE org_id = $1 AND uid = $2")
+        .bind(me.org_id)
+        .bind(&uid)
+        .fetch_optional(&pool)
+        .await?;
+    let moves = from.is_some_and(|from| from != rule.folder_uid);
+    require(&pool, &me, &uid, if moves { Verb::Delete } else { Verb::Write }).await?;
     rule.check()?;
-    require_folder(&pool, &me, &rule.folder_uid, EDIT).await?;
+    let into = if moves { Verb::Create } else { Verb::Write };
+    require_folder(&pool, &me, &rule.folder_uid, into).await?;
     rule.admit(&pool, me.org_id).await?;
     require_savable(&pool, &me, &rule).await?;
     let mut tx = pool.begin().await?;
@@ -467,7 +509,7 @@ pub async fn update(
 
 /// Deleting a rule that is already gone succeeds, so a retry is safe.
 pub async fn remove(me: Session, State(pool): State<PgPool>, Path(uid): Path<String>) -> Result<StatusCode, Error> {
-    match require(&pool, &me, &uid, EDIT).await {
+    match require(&pool, &me, &uid, Verb::Delete).await {
         Err(error) if error.status() == StatusCode::NOT_FOUND => return Ok(StatusCode::NO_CONTENT),
         allowed => allowed?,
     }

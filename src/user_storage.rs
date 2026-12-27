@@ -78,8 +78,14 @@ pub(crate) async fn create(
     data: &BTreeMap<String, String>,
 ) -> Result<i64, Error> {
     validate(service, data)?;
+    let mut transaction = pool.begin().await?;
+    sqlx::query("SELECT id FROM account WHERE id = $1 FOR UPDATE")
+        .bind(me.account_id)
+        .execute(&mut *transaction)
+        .await?;
     let done: Option<i64> = sqlx::query_scalar("INSERT INTO user_storage (org_id, account_id, service, data) SELECT $1, $2, $3, $4 WHERE (SELECT count(*) FROM user_storage WHERE org_id = $1 AND account_id = $2) < $5 ON CONFLICT DO NOTHING RETURNING revision")
-        .bind(me.org_id).bind(me.account_id).bind(service).bind(Stored(data)).bind(SERVICES).fetch_optional(pool).await?;
+        .bind(me.org_id).bind(me.account_id).bind(service).bind(Stored(data)).bind(SERVICES).fetch_optional(&mut *transaction).await?;
+    transaction.commit().await?;
     done.ok_or(Error::new(
         StatusCode::CONFLICT,
         "It exists already or the service limit was reached",
@@ -110,6 +116,11 @@ pub(crate) async fn compare_and_swap(
 
 async fn store(pool: &PgPool, me: &Session, service: &str, kept: Kept) -> Result<Json<Kept>, Error> {
     validate(service, &kept.data)?;
+    let mut transaction = pool.begin().await?;
+    sqlx::query("SELECT id FROM account WHERE id = $1 FOR UPDATE")
+        .bind(me.account_id)
+        .execute(&mut *transaction)
+        .await?;
     let done = sqlx::query(
         "INSERT INTO user_storage (org_id, account_id, service, data)
          SELECT $1, $2, $3, $4
@@ -121,8 +132,9 @@ async fn store(pool: &PgPool, me: &Session, service: &str, kept: Kept) -> Result
     .bind(service)
     .bind(Stored(&kept.data))
     .bind(SERVICES)
-    .execute(pool)
+    .execute(&mut *transaction)
     .await?;
+    transaction.commit().await?;
     match done.rows_affected() {
         0 => Err(Error::new(
             StatusCode::BAD_REQUEST,
@@ -177,6 +189,37 @@ mod tests {
     use sqlx::PgPool;
 
     use crate::tests::call;
+
+    #[sqlx::test]
+    async fn concurrent_new_services_respect_the_quota(pool: PgPool) {
+        call(&pool, "GET", "/api/user", Some("user"), None).await;
+        let account: i64 = sqlx::query_scalar("SELECT id FROM account WHERE NOT is_admin LIMIT 1")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO user_storage (org_id, account_id, service, data) SELECT 1, $1, 'existing-' || n, '{}'::jsonb FROM generate_series(1, 49) n")
+            .bind(account).execute(&pool).await.unwrap();
+        let me = crate::session::Session {
+            account_id: account,
+            email: String::new(),
+            name: String::new(),
+            is_admin: false,
+            org_id: 1,
+            org_role: "Viewer".into(),
+        };
+        let data = Default::default();
+        let first = super::create(&pool, &me, "new-a", &data);
+        let second = super::store(&pool, &me, "new-b", super::Kept::default());
+        let (a, b) = tokio::join!(first, second);
+        assert_ne!(a.is_ok(), b.is_ok());
+        let count: i64 = sqlx::query_scalar("SELECT count(*) FROM user_storage WHERE org_id = $1 AND account_id = $2")
+            .bind(1_i64)
+            .bind(account)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(count, 50);
+    }
 
     #[sqlx::test]
     async fn everyone_has_their_own_storage(pool: PgPool) {

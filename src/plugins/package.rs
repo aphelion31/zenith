@@ -12,7 +12,7 @@ use sha2::{Digest as _, Sha256};
 /// The largest ZIP taken.
 pub const ARCHIVE: usize = 50 << 20;
 /// The largest single file, unpacked.
-const FILE: u64 = 20 << 20;
+pub(super) const FILE: u64 = 20 << 20;
 /// All files together, unpacked.
 const UNPACKED: u64 = 200 << 20;
 const FILES: usize = 5000;
@@ -23,8 +23,8 @@ pub struct Package {
     pub kind: String,
     /// `plugin.json`.
     pub meta: Value,
-    /// The ids of the plugins inside this one.
-    pub children: Vec<String>,
+    /// The plugins inside this one: their folder and `plugin.json`.
+    pub children: Vec<(String, Value)>,
     /// The SHA-256 of every file, by its path below the plugin's folder.
     pub hashes: BTreeMap<String, String>,
     pub manifest: Option<Vec<u8>>,
@@ -140,7 +140,9 @@ pub fn read(bytes: &[u8]) -> Result<Package, String> {
                 continue;
             }
             (_, Some(content)) if name.ends_with("/plugin.json") => {
-                children.push(kind_of(&json(&content)?)?.0);
+                let meta = json(&content)?;
+                kind_of(&meta)?;
+                children.push((name.trim_end_matches("/plugin.json").to_owned(), meta));
             }
             _ => {}
         }

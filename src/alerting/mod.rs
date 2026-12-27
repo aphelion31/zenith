@@ -15,6 +15,7 @@ pub mod export;
 pub mod external;
 pub mod frontend;
 pub mod groups;
+mod historian;
 pub mod inhibitions;
 mod loki;
 pub mod mute_timings;
@@ -109,6 +110,7 @@ pub fn router() -> Router<AppState> {
         .merge(frontend::router())
         .merge(ruler::router())
         .merge(groups::router())
+        .merge(historian::router())
         .merge(mute_timings::router())
         .merge(policies::router())
         .merge(silences::router())

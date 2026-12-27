@@ -7,6 +7,7 @@ use std::time::Duration;
 use axum::{
     Json,
     extract::{Path, State},
+    http::StatusCode,
 };
 use sha2::{Digest as _, Sha256};
 use sqlx::PgPool;
@@ -49,11 +50,13 @@ pub async fn set(pool: &PgPool, me: &Session, source: &str) -> Result<(), sqlx::
     .map(drop)
 }
 
-/// Takes away the imported policy, contact points and mute timings.
-async fn remove(
+/// Takes away the imported policy, contact points and mute timings, not the inhibition rules.
+/// `picked` are the `label=value` pairs of the imported routes. When something else still uses a
+/// contact point or mute timing of the import, nothing is changed.
+pub(super) async fn remove(
     pool: &PgPool,
     me: &Session,
-    imported: &str,
+    picked: &[(&str, &str)],
     points: &[String],
     timings: &[String],
 ) -> Result<(), Error> {
@@ -61,8 +64,22 @@ async fn remove(
     let before = tree.routes.len();
     tree.routes.retain(|route| {
         let first = route.object_matchers.first();
-        first.is_none_or(|(label, _, value)| label != LABEL || value != imported)
+        first.is_none_or(|(label, _, value)| !picked.contains(&(label.as_str(), value.as_str())))
     });
+    // All of it is checked before the first write.
+    let names: Vec<String> = sqlx::query_scalar("SELECT name FROM contact_point WHERE org_id = $1 AND uid = ANY($2)")
+        .bind(me.org_id)
+        .bind(points)
+        .fetch_all(pool)
+        .await?;
+    let remaining = serde_json::to_value(&tree)
+        .map_err(|_| Error::new(StatusCode::INTERNAL_SERVER_ERROR, "The policy tree cannot be written"))?;
+    for name in &names {
+        contact_points::keep_routed_without(pool, me.org_id, points, name, Some(&remaining)).await?;
+    }
+    for name in timings {
+        mute_timings::keep_used(pool, me.org_id, name, &tree).await?;
+    }
     if tree.routes.len() != before {
         let _ = policies::save(me.clone(), State(pool.clone()), Json(tree)).await?;
     }
@@ -103,11 +120,18 @@ async fn sync(pool: &PgPool, me: &Session, source: &str) -> Result<(), String> {
         .first()
         .map(|state| state.id);
     let done = async {
-        remove(pool, me, &imported, &points, &timings).await?;
+        remove(pool, me, &[(LABEL, &imported)], &points, &timings).await?;
         convert::alertmanager::import(me.clone(), pool.clone(), file, LABEL, source).await
     };
     match done.await {
-        Ok((points, timings)) => {
+        Ok((points, timings, _)) => {
+            // The import swapped the rules of this source. Those of an earlier one go only now, so
+            // that a file which cannot be imported takes none away.
+            if imported != source {
+                crate::alerting::inhibitions::replace(pool, me.org_id, &imported, &[])
+                    .await
+                    .map_err(|error| error.to_string())?;
+            }
             sqlx::query(
                 "UPDATE alertmanager_sync SET config = $2, points = $3, timings = $4, imported = $5 WHERE org_id = $1",
             )
@@ -191,7 +215,7 @@ mod tests {
     async fn the_settings_follow_the_alertmanager(pool: PgPool) {
         let file = |name: &str| {
             format!(
-                "alertmanager_config: |\n  route: {{ receiver: {name} }}\n  receivers: [{{ name: {name}, webhook_configs: [{{ url: 'http://x.test' }}] }}]\n"
+                "alertmanager_config: |\n  route: {{ receiver: {name} }}\n  inhibit_rules: [{{ source_matchers: ['a=b'], target_matchers: ['c=d'] }}]\n  receivers: [{{ name: {name}, webhook_configs: [{{ url: 'http://x.test' }}] }}]\n"
             )
         };
         let stored = Arc::new(Mutex::new(file("first")));
@@ -243,5 +267,20 @@ mod tests {
             .await
             .unwrap();
         assert!(!kept.contains("x.test"), "{kept}");
+
+        // A file that cannot be imported leaves everything as it was, the inhibition rules too.
+        *stored.lock().unwrap() = "alertmanager_config: |\n  nonsense: 1\n".to_owned();
+        sqlx::query("UPDATE alertmanager_sync SET synced_at = NULL")
+            .execute(&pool)
+            .await
+            .unwrap();
+        tick(&pool).await.unwrap();
+        assert_ne!(read(&pool, org_id).await.unwrap().unwrap().1, "");
+        assert_eq!(names().await, ["second"]);
+        let rules: i64 = sqlx::query_scalar("SELECT count(*) FROM inhibition_rule")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(rules, 1);
     }
 }

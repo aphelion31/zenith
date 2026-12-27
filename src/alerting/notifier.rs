@@ -91,7 +91,7 @@ pub async fn active(pool: &PgPool, viewer: Option<&Session>) -> Result<BTreeMap<
          JOIN alert_rule r ON r.org_id = i.org_id AND r.uid = i.rule_uid
          JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
          WHERE i.state ->> 'state' IN ('Firing', 'Recovering')
-         AND ($1::bigint IS NULL OR (r.org_id = $1 AND access_level(NULL, f.id, $2, $3) > 0))",
+         AND ($1::bigint IS NULL OR (r.org_id = $1 AND may_rules(f.id, $2, $3, 'alert.rules:read')))",
     )
     .bind(viewer.map(|me| me.org_id))
     .bind(viewer.map(|me| me.account_id))
@@ -490,6 +490,7 @@ where
         return Ok(());
     }
     let receiver = note.receiver.clone();
+    let started = std::time::Instant::now();
     let outcome = tokio::time::timeout(
         TIMEOUT,
         deliver(stored.org_id, stored.integration.clone(), note.clone()),
@@ -498,7 +499,23 @@ where
     .unwrap_or_else(|_| Err("The contact point did not answer in time".into()));
     let error = outcome.as_ref().err().map_or("", String::as_str);
     // The message is out by now: failing here would send it again.
-    if let Err(problem) = deliveries::record(pool, stored.org_id, &stored.integration, &note, now, error).await {
+    let duration_ns = i64::try_from(started.elapsed().as_nanos()).unwrap_or(i64::MAX);
+    let finished = now + chrono::TimeDelta::nanoseconds(duration_ns);
+    if let Err(problem) = deliveries::record(
+        pool,
+        stored.org_id,
+        &stored.integration,
+        &note,
+        finished,
+        error,
+        deliveries::Attempt {
+            group_key: &stored.key,
+            duration_ns,
+            retry: stored.attempts > 0,
+        },
+    )
+    .await
+    {
         tracing::warn!(error = %problem, "notification history was not stored");
     }
     if let Err(problem) = deliveries::push(pool, stored.org_id, &stored.integration, &note, now, error).await {
@@ -705,7 +722,24 @@ mod tests {
         };
         let one = |status: &str, error: &str| ("ops".to_owned(), status.to_owned(), error.to_owned());
         assert_eq!(kept().await, [one("firing", "down"), one("firing", "")]);
+        let labels: Option<serde_json::Value> =
+            sqlx::query_scalar("SELECT group_labels FROM notification_history ORDER BY at LIMIT 1")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert!(labels.unwrap().is_object());
 
+        type Metadata = (Option<String>, Option<i64>, Option<bool>, Option<i64>, Option<String>);
+        let metadata: Metadata =
+            sqlx::query_as("SELECT group_key, duration_ns, retry, integration_index, integration_kind FROM notification_history ORDER BY at LIMIT 1")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert!(metadata.0.is_some());
+        assert!(metadata.1.is_some_and(|n| n >= 0));
+        assert_eq!(metadata.2, Some(false));
+        assert_eq!(metadata.3, Some(0));
+        assert_eq!(metadata.4.as_deref(), Some("webhook"));
         let history = "/api/v1/notifications/history";
         let (status, all) = call(&pool, "GET", history, ADMIN, None).await;
         assert_eq!((status, all.as_array().map(Vec::len)), (200, Some(2)), "{all}");

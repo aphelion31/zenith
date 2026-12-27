@@ -25,6 +25,7 @@ pub(crate) mod matchers;
 mod parca;
 pub(crate) mod places;
 mod proxy;
+pub(crate) use proxy::escapes;
 mod pyroscope;
 pub mod query;
 pub(crate) mod reducers;

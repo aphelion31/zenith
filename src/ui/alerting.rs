@@ -40,7 +40,6 @@ use super::{Base, Shell, chart::clock, dashboards::encode, open, page, problem};
 use crate::{
     AppState,
     alerting::{rules, status},
-    dashboards::permissions::EDIT,
     error::Error,
     session::Session,
 };
@@ -194,7 +193,9 @@ async fn groups(pool: &PgPool, me: &Session, uid: Option<&str>) -> Result<Vec<Va
 }
 
 async fn may_edit(pool: &PgPool, me: &Session, folder: &str) -> bool {
-    rules::require_folder(pool, me, folder, EDIT).await.is_ok()
+    rules::require_folder(pool, me, folder, rules::Verb::Write)
+        .await
+        .is_ok()
 }
 
 // ---- list

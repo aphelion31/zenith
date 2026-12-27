@@ -179,6 +179,18 @@ impl Viewer {
         .flatten()
     }
 
+    /// Whether the org took the action from the role. An error counts as taken.
+    async fn lost(&self, role: &str, action: &str) -> bool {
+        sqlx::query_scalar("SELECT role_removed($1, $2, $3, ARRAY[$4])")
+            .bind(self.org_id)
+            .bind(role)
+            .bind(self.account_id)
+            .bind(action)
+            .fetch_one(&self.pool)
+            .await
+            .unwrap_or(true)
+    }
+
     /// Whether the channel may be read now. A dashboard follows its folder permissions.
     async fn may_read(&self, role: &str, channel: &str, deleted: bool) -> bool {
         match channel.split_once('/') {
@@ -622,7 +634,8 @@ async fn push_socket(
                     _ => continue,
                 };
                 // The right to write is asked again, a socket outlives a role or a token.
-                if !matches!(viewer.role().await.as_deref(), Some("Editor" | "Admin")) {
+                let role = viewer.role().await;
+                if !matches!(role.as_deref(), Some(role @ ("Editor" | "Admin")) if !viewer.lost(role, "live:push").await) {
                     break;
                 }
                 hub.publish_body(viewer.org_id, &stream, wide, body);

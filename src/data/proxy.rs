@@ -35,7 +35,7 @@ pub fn router() -> Router<AppState> {
 }
 
 /// A path that climbs out of the configured base URL, however it is spelled.
-fn escapes(path: &str) -> bool {
+pub(crate) fn escapes(path: &str) -> bool {
     let decoded = path
         .to_ascii_lowercase()
         .replace("%2e", ".")
@@ -165,6 +165,17 @@ async fn handle(
                 }
             },
         );
+    }
+    // An installed plugin may say where some paths go, and with which secrets.
+    if proxied
+        && let Some(routes) = crate::plugins::proxy::routes_of(&pool, &crate::plugins::policy(), &source.kind).await?
+        && let Some((route, rest)) = crate::plugins::proxy::matching(&routes, &method, raw)?
+    {
+        let held = crate::boot::actions(&pool, &me).await?;
+        crate::plugins::proxy::permit(route, &me.org_role, &|action| held.contains_key(action))?;
+        let data = source.json_data.clone();
+        let values = crate::plugins::proxy::values(source.url.clone(), data, secrets);
+        return crate::plugins::proxy::through(route, rest, uri.query(), &values, method, &headers, body).await;
     }
     // Only resources are kept: the proxy passes on whatever a client asks for.
     let resource = method == Method::GET && !proxied;

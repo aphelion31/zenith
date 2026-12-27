@@ -21,7 +21,7 @@ use crate::{
         contact_points, evaluator, export, groups as rule_groups,
         rules::{self, Rule, seconds},
     },
-    dashboards::{permissions::EDIT, search},
+    dashboards::search,
     error::Error,
     session::Session,
     ui::{
@@ -860,7 +860,7 @@ async fn desk(base: &Base, pool: &PgPool, me: Result<Session, Error>, uid: Optio
             let Json(rule) = rules::read(me.clone(), State(pool.clone()), Path(uid))
                 .await
                 .map_err(fail)?;
-            rules::require_folder(pool, &me, &rule.folder_uid, EDIT)
+            rules::require_folder(pool, &me, &rule.folder_uid, rules::Verb::Write)
                 .await
                 .map_err(fail)?;
             Some(rule)
@@ -1231,7 +1231,7 @@ async fn submit(
     if let Some("preview" | "backtest") = action {
         // Running queries needs the same rights as saving them.
         let allowed = async {
-            rules::require_folder(&pool, &desk.me, &rule.folder_uid, EDIT).await?;
+            rules::require_folder(&pool, &desk.me, &rule.folder_uid, rules::Verb::Write).await?;
             rules::require_sources(&pool, &desk.me, &rule).await
         };
         if let Err(error) = allowed.await {

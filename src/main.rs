@@ -256,6 +256,7 @@ async fn main() -> anyhow::Result<()> {
         provision::Kind::Dashboards,
         provision::Kind::AccessControl,
         provision::Kind::Alerting,
+        provision::Kind::Plugins,
     ] {
         for problem in provision::run(&pool, &secret, kind).await {
             tracing::warn!(%problem, "provisioning");
