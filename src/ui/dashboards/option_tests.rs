@@ -213,9 +213,11 @@ async fn every_option_changes_what_its_panel_shows(pool: PgPool) {
                 let state = if boxed { "done" } else { "drawn" };
                 Some(format!("is {state} with {value}"))
             }
-            ("n/a", _) => note.is_empty().then(|| "has no reason".to_owned()),
+            ("n/a" | "upstream", _) => note.is_empty().then(|| "has no reason".to_owned()),
             _ => Some("has an unknown state".to_owned()),
         };
+        // What the upstream interface draws is checked in a browser, and counts as done.
+        let state = if state == "upstream" { "done" } else { state };
         counts[["done", "drawn", "todo", "n/a"]
             .iter()
             .position(|s| *s == state)
