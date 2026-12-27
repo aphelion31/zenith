@@ -19,7 +19,7 @@ create	move and resize a panel	done
 create	copy a panel to the same or another dashboard	todo	
 create	group, move and remove several panels at once	todo	
 create	take back and redo changes	todo	versions can be restored, single changes cannot
-create	contents list to jump to a panel	todo	
+create	contents list to jump to a panel	done	tests: tests/ui-compare/flows.mjs 'jump to a panel from the content outline'
 create	variables and filters of one row or tab	todo	
 links	links of a dashboard, to addresses and by tag	done	
 links	links of a panel	done	

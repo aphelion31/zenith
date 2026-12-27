@@ -15,6 +15,12 @@ const routes = [
 ];
 const servers = ['http://127.0.0.1:3001', 'http://127.0.0.1:3300'];
 const captureTime = new Date();
+// Elements Zenith leaves out on purpose. They are hidden on both sides, so the rest of the page is
+// still compared to the pixel.
+const exceptions = [
+  // The upstream feedback form is not a Zenith support channel (src/boot.rs).
+  'button[aria-label="Give feedback on the new dashboard editing experience"]',
+];
 const output = 'ui-comparison';
 await mkdir(output, { recursive: true });
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -91,6 +97,7 @@ try {
               await page.goto(route, { waitUntil: 'domcontentloaded', timeout: 30000 });
               await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
               await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important} svg *{animation:none!important;transition:none!important}' });
+              await page.addStyleTag({ content: `${exceptions.join(',')}{display:none!important}` });
               await page.evaluate(() => {
                 document.querySelectorAll('svg').forEach((svg) => svg.pauseAnimations());
               });
@@ -144,9 +151,12 @@ try {
           const onlyZenith = [...candidateText].filter((line) => !referenceText.has(line));
           const normal = (entry) => entry.replaceAll(servers[0], '').replaceAll(servers[1], '');
           const referenceRequests = new Set(observations[0].requests.map(normal));
-          const referenceErrors = new Set(observations[0].errors.map(normal));
+          // The two builds name and pack their chunks differently, so only the message of an error
+          // is compared, not its stack.
+          const message = (entry) => normal(entry).split('\n')[0];
+          const referenceErrors = new Set(observations[0].errors.map(message));
           const zenithRequests = observations[1].requests.filter((entry) => !referenceRequests.has(normal(entry)));
-          const zenithErrors = observations[1].errors.filter((entry) => !referenceErrors.has(normal(entry)));
+          const zenithErrors = observations[1].errors.filter((entry) => !referenceErrors.has(message(entry)));
           rows.push({ route, theme, width, pixels, onlyReference, onlyZenith, zenithRequests, zenithErrors, observations });
           await writeFile(`${output}/report.json`, JSON.stringify(rows, null, 2));
         }
