@@ -255,12 +255,17 @@ mod tests {
 
     #[sqlx::test]
     async fn a_template_can_be_previewed(pool: PgPool) {
-        let body = json!({ "name": "mine", "template": "{{ define \"hi\" }}{{ .Status }}{{ end }}",
-            "alerts": [{ "labels": [{ "key": "team", "value": "db" }], "annotations": [] }] });
+        let body = json!({ "name": "mine", "template": "{{ define \"hi\" }}{{ .Status }} {{ range .Alerts }}{{ .Labels.team }} {{ .Annotations.summary }}{{ end }}{{ end }}",
+            "alerts": [{ "labels": [{ "key": "team", "value": "db" }],
+                "annotations": [{ "key": "summary", "value": "disk full" }] }] });
         let path = "/api/alertmanager/grafana/config/api/v1/templates/test";
         let (status, found) = call(&pool, "POST", path, ADMIN, Some(body.clone())).await;
         assert_eq!(status, 200, "{found}");
-        assert_eq!(found["results"], json!([{ "name": "hi", "text": "firing" }]), "{found}");
+        assert_eq!(
+            found["results"],
+            json!([{ "name": "hi", "text": "firing db disk full" }]),
+            "{found}"
+        );
         assert_eq!(call(&pool, "POST", path, Some("user"), Some(body)).await.0, 403);
     }
 
