@@ -272,7 +272,7 @@ impl Rule {
 }
 
 /// All query results in one line, which is what `$value` stands for in templates.
-fn summary(queries: &Value) -> String {
+pub(super) fn summary(queries: &Value) -> String {
     let one = |(name, found): (&String, &Value)| {
         let labels = found["Labels"].as_object().into_iter().flatten();
         let labels: Vec<String> = labels

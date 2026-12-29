@@ -103,20 +103,63 @@ async fn grafana_preview(
     super::rules::require_sources(&pool, &me, &rule).await?;
     let now = chrono::Utc::now();
     let (seen, queries) = super::evaluator::observe(&pool, me.org_id, &rule, now, super::evaluator::TIMEOUT).await;
-    let seen = seen.map_err(|error| Error::owned(StatusCode::BAD_REQUEST, error))?;
     let folder_title = sqlx::query_scalar::<_, String>("SELECT title FROM folder WHERE org_id = $1 AND uid = $2")
         .bind(me.org_id)
         .bind(folder)
         .fetch_optional(&pool)
         .await?
         .ok_or_else(bad)?;
-    let alerts = seen
-        .into_iter()
-        .filter(|(_, value)| value.is_some_and(|value| value != 0.0))
-        .map(|(labels, _)| {
-            let values = super::evaluator::about(&queries, &labels);
-            let (labels, annotations) = rule.texts(&folder_title, &labels, &json!(values));
-            json!({ "labels": labels, "annotations": annotations, "startsAt": now, "endsAt": null, "generatorURL": "" })
+    // Every instance is answered, a quiet one as already ended. A firing one lasts four times the
+    // default evaluation interval.
+    let lasts = now + chrono::Duration::seconds(240);
+    let alerts = super::evaluator::fresh(&seen, &rule.policy(), now.timestamp())
+        .map(|(series, state, value)| {
+            let values = json!(super::evaluator::about(&queries, &series));
+            let (mut labels, mut annotations) = rule.texts(&folder_title, &series, &values);
+            let read: BTreeMap<&String, &Value> = values
+                .as_object()
+                .into_iter()
+                .flatten()
+                .map(|(name, found)| (name, &found["Value"]))
+                .collect();
+            if !read.is_empty() {
+                annotations.insert("__values__".into(), json!(read).to_string());
+                annotations.insert("__value_string__".into(), super::rules::summary(&values));
+            }
+            annotations.insert("__orgId__".into(), me.org_id.to_string());
+            annotations.insert("__alert_rule_namespace_uid__".into(), folder.to_owned());
+            // Why there is no value, and whether the rule reports that as an alert of its own.
+            let missing = match (&seen, value) {
+                (Err(error), _) => {
+                    annotations.insert("Error".into(), error.clone());
+                    Some((
+                        "Error",
+                        "DatasourceError",
+                        rule.exec_err_state == super::rules::OnError::Error,
+                    ))
+                }
+                (Ok(_), None) => Some((
+                    "NoData",
+                    "DatasourceNoData",
+                    rule.no_data_state == super::rules::OnNoData::NoData,
+                )),
+                (Ok(_), Some(_)) => None,
+            };
+            if let Some((reason, name, own)) = missing {
+                if own && state.fired().is_some() {
+                    if let Some(title) = labels.insert("alertname".into(), name.into()) {
+                        labels.insert("rulename".into(), title);
+                    }
+                } else {
+                    annotations.insert("grafana_state_reason".into(), reason.into());
+                }
+            }
+            let ends = if state == super::state::State::Normal {
+                now
+            } else {
+                lasts
+            };
+            json!({ "labels": labels, "annotations": annotations, "startsAt": now, "endsAt": ends, "generatorURL": "" })
         })
         .collect();
     Ok(Json(alerts))
@@ -909,7 +952,7 @@ mod frontend_tests {
         let waiting = preview("no_data_points", "", "5m").await;
         assert_eq!(waiting["labels"]["alertname"], "Preview", "{waiting}");
         assert_eq!(waiting["annotations"]["grafana_state_reason"], "NoData", "{waiting}");
-        let failed = preview("no_such_scenario", "", "0s").await;
+        let failed = preview("server_error_500", "", "0s").await;
         assert_eq!(failed["labels"]["alertname"], "DatasourceError", "{failed}");
         assert!(failed["annotations"]["Error"].is_string(), "{failed}");
         let mut unnamed = payload.clone();
