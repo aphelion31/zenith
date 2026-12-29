@@ -106,6 +106,22 @@ async fn failing_scenarios_say_why() {
 }
 
 #[tokio::test]
+async fn flaky_delay_stays_within_the_configured_range() {
+    let start = tokio::time::Instant::now();
+    run(
+        &json!({ "scenarioId": "flaky_query", "queryDelay": "200ms", "queryDelayVariability": 25,
+        "errorProbability": 0, "maxDataPoints": 2 }),
+        RANGE,
+    )
+    .await
+    .unwrap();
+    let elapsed = start.elapsed();
+    assert!(elapsed >= std::time::Duration::from_millis(150), "{elapsed:?}");
+    // Allow for a busy CI runner after the timer expires.
+    assert!(elapsed < std::time::Duration::from_secs(3), "{elapsed:?}");
+}
+
+#[tokio::test]
 async fn walks_keep_their_bounds_and_labels() {
     let query = json!({ "startValue": 5, "spread": 100, "min": "4", "max": 6, "seriesCount": 2,
         "labels": "host=web-$seriesIndex", "maxDataPoints": 50 });
