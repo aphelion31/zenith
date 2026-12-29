@@ -11,7 +11,6 @@ mod browse;
 pub mod chart;
 mod compat;
 mod conditions;
-mod custom;
 pub(crate) use conditions::panel_range;
 mod dashboards;
 mod diagnostics;
@@ -43,7 +42,6 @@ mod reports;
 mod saved_queries;
 mod saved_views;
 mod scopes;
-mod secrets;
 mod settings;
 mod shared;
 mod shared_variables;
@@ -265,7 +263,6 @@ fn routes(base: Base) -> Router<AppState> {
         .merge(announcements::router())
         .merge(sources::router())
         .merge(admin::router())
-        .merge(custom::router())
         .merge(library::router())
         .merge(public::router())
         .merge(source_pages::router())
@@ -281,7 +278,6 @@ fn routes(base: Base) -> Router<AppState> {
         .merge(explore::router())
         .merge(files::router())
         .merge(git_sync::router())
-        .merge(secrets::router())
         .merge(folders::router())
         .merge(reports::router())
         .merge(shared_variables::router())
