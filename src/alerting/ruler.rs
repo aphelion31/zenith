@@ -1081,6 +1081,61 @@ mod frontend_tests {
     }
 
     #[sqlx::test]
+    async fn the_editor_backtests_a_rule_over_past_times(pool: PgPool) {
+        let admin = Some("superadmin");
+        let source = json!({"name": "Test", "uid": "x", "type": "testdata"});
+        assert_eq!(
+            call(&pool, "POST", "/api/datasources", admin, Some(source)).await.0,
+            200
+        );
+        let folder = json!({"uid":"infra", "title":"Infra"});
+        assert_eq!(call(&pool, "POST", "/api/folders", admin, Some(folder)).await.0, 200);
+        // What the backtest panel of the frontend sends.
+        let asked = json!({"from":"2026-12-24T07:00:00.000Z", "to":"2026-12-24T07:10:00.000Z", "interval":"1m",
+            "condition":"B", "title":"Disk", "no_data_state":"NoData", "exec_err_state":"Error", "for":"2m",
+            "labels":{"team":"ops"}, "namespace_uid":"infra", "rule_group":"g",
+            "data":[{"refId":"A", "datasourceUid":"x", "relativeTimeRange":{"from":600,"to":0},
+                    "model":{"scenarioId":"csv_metric_values", "stringInput":"3"}},
+                {"refId":"B", "datasourceUid":"__expr__", "model":{"type":"reduce", "expression":"A", "reducer":"last"}}]});
+        let path = "/api/v1/rule/backtest";
+        let (status, frame) = call(&pool, "POST", path, admin, Some(asked.clone())).await;
+        assert_eq!(status, 200, "{frame}");
+        let names: Vec<&Value> = frame["schema"]["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|field| &field["name"])
+            .collect();
+        assert_eq!(names, ["time", "line", "labels"], "{frame}");
+        let times = &frame["data"]["values"][0];
+        let lines = &frame["data"]["values"][1];
+        assert_eq!(times[0], 1_798_095_600_000_i64, "{frame}");
+        assert_eq!(
+            (&lines[0]["previous"], &lines[0]["current"]),
+            (&json!("Normal"), &json!("Pending")),
+            "{frame}"
+        );
+        assert_eq!(times[1], 1_798_095_720_000_i64, "{frame}");
+        assert_eq!(lines[1]["current"], "Alerting", "{frame}");
+        assert_eq!(
+            lines[1]["labels"],
+            json!({"alertname":"Disk", "grafana_folder":"Infra", "team":"ops"}),
+            "{frame}"
+        );
+        assert_eq!(lines[1]["values"], json!({"A":3.0, "B":3.0}), "{frame}");
+        assert_eq!(times.as_array().map(Vec::len), Some(2), "{frame}");
+        assert_eq!(
+            call(&pool, "POST", path, Some("user"), Some(asked.clone())).await.0,
+            403
+        );
+        let mut backwards = asked;
+        backwards["to"] = json!("2026-12-24T06:00:00.000Z");
+        assert_eq!(call(&pool, "POST", path, admin, Some(backwards)).await.0, 400);
+        let (_, saved) = call(&pool, "GET", "/api/v1/provisioning/alert-rules", admin, None).await;
+        assert_eq!(saved, json!([]));
+    }
+
+    #[sqlx::test]
     async fn frontend_previews_rule_without_saving(pool: PgPool) {
         let admin = Some("superadmin");
         let source = json!({"name": "Test", "uid": "x", "type": "testdata"});
