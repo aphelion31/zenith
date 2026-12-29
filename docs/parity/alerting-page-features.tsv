@@ -29,8 +29,8 @@ rules	Resolve a missing alert series after the configured evaluations	done	src/a
 rules	Review quality score and missing-field findings	n/a	Belongs to upstream's enterprise build; the open source server and pages have only its API types and an off-by-default flag
 rules	Select detect-only rather than enforced field requirements	n/a	Belongs to upstream's enterprise build; the open source server and pages have only its API types and an off-by-default flag
 rules	Assign distinct quality requirements to teams	n/a	Belongs to upstream's enterprise build; the open source server and pages have only its API types and an off-by-default flag
-rules	Preview annotation and label templates with query values	done	src/alerting/ruler.rs::grafana_preview answers each alert with its labels and annotations filled in; test alerting::ruler::tests::frontend_previews_rule_without_saving
-rules	Bulk pause or resume all rules in a folder	todo	src/ui/alerting.rs::pause accepts one rule UID; the page has no folder-wide pause action.
+rules	Preview annotation and label templates with query values	done	src/alerting/ruler.rs::grafana_preview renders them with the queried values; test alerting::ruler::frontend_tests::frontend_previews_rule_without_saving
+rules	Bulk pause or resume all rules in a folder	done	src/alerting/ruler.rs::grafana_pause, skips provisioned rules; test alerting::ruler::tests::a_folder_is_paused_and_resumed_without_its_provisioned_rules
 rules	Save a rule search for later	todo	src/ui/alerting.rs::list filters query parameters; it does not save searches.
 history	Inspect rule versions and restore a prior version	done	src/ui/alerting/versions.rs::restore_version; test ui::alerting::tests::rules_go_back_to_a_version_and_come_back_after_deletion
 history	Restore a deleted rule	done	src/ui/alerting/versions.rs::restore_deleted; test ui::alerting::tests::rules_go_back_to_a_version_and_come_back_after_deletion
@@ -60,7 +60,7 @@ policies	Group notifications and configure wait and repeat intervals	done	src/al
 policies	Retry a failed notification	done	src/alerting/notifier.rs::send; test alerting::notifier::tests::a_failed_message_is_tried_again_later
 policies	Send directly to a rule-specific contact point	done	src/alerting/notifier.rs::plan; test alerting::notifier::tests::a_rule_with_its_own_contact_point_skips_the_policies
 policies	Search notification policies	done	The policies page filters the tree by matcher and contact point; test alerting::frontend::tests::the_policy_tree_carries_what_its_page_searches_by
-policies	Suppress dependent alerts with inhibition rules	done	src/alerting/inhibitions.rs::apply; test alerting::notifier::tests::an_inhibited_alert_is_not_told_while_its_source_fires
+policies	Suppress dependent alerts with inhibition rules	done	src/alerting/inhibitions.rs::apply; tests alerting::notifier::tests::an_inhibited_alert_is_not_told_while_its_source_fires and inhibition_needs_equal_labels_and_ends_with_its_source
 contacts	Create a contact point with protected credentials	done	src/ui/alerting/contacts.rs::submit; test ui::alerting::tests::contact_points_have_typed_fields_and_never_show_credentials
 contacts	Edit a contact point without exposing its secret	done	src/ui/alerting/contacts.rs::submit; test ui::alerting::tests::contact_points_have_typed_fields_and_never_show_credentials
 contacts	Delete a contact point	done	src/ui/alerting/contacts.rs::delete; test ui::alerting::tests::contact_points_have_typed_fields_and_never_show_credentials

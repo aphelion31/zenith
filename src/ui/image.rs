@@ -1124,6 +1124,7 @@ mod tests {
         let frame = |values: Vec<Option<f64>>, words: &str| Frame {
             logs: false,
             exemplar: false,
+            instant_vector: false,
             name: "api".into(),
             fields: vec![
                 Field::new(
