@@ -369,6 +369,40 @@ async fn user_storage_and_names_belong_to_the_caller(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn alert_saved_searches_persist_per_user_with_versioned_updates(pool: PgPool) {
+    let list = ok(
+        &pool,
+        "GET",
+        "/apis/preferences.grafana.app/v1/namespaces/default/preferences",
+        Value::Null,
+    )
+    .await;
+    let user = list["items"][1]["metadata"]["name"]
+        .as_str()
+        .unwrap()
+        .replace("user-", "");
+    let base = "/apis/userstorage.grafana.app/v0alpha1/namespaces/default/user-storage";
+    let name = format!("alerting:{user}");
+    let item = format!("{base}/{name}");
+    let saved =
+        json!([{"id":"id-1","name":"Critical","query":"state:firing","isDefault":true,"createdAt":1}]).to_string();
+    let input = json!({"metadata":{"name":name,"labels":{"user":user,"service":"alerting"}},"spec":{"data":{"savedSearches":saved}}});
+    assert_eq!(call(&pool, "POST", base, ME, Some(input)).await.0, 201);
+    let (code, read) = call(&pool, "GET", &item, ME, None).await;
+    assert_eq!(code, 200, "{read}");
+    assert_eq!(read["spec"]["data"]["savedSearches"], saved);
+    let version = read["metadata"]["resourceVersion"].clone();
+    let patch = json!({"metadata":{"resourceVersion":version},"spec":{"data":{"savedSearches":"[]"}}});
+    assert_eq!(call(&pool, "PATCH", &item, ME, Some(patch.clone())).await.0, 200);
+    assert_eq!(call(&pool, "PATCH", &item, ME, Some(patch)).await.0, 409);
+    assert_eq!(call(&pool, "GET", &item, Some("user"), None).await.0, 404);
+    assert_eq!(
+        call(&pool, "GET", &item, ME, None).await.1["spec"]["data"]["savedSearches"],
+        "[]"
+    );
+}
+
+#[sqlx::test]
 async fn concurrent_storage_creates_and_patches_do_not_lose_data(pool: PgPool) {
     let list = ok(
         &pool,
