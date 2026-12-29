@@ -720,6 +720,35 @@ mod tests {
     }
 
     #[sqlx::test]
+    async fn search_reports_specific_validation_paths(pool: PgPool) {
+        let path = "/apis/rules.alerting.grafana.app/v0alpha1/namespaces/default/searchAlertRules";
+        for (node, field) in [
+            (
+                json!({"filter":{"field":"folder","operator":"NotIn","values":["x"]}}),
+                "where.filter.operator",
+            ),
+            (
+                json!({"filter":{"field":"folder","operator":"In","values":[]}}),
+                "where.filter.values",
+            ),
+            (json!({"text":{"value":"*"}}), "where.text.value"),
+            (
+                json!({"regex":{"field":"labels","pattern":"broken"}}),
+                "where.regex.pattern",
+            ),
+            (
+                json!({"and":[{"filter":{"field":"bogus","operator":"In","values":["x"]}}]}),
+                "where.and[0].filter.field",
+            ),
+        ] {
+            let query = json!({"apiVersion":"search.grafana.app/v0alpha1","kind":"SearchQuery","where":node});
+            let (code, body) = call(&pool, "POST", path, Some("superadmin"), Some(query)).await;
+            assert_eq!(code, 422, "{body}");
+            assert_eq!(body["details"]["causes"][0]["field"], field, "{body}");
+        }
+    }
+
+    #[sqlx::test]
     async fn search_selects_rule_group_metadata(pool: PgPool) {
         let admin = Some("superadmin");
         let path = "/apis/rules.alerting.grafana.app/v0alpha1/namespaces/default/searchAlertRules";
