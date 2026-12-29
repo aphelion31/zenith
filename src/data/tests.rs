@@ -1147,13 +1147,17 @@ async fn grafana_api_obeys_the_requesters_permissions_and_stays_local(pool: PgPo
 #[sqlx::test]
 async fn query_meta_identifies_each_requester(pool: PgPool) {
     let uid = create(&pool, json!({ "name": "Sample", "type": "testdata" })).await;
-    for role in ["user", "superadmin"] {
+    sqlx::query("INSERT INTO resource_acl (org_id, kind, resource_id, builtin, permission) SELECT org_id, 'datasources', id, 'Admin', 4 FROM data_source WHERE uid = $1")
+        .bind(&uid).execute(&pool).await.unwrap();
+    for (role, expected) in [("user", 403), ("superadmin", 200)] {
         let body = json!({ "from": "1700000000000", "to": "1700000060000", "queries": [{
             "refId": "A", "datasource": { "uid": uid }, "scenarioId": "query_meta"
         }] });
         let (status, out) = call(&pool, "POST", "/api/ds/query", Some(role), Some(body)).await;
-        assert_eq!(status, 200, "{out}");
-        assert_eq!(values(&out, "A"), json!([["username"], ["Ops"]]));
+        assert_eq!(status, expected, "{out}");
+        if expected == 200 {
+            assert_eq!(values(&out, "A"), json!([["username"], ["Ops"]]));
+        }
     }
 }
 
