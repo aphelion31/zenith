@@ -138,6 +138,7 @@ pub(crate) fn apis(method: &Method, path: &str) -> Option<String> {
         ("notifications.alerting.grafana.app", _) if verb == "read" => Some("alert.notifications:read".into()),
         ("notifications.alerting.grafana.app", _) => Some("alert.notifications:write".into()),
         ("provisioning.grafana.app", _) => of("provisioning.repositories"),
+        ("secret.grafana.app", "securevalues") => of("secret.securevalues"),
         _ => None,
     }
 }

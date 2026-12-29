@@ -51,8 +51,8 @@ async fn a_value_is_written_and_never_read_back(pool: PgPool) {
     tracing::info!("the log is captured");
     let one = format!("{PATH}/db");
 
-    let (status, made) = call(&pool, "POST", PATH, ROOT, Some(body("db", SECRET))).await;
-    assert_eq!(status, 201, "{made}");
+    let (code, made) = call(&pool, "POST", PATH, ROOT, Some(body("db", SECRET))).await;
+    assert_eq!(code, 201, "{made}");
     assert_eq!(
         made,
         json!({ "apiVersion": "secret.grafana.app/v1beta1", "kind": "SecureValue",
@@ -60,8 +60,8 @@ async fn a_value_is_written_and_never_read_back(pool: PgPool) {
             "spec": { "description": "Database" }, "status": { "version": 1, "keeper": "system" } })
     );
     assert_eq!(kept(&pool, "db").await, SECRET);
-    let (status, taken) = call(&pool, "POST", PATH, ROOT, Some(body("db", SECRET))).await;
-    assert_eq!(status, 409, "{taken}");
+    let (code, taken) = call(&pool, "POST", PATH, ROOT, Some(body("db", SECRET))).await;
+    assert_eq!(code, 409, "{taken}");
     let found = root(&pool, "GET", &one, Value::Null).await;
     assert_eq!(found, made);
     let listed = root(&pool, "GET", PATH, Value::Null).await;
@@ -89,8 +89,8 @@ async fn a_value_is_written_and_never_read_back(pool: PgPool) {
             "spec": { "description": "d", "value": SECRET, "decrypters": ["a"] } }),
         json!(SECRET),
     ] {
-        let (status, said) = call(&pool, "POST", PATH, ROOT, Some(bad.clone())).await;
-        assert_eq!(status, 400, "{bad}: {said}");
+        let (code, said) = call(&pool, "POST", PATH, ROOT, Some(bad.clone())).await;
+        assert_eq!(code, 400, "{bad}: {said}");
         answers.push_str(&said.to_string());
     }
     let gone = root(&pool, "DELETE", &one, Value::Null).await;
