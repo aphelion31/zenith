@@ -115,6 +115,16 @@ async function group(page, into) {
   await page.getByRole('menuitem', { name: `Group into ${into}` }).click();
 }
 
+// Explore with one pane of the given series, a query for each.
+async function explore(page, ...names) {
+  const queries = names.map((name, i) => ({ refId: 'ABC'[i], scenarioId: 'csv_content',
+    csvContent: `time,${name}\n2024-01-01T00:00:00Z,1\n2024-01-01T00:30:00Z,2`,
+    datasource: { type: 'grafana-testdata-datasource', uid: 'compare-testdata' } }));
+  const panes = { one: { datasource: 'compare-testdata', queries, range: { from: '1704067200000', to: '1704070800000' } } };
+  await page.goto(`/explore?schemaVersion=1&panes=${encodeURIComponent(JSON.stringify(panes))}`);
+  for (const name of names) await page.getByRole('button', { name, exact: true }).first().waitFor();
+}
+
 const flows = {
   async 'open the panel editor'(page) {
     await board(page, 'flow-editor', {});
@@ -434,6 +444,44 @@ const flows = {
     await until(() => asked('up') && asked('process_start'), 'both queries');
     if (!JSON.stringify(asked('up')).includes('nowhere')) throw new Error(`the row is not filtered: ${asked('up').expr}`);
     if (JSON.stringify(asked('process_start')).includes('nowhere')) throw new Error('the filter reached the other row');
+  },
+  async 'hide a query and add one in Explore'(page) {
+    await explore(page, 'low', 'high');
+    await page.getByRole('button', { name: 'Hide response' }).nth(1).click();
+    await until(async () => (await button(page, 'high').count()) === 0, 'the hidden series gone');
+    await button(page, 'low').first().waitFor();
+    await page.getByRole('button', { name: 'Add query' }).click();
+    await until(async () => (await page.getByRole('button', { name: 'Remove query' }).count()) === 3, 'a third query');
+  },
+  async 'split Explore and open the outline'(page) {
+    await explore(page, 'low');
+    await page.getByRole('button', { name: 'Content outline' }).first().click();
+    await page.locator('[id^="content-outline-container"]').waitFor();
+    await page.getByRole('button', { name: 'Split the pane' }).click();
+    await until(async () => (await page.getByRole('button', { name: 'Close split pane' }).count()) === 2, 'two panes');
+    const panes = JSON.parse(new URL(page.url()).searchParams.get('panes'));
+    if (Object.keys(panes).length !== 2) throw new Error('the address does not hold both panes');
+  },
+  async 'share Explore by a short link'(page) {
+    await explore(page, 'low');
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.evaluate(() => navigator.clipboard.writeText(''));
+    await page.getByRole('button', { name: 'Copy shortened URL' }).click();
+    let link = '';
+    await until(async () => (link = await page.evaluate(() => navigator.clipboard.readText())).includes('/goto/'), 'a short link');
+    const { pathname, search } = new URL(link);
+    await page.goto(pathname + search);
+    await page.waitForURL(/\/explore\?.*panes=/);
+    await button(page, 'low').first().waitFor();
+  },
+  async 'add an Explore query to a dashboard and open it again'(page) {
+    await explore(page, 'low');
+    await page.getByRole('button', { name: 'Add to dashboard' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Open dashboard' }).click();
+    await page.waitForURL(/\/dashboard\/new|\/d\//);
+    await panels(page).first().hover();
+    await page.keyboard.press('x');
+    await page.waitForURL(/\/explore\?.*csv_content/);
   },
   async 'fan a panel out by series'(page) {
     const only = (refId, name) => ({ refId, scenarioId: 'csv_content',
