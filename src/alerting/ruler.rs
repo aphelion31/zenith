@@ -1030,6 +1030,69 @@ mod frontend_tests {
         );
     }
 
+    /// The pages keep rules by posting whole groups: create, edit, pause, move and delete.
+    #[sqlx::test]
+    async fn the_pages_keep_rules_through_group_saves(pool: PgPool) {
+        let admin = Some("superadmin");
+        let source = json!({"name": "Prom", "uid": "p", "type": "prometheus", "access": "proxy",
+            "url": "http://127.0.0.1:9"});
+        assert_eq!(
+            call(&pool, "POST", "/api/datasources", admin, Some(source)).await.0,
+            200
+        );
+        let folder = json!({"uid":"infra", "title":"Infra"});
+        assert_eq!(call(&pool, "POST", "/api/folders", admin, Some(folder)).await.0, 200);
+        let data = json!([
+            {"refId":"A", "datasourceUid":"p", "relativeTimeRange":{"from":600,"to":0}, "model":{"refId":"A", "expr":"up"}},
+            {"refId":"C", "datasourceUid":"__expr__", "model":{"refId":"C", "type":"threshold", "expression":"A",
+                "conditions":[{"evaluator":{"type":"gt", "params":[5]}, "unloadEvaluator":{"type":"lt", "params":[3]}}]}}]);
+        let alert = json!({"for":"5m", "labels":{"team":"ops"},
+            "annotations":{"summary":"Load is high", "__dashboardUid__":"d", "__panelId__":"2"},
+            "grafana_alert":{"title":"Load", "condition":"C", "data": data}});
+        let recording = json!({"grafana_alert":{"title":"Load total", "condition":"", "data": data,
+            "record":{"metric":"load:total", "from":"A", "target_datasource_uid":"p"}}});
+
+        let path = "/api/ruler/grafana/api/v1/rules/infra";
+        let group = async |interval: &str, rules: Vec<serde_json::Value>| {
+            let body = json!({"name":"g", "interval": interval, "rules": rules});
+            let (status, reply) = call(&pool, "POST", path, admin, Some(body)).await;
+            assert_eq!(status, 202, "{reply}");
+            let (status, found) = call(&pool, "GET", &format!("{path}/g"), admin, None).await;
+            assert_eq!(status, 200, "{found}");
+            found
+        };
+        let made = group("1m", vec![alert, recording]).await;
+        let (alert, recording) = (made["rules"][0].clone(), made["rules"][1].clone());
+        assert_eq!(alert["labels"]["team"], "ops", "{made}");
+        assert_eq!(alert["annotations"]["__panelId__"], "2", "{made}");
+        assert_eq!(
+            alert["grafana_alert"]["data"][1]["model"]["conditions"][0]["unloadEvaluator"]["params"],
+            json!([3])
+        );
+        assert_eq!(recording["grafana_alert"]["record"]["metric"], "load:total", "{made}");
+
+        let mut renamed = recording.clone();
+        renamed["grafana_alert"]["title"] = json!("Load sum");
+        let mut paused = alert.clone();
+        paused["grafana_alert"]["is_paused"] = json!(true);
+        let changed = group("5m", vec![paused, renamed]).await;
+        assert_eq!(changed["interval"], "300s", "{changed}");
+        assert_eq!(changed["rules"][0]["grafana_alert"]["is_paused"], true, "{changed}");
+        assert_eq!(
+            changed["rules"][1]["grafana_alert"]["uid"],
+            recording["grafana_alert"]["uid"]
+        );
+        assert_eq!(
+            changed["rules"][1]["grafana_alert"]["record"]["metric"], "load:total",
+            "{changed}"
+        );
+
+        // Leaving a rule out of its group deletes it.
+        let left = group("5m", vec![changed["rules"][0].clone()]).await;
+        assert_eq!(left["rules"].as_array().map(Vec::len), Some(1), "{left}");
+        assert_eq!(left["rules"][0]["grafana_alert"]["title"], "Load", "{left}");
+    }
+
     #[sqlx::test]
     async fn the_editor_runs_its_queries_and_downloads_the_unsaved_group(pool: PgPool) {
         let admin = Some("superadmin");
