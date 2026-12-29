@@ -21,6 +21,14 @@ pub fn router() -> Router<AppState> {
         .route(&format!("{PATH}/{{id}}/_activate"), post(activate))
 }
 
+/// The newest saved state of an org.
+pub async fn latest(pool: &PgPool, org_id: i64) -> Result<Option<i64>, sqlx::Error> {
+    sqlx::query_scalar("SELECT max(id) FROM alert_configuration_history WHERE org_id = $1")
+        .bind(org_id)
+        .fetch_one(pool)
+        .await
+}
+
 /// Puts the settings of an org back to a saved state, which is itself saved as a new one. Refused
 /// when a rule names a contact point or tree the state does not have.
 pub async fn restore(pool: &PgPool, me: &Session, id: i64) -> Result<(), Error> {
