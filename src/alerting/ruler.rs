@@ -1053,7 +1053,7 @@ mod frontend_tests {
             "record":{"metric":"load:total", "from":"A", "target_datasource_uid":"p"}}});
 
         let path = "/api/ruler/grafana/api/v1/rules/infra";
-        let group = async |interval: &str, rules: Vec<Value>| {
+        let group = async |interval: &str, rules: Vec<serde_json::Value>| {
             let body = json!({"name":"g", "interval": interval, "rules": rules});
             let (status, reply) = call(&pool, "POST", path, admin, Some(body)).await;
             assert_eq!(status, 202, "{reply}");
