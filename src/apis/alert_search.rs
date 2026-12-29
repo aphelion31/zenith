@@ -453,6 +453,16 @@ async fn search(
     ))
 }
 
+fn valid_selector_value(value: &str) -> bool {
+    value.len() <= 63
+        && (value.is_empty()
+            || (value.as_bytes()[0].is_ascii_alphanumeric()
+                && value.as_bytes()[value.len() - 1].is_ascii_alphanumeric()
+                && value
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || [b'-', b'_', b'.'].contains(&c))))
+}
+
 fn matches_group(selector: &Value, group: &str) -> Result<bool, Error> {
     let selector = selector.as_object().ok_or(BAD)?;
     if selector
@@ -468,7 +478,8 @@ fn matches_group(selector: &Value, group: &str) -> Result<bool, Error> {
             if key != "grafana.com/group" {
                 return Err(BAD);
             }
-            selected &= value.as_str().ok_or(BAD)? == group;
+            let value = value.as_str().filter(|value| valid_selector_value(value)).ok_or(BAD)?;
+            selected &= value == group;
             seen = true;
         }
     }
@@ -484,7 +495,11 @@ fn matches_group(selector: &Value, group: &str) -> Result<bool, Error> {
                 return Err(BAD);
             }
             let values = expression["values"].as_array().ok_or(BAD)?;
-            if values.is_empty() || values.iter().any(|value| !value.is_string()) {
+            if values.is_empty()
+                || values
+                    .iter()
+                    .any(|value| value.as_str().is_none_or(|value| !valid_selector_value(value)))
+            {
                 return Err(BAD);
             }
             let found = values.iter().any(|value| value.as_str() == Some(group));
