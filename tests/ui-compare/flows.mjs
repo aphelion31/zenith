@@ -479,9 +479,9 @@ const flows = {
       await until(async () => (await outline.getAttribute('aria-expanded')) === wanted, `the outline expanded ${wanted}`);
     }
     await page.getByRole('button', { name: 'Split the pane' }).click();
-    await until(async () => (await page.getByRole('button', { name: 'Close split pane' }).count()) === 2, 'two panes');
-    const panes = JSON.parse(new URL(page.url()).searchParams.get('panes'));
-    if (Object.keys(panes).length !== 2) throw new Error('the address does not hold both panes');
+    await until(async () => (await page.getByRole('button', { name: 'Query inspector' }).count()) === 2, 'two panes');
+    await until(() => Object.keys(JSON.parse(new URL(page.url()).searchParams.get('panes'))).length === 2,
+      'both panes in the address');
   },
   async 'share Explore by a short link'(page) {
     await explore(page, 'low');
@@ -504,6 +504,9 @@ const flows = {
     await page.getByRole('menuitem', { name: 'Add to dashboard' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Open dashboard' }).click();
     await page.waitForURL(/\/dashboard\/new|\/d\//);
+    // The new panel opens with its title focused, which would take the shortcut as text.
+    await panels(page).first().waitFor();
+    await page.evaluate(() => document.activeElement.blur());
     await panels(page).first().hover();
     await page.keyboard.press('x');
     await page.waitForURL(/\/explore\?.*csv_content/);
