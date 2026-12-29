@@ -278,9 +278,6 @@ async fn search(
     }) {
         return Err(BAD);
     }
-    if let Some(where_) = obj.get("where") {
-        matches_where(where_, &json!({}), 0)?;
-    }
     let Json(found) = rules::list(me.clone(), State(pool.clone())).await?;
     let Json(states) = status::rules(me, State(pool), Query(vec![])).await?;
     let mut by_uid = HashMap::new();
@@ -576,31 +573,7 @@ fn matches_where(node: &Value, data: &Value, depth: usize) -> Result<bool, Error
             return Err(BAD);
         }
         let field = filter.get("field").and_then(Value::as_str).ok_or(BAD)?;
-        if ![
-            "name",
-            "type",
-            "notificationType",
-            "folder",
-            "datasourceUIDs",
-            "labels",
-            "paused",
-            "dashboardUID",
-            "panelID",
-            "receiver",
-            "routingTree",
-            "state",
-            "health",
-            "metric",
-            "targetDatasourceUID",
-        ]
-        .contains(&field)
-        {
-            return Err(BAD);
-        }
         let op = filter.get("operator").and_then(Value::as_str).ok_or(BAD)?;
-        if op != "In" && !(op == "NotIn" && ["labels", "state", "health"].contains(&field)) {
-            return Err(BAD);
-        }
         let values = filter.get("values").and_then(Value::as_array).ok_or(BAD)?;
         if values.is_empty()
             || values.iter().any(|v| !v.is_string())
