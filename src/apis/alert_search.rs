@@ -592,6 +592,38 @@ mod tests {
     }
 
     #[sqlx::test]
+    async fn search_selects_rule_group_metadata(pool: PgPool) {
+        let admin = Some("superadmin");
+        let path = "/apis/rules.alerting.grafana.app/v0alpha1/namespaces/default/searchAlertRules";
+        assert_eq!(
+            call(
+                &pool,
+                "POST",
+                "/api/folders",
+                admin,
+                Some(json!({"uid":"folder","title":"Folder"}))
+            )
+            .await
+            .0,
+            200
+        );
+        for (uid, group) in [("one", "first"), ("two", "second")] {
+            let rule = json!({"uid":uid, "title":uid, "folderUID":"folder", "ruleGroup":group, "condition":"A", "data":[{"refId":"A"}]});
+            assert_eq!(
+                call(&pool, "POST", "/api/v1/provisioning/alert-rules", admin, Some(rule))
+                    .await
+                    .0,
+                201
+            );
+        }
+        let query = json!({"apiVersion":"search.grafana.app/v0alpha1", "kind":"SearchQuery", "labelSelector":{"matchLabels":{"grafana.com/group":"first"}}});
+        let (code, result) = call(&pool, "POST", path, admin, Some(query)).await;
+        assert_eq!(code, 200, "{result}");
+        assert_eq!(result["metadata"]["totalHits"], 1, "{result}");
+        assert_eq!(result["items"][0]["resource"]["name"], "one");
+    }
+
+    #[sqlx::test]
     async fn search_filters_pages_and_respects_folder_access(pool: PgPool) {
         let admin = Some("superadmin");
         for folder in ["open", "closed"] {
