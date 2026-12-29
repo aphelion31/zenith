@@ -32,6 +32,12 @@ type Answer = Result<(StatusCode, Json<Value>), Error>;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/v1/rule/test/grafana", axum::routing::post(grafana_preview))
+        .route("/api/v1/eval", axum::routing::post(grafana_eval))
+        // The frontend ends it with a slash, which keeps a group named `export` reachable.
+        .route(
+            "/api/ruler/grafana/api/v1/rules/{namespace}/export/",
+            axum::routing::post(grafana_export),
+        )
         .route("/api/ruler/grafana/api/v1/rule/{uid}", get(grafana_rule))
         .route("/api/ruler/grafana/api/v1/rule/{uid}/versions", get(grafana_versions))
         .route("/api/ruler/grafana/api/v1/rules", get(grafana_all))
@@ -363,19 +369,20 @@ async fn grafana_pause(
     ))
 }
 
-async fn grafana_save(
-    me: Session,
-    State(pool): State<PgPool>,
-    Path(namespace): Path<String>,
-    Json(payload): Json<Value>,
-) -> Result<StatusCode, Error> {
-    super::rules::require_folder(&pool, &me, &namespace, super::rules::Verb::Replace).await?;
+/// The rules of a submitted group, with what the frontend leaves out taken from the stored rule.
+/// A `copy` is not going to be saved, so provisioned rules may be in it.
+async fn posted(
+    pool: &PgPool,
+    org_id: i64,
+    namespace: &str,
+    payload: &Value,
+    copy: bool,
+) -> Result<(String, i32, Vec<super::rules::Rule>), Error> {
     let bad = || Error::new(StatusCode::BAD_REQUEST, "The rule group could not be read");
     let name = payload["name"]
         .as_str()
         .filter(|name| !name.is_empty())
         .ok_or_else(bad)?;
-    super::provenance::unlocked_group(&pool, me.org_id, &namespace, name).await?;
     let interval = payload["interval"]
         .as_str()
         .and_then(super::rules::seconds)
@@ -389,12 +396,19 @@ async fn grafana_save(
             .and_then(Value::as_str)
             .filter(|uid| !uid.is_empty())
         {
-            super::provenance::unlocked(&pool, me.org_id, "rule", uid).await?;
-            let old: Option<Value> = sqlx::query_scalar("SELECT spec FROM alert_rule WHERE org_id = $1 AND uid = $2")
-                .bind(me.org_id)
-                .bind(uid)
-                .fetch_optional(&pool)
-                .await?;
+            if !copy {
+                super::provenance::unlocked(pool, org_id, "rule", uid).await?;
+            }
+            // A copy takes over only from the folder the caller was checked for.
+            let old: Option<Value> = sqlx::query_scalar(
+                "SELECT spec FROM alert_rule WHERE org_id = $1 AND uid = $2 AND (folder_uid = $3 OR NOT $4)",
+            )
+            .bind(org_id)
+            .bind(uid)
+            .bind(namespace)
+            .bind(copy)
+            .fetch_optional(pool)
+            .await?;
             if let Some(old) = old {
                 if definition.get("title").is_none_or(|value| value.as_str() == Some(""))
                     && let Some(value) = old.get("title")
@@ -465,13 +479,87 @@ async fn grafana_save(
         }
         rules.push(serde_json::from_value(Value::Object(definition)).map_err(|_| bad())?);
     }
+    Ok((name.to_owned(), interval, rules))
+}
+
+/// The group as it would be saved, as a provisioning file.
+async fn grafana_export(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(namespace): Path<String>,
+    Query(params): Query<BTreeMap<String, String>>,
+    Json(payload): Json<Value>,
+) -> Result<axum::response::Response, Error> {
+    super::rules::require_folder(&pool, &me, &namespace, super::rules::Verb::Read).await?;
+    let (name, interval, mut rules) = posted(&pool, me.org_id, &namespace, &payload, true).await?;
+    for rule in &mut rules {
+        rule.folder_uid.clone_from(&namespace);
+        rule.rule_group.clone_from(&name);
+    }
+    let folder: String = sqlx::query_scalar("SELECT title FROM folder WHERE org_id = $1 AND uid = $2")
+        .bind(me.org_id)
+        .bind(&namespace)
+        .fetch_one(&pool)
+        .await?;
+    let format = params.get("format").map(String::as_str).unwrap_or_default();
+    super::export::unsaved(&rules, &folder, interval, format)
+}
+
+#[derive(serde::Deserialize)]
+struct Evaluation {
+    data: Vec<super::rules::Query>,
+}
+
+/// Runs the queries and expressions of a rule that is being edited.
+async fn grafana_eval(
+    me: Session,
+    State(pool): State<PgPool>,
+    headers: axum::http::HeaderMap,
+    Json(payload): Json<Value>,
+) -> Result<axum::response::Response, Error> {
+    // Refused before the body is read, as for the rule preview.
+    if me.require_editor().is_err()
+        && !crate::access::basic::named(&pool, &me, "alert.rules:create").await?
+        && !crate::access::basic::named(&pool, &me, "alert.rules:write").await?
+    {
+        me.require_editor()?;
+    }
+    let bad = || Error::new(StatusCode::BAD_REQUEST, "The queries could not be read");
+    let asked: Evaluation = serde_json::from_value(payload).map_err(|_| bad())?;
+    let now = chrono::Utc::now().timestamp_millis();
+    let longest = asked.data.iter().map(|query| query.relative_time_range.from).max();
+    let request = json!({
+        "queries": asked.data.iter().map(|query| query.request(now)).collect::<Vec<_>>(),
+        "from": (now - i64::from(longest.unwrap_or(0)) * 1000).to_string(),
+        "to": now.to_string(),
+    });
+    let request = serde_json::from_value(request).map_err(|_| bad())?;
+    let mut response = crate::data::query::handle(me, State(pool), headers, Json(request)).await?;
+    // A failed query is told beside the results of the others.
+    if response.status() == StatusCode::BAD_REQUEST {
+        *response.status_mut() = StatusCode::OK;
+    }
+    Ok(response)
+}
+
+async fn grafana_save(
+    me: Session,
+    State(pool): State<PgPool>,
+    Path(namespace): Path<String>,
+    Json(payload): Json<Value>,
+) -> Result<StatusCode, Error> {
+    super::rules::require_folder(&pool, &me, &namespace, super::rules::Verb::Replace).await?;
+    if let Some(name) = payload["name"].as_str() {
+        super::provenance::unlocked_group(&pool, me.org_id, &namespace, name).await?;
+    }
+    let (name, interval, rules) = posted(&pool, me.org_id, &namespace, &payload, false).await?;
     let group = super::groups::Group {
-        title: name.into(),
+        title: name.clone(),
         folder_uid: namespace.clone(),
         interval,
         rules,
     };
-    let _ = super::groups::save(me, State(pool), Path((namespace, name.into())), Json(group)).await?;
+    let _ = super::groups::save(me, State(pool), Path((namespace, name)), Json(group)).await?;
     Ok(StatusCode::ACCEPTED)
 }
 
@@ -894,6 +982,56 @@ mod frontend_tests {
         .await;
         assert_eq!(status, 200);
         assert_eq!(group["name"], "team/disk");
+    }
+
+    #[sqlx::test]
+    async fn the_editor_runs_its_queries_and_downloads_the_unsaved_group(pool: PgPool) {
+        let admin = Some("superadmin");
+        let source = json!({"name": "Test", "uid": "x", "type": "testdata"});
+        assert_eq!(
+            call(&pool, "POST", "/api/datasources", admin, Some(source)).await.0,
+            200
+        );
+        let folder = json!({"uid":"infra", "title":"Infra"});
+        assert_eq!(call(&pool, "POST", "/api/folders", admin, Some(folder)).await.0, 200);
+        let data = json!([
+            {"refId":"A", "datasourceUid":"x", "relativeTimeRange":{"from":600,"to":0},
+                "model":{"refId":"A", "scenarioId":"csv_metric_values", "stringInput":"1,3"}},
+            {"refId":"B", "datasourceUid":"__expr__",
+                "model":{"refId":"B", "type":"reduce", "expression":"A", "reducer":"last"}}]);
+        let asked = json!({"data": data, "condition": "B"});
+        let (status, found) = call(&pool, "POST", "/api/v1/eval", admin, Some(asked.clone())).await;
+        assert_eq!(status, 200, "{found}");
+        let values = &found["results"]["B"]["frames"][0]["data"]["values"];
+        assert_eq!(
+            values.as_array().and_then(|all| all.last()),
+            Some(&json!([3.0])),
+            "{found}"
+        );
+        assert_eq!(
+            call(&pool, "POST", "/api/v1/eval", Some("user"), Some(asked)).await.0,
+            403
+        );
+        // One failed query is told beside the others.
+        let broken = json!({"data": [{"refId":"A", "datasourceUid":"x",
+            "model":{"refId":"A", "scenarioId":"server_error_500"}}], "condition": "A"});
+        let (status, found) = call(&pool, "POST", "/api/v1/eval", admin, Some(broken)).await;
+        assert_eq!(status, 200, "{found}");
+        assert!(found["results"]["A"]["error"].is_string(), "{found}");
+
+        let group = json!({"name":"disk", "interval":"1m", "rules":[{"for":"5m", "labels":{"team":"ops"},
+            "grafana_alert":{"title":"Disk full", "condition":"B", "data": data}}]});
+        let path = "/api/ruler/grafana/api/v1/rules/infra/export/?format=json";
+        let (status, file) = call(&pool, "POST", path, admin, Some(group)).await;
+        assert_eq!(status, 200, "{file}");
+        let rule = &file["groups"][0]["rules"][0];
+        assert_eq!(
+            (&rule["title"], &rule["labels"]["team"]),
+            (&json!("Disk full"), &json!("ops")),
+            "{file}"
+        );
+        let (status, saved) = call(&pool, "GET", "/api/v1/provisioning/alert-rules", admin, None).await;
+        assert_eq!((status, saved), (200, json!([])));
     }
 
     #[sqlx::test]
