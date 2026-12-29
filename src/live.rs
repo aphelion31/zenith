@@ -963,6 +963,16 @@ mod tests {
     async fn a_streaming_simulation_names_a_channel_that_sends_readings(pool: PgPool) {
         use crate::tests::call;
 
+        // The next message that is not a heartbeat.
+        async fn reply(socket: &mut Socket) -> Value {
+            loop {
+                let message = next(socket).await.unwrap();
+                if message != json!({}) {
+                    return message;
+                }
+            }
+        }
+
         viewer(&pool).await;
         let source = json!({ "name": "Sample", "uid": "sample", "type": "testdata" });
         let (status, _) = call(&pool, "POST", "/api/datasources", Some("superadmin"), Some(source)).await;
@@ -984,13 +994,13 @@ mod tests {
         };
         let connect = tungstenite::Message::text(json!({ "id": 1, "connect": {} }).to_string());
         socket.send(connect).await.unwrap();
-        next(&mut socket).await.unwrap();
+        reply(&mut socket).await;
         for (id, channel) in [
             (2, "default/ds/other/sim/sine/20hz"),
             (3, "default/ds/sample/sim/nope/20hz"),
         ] {
             socket.send(subscribe(id, channel)).await.unwrap();
-            let denied = next(&mut socket).await.unwrap();
+            let denied = reply(&mut socket).await;
             assert_eq!(denied["error"]["code"], 103, "{denied}");
         }
         socket
@@ -998,7 +1008,7 @@ mod tests {
             .await
             .unwrap();
         loop {
-            let message = next(&mut socket).await.unwrap();
+            let message = reply(&mut socket).await;
             let data = &message["push"]["pub"]["data"];
             if data["data"]["values"].is_array() {
                 assert_eq!(data["schema"]["fields"][1]["name"], "value", "{message}");
@@ -1017,12 +1027,12 @@ mod tests {
         let mut socket = server.open("user", None).await.unwrap();
         let connect = tungstenite::Message::text(json!({ "id": 1, "connect": {} }).to_string());
         socket.send(connect).await.unwrap();
-        next(&mut socket).await.unwrap();
+        reply(&mut socket).await;
         socket
             .send(subscribe(2, "default/ds/sample/sim/sine/20hz"))
             .await
             .unwrap();
-        let denied = next(&mut socket).await.unwrap();
+        let denied = reply(&mut socket).await;
         assert_eq!(denied["error"]["code"], 103, "{denied}");
     }
 
