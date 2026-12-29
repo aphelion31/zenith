@@ -488,6 +488,53 @@ mod tests {
     }
 
     #[sqlx::test]
+    async fn search_reports_recovering_instance_counts(pool: PgPool) {
+        let admin = Some("superadmin");
+        let path = "/apis/rules.alerting.grafana.app/v0alpha1/namespaces/default/searchAlertRules";
+        let rule = json!({"uid":"recover", "title":"Recover", "folderUID":"search", "ruleGroup":"g", "condition":"A", "data":[{"refId":"A"}]});
+        assert_eq!(
+            call(
+                &pool,
+                "POST",
+                "/api/folders",
+                admin,
+                Some(json!({"uid":"search","title":"Search"}))
+            )
+            .await
+            .0,
+            200
+        );
+        assert_eq!(
+            call(&pool, "POST", "/api/v1/provisioning/alert-rules", admin, Some(rule))
+                .await
+                .0,
+            201
+        );
+        sqlx::query("UPDATE alert_rule SET evaluated_at = now() WHERE uid = $1")
+            .bind("recover")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO alert_instance (org_id, rule_uid, key, labels, state, value, reason, missed, queries) SELECT org_id, uid, $1, $2, $3, $4, '', 0, $5 FROM alert_rule WHERE uid = $6")
+            .bind("host").bind(json!({})).bind(json!({"state":"Recovering", "fired":100, "since":200})).bind(1.0_f64).bind(json!({})).bind("recover").execute(&pool).await.unwrap();
+        let query = json!({"apiVersion":"search.grafana.app/v0alpha1", "kind":"SearchQuery", "fields":["state","totalsRecovering","totalsFiring"], "where":{"filter":{"field":"state","operator":"In","values":["Recovering"]}}});
+        let (code, result) = call(&pool, "POST", path, admin, Some(query)).await;
+        assert_eq!(code, 200, "{result}");
+        assert_eq!(result["metadata"]["totalHits"], 1, "{result}");
+        assert_eq!(result["items"][0]["fields"]["totalsRecovering"], 1, "{result}");
+    }
+
+    #[sqlx::test]
+    async fn search_rejects_duplicate_filter_fields(pool: PgPool) {
+        let admin = Some("superadmin");
+        let path = "/apis/rules.alerting.grafana.app/v0alpha1/namespaces/default/searchAlertRules";
+        let duplicate = json!({"apiVersion":"search.grafana.app/v0alpha1", "kind":"SearchQuery", "where":{"and":[{"filter":{"field":"folder","operator":"In","values":["search"]}}, {"filter":{"field":"folder","operator":"In","values":["search"]}}]}});
+        let (code, result) = call(&pool, "POST", path, admin, Some(duplicate)).await;
+        assert_eq!(code, 422, "{result}");
+        assert_eq!(result["details"]["causes"][0]["field"], "where.and[1].filter.field");
+    }
+
+    #[sqlx::test]
     async fn search_filters_pages_and_respects_folder_access(pool: PgPool) {
         let admin = Some("superadmin");
         for folder in ["open", "closed"] {
