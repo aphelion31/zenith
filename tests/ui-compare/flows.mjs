@@ -63,6 +63,21 @@ async function duplicate(page, uid) {
 }
 
 const flows = {
+  async 'save and restore an alert search'(page) {
+    await page.goto('/alerting/list');
+    const search = page.getByTestId('data-testid alerting search-input');
+    await search.fill('state:firing');
+    await search.press('Enter');
+    await page.getByRole('button', { name: /saved searches/i }).click();
+    await page.getByRole('button', { name: /save current search/i }).click();
+    await page.getByPlaceholder(/enter a name/i).fill('CI saved search');
+    await page.getByRole('button', { name: /^save$/i }).click();
+    await page.getByText('CI saved search', { exact: true }).waitFor();
+    await page.reload();
+    await page.getByRole('button', { name: /saved searches/i }).click();
+    await page.getByRole('link', { name: 'CI saved search' }).click();
+    await until(async () => await search.inputValue() === 'state:firing', 'saved alert search restored');
+  },
   async 'copy a panel and save'(page) {
     await duplicate(page, 'flow-copy');
     await save(page);
