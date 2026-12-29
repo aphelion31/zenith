@@ -258,6 +258,9 @@ const SETTINGS: &[(&str, Check)] = &[
         flag,
     ),
     ("datasources.default_manage_alerts_ui_toggle", flag),
+    ("sql_datasources.max_open_conns_default", count),
+    ("sql_datasources.max_idle_conns_default", count),
+    ("sql_datasources.max_conn_lifetime_default", count),
     ("secure_socks_datasource_proxy.show_ui", flag),
     ("date_formats.full_date", |v| !v.is_empty()),
     ("date_formats.interval_day", |v| !v.is_empty()),
@@ -1188,6 +1191,12 @@ mod tests {
         viewer(&pool).await;
         assert!(age().await, "written again within the interval");
         configure(&pool, &[]).await;
+        viewer(&pool).await;
+        assert!(age().await, "written again within the default interval");
+        sqlx::query("UPDATE account SET last_seen_at = now() - interval '16 minutes'")
+            .execute(&pool)
+            .await
+            .unwrap();
         viewer(&pool).await;
         assert!(!age().await);
     }

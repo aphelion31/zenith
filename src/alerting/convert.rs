@@ -63,11 +63,21 @@ async fn import_alertmanager(
             text(&headers, "x-grafana-alerting-config-identifier"),
         ),
     };
+    let identifier = text(&headers, "x-grafana-alerting-config-identifier");
+    // The preview of a promote sends the summary back, which is already in place.
+    if text(&headers, "x-grafana-alerting-dry-run") == "true"
+        && text(&headers, "x-grafana-alerting-promote") == "true"
+        && staged::summary(&pool, me.org_id)
+            .await?
+            .is_some_and(|staged| staged["identifier"] == identifier)
+    {
+        return Ok(success());
+    }
     if text(&headers, "x-grafana-alerting-dry-run") == "true" {
         alertmanager::check(&me, &pool, config, label.trim(), value.trim()).await?;
     } else {
         let (org_id, value) = (me.org_id, value.trim());
-        let (points, timings) = alertmanager::import(me, pool.clone(), config, label.trim(), value).await?;
+        let (points, timings, templates) = alertmanager::import(me, pool.clone(), config, label.trim(), value).await?;
         // Until it is promoted, what came with the import is read only on the pages.
         if text(&headers, "x-grafana-alerting-promote") != "true" {
             let identifier = match text(&headers, "x-grafana-alerting-config-identifier") {
@@ -76,6 +86,15 @@ async fn import_alertmanager(
             };
             provenance::mark(&pool, org_id, "contact", &points, "converted_prometheus", identifier).await?;
             provenance::mark(&pool, org_id, "mute", &timings, "converted_prometheus", identifier).await?;
+            provenance::mark(
+                &pool,
+                org_id,
+                "template",
+                &templates,
+                "converted_prometheus",
+                identifier,
+            )
+            .await?;
             let route = [format!("{}={value}", label.trim())];
             provenance::mark(&pool, org_id, "route", &route, "converted_prometheus", identifier).await?;
         }
@@ -108,7 +127,10 @@ async fn promote(
 
 pub fn router() -> Router<AppState> {
     let base = Router::new()
-        .route("/api/convert/api/v1/alerts", post(import_alertmanager))
+        .route(
+            "/api/convert/api/v1/alerts",
+            post(import_alertmanager).delete(staged::revert),
+        )
         .route("/api/convert/api/v1/alerts/{identifier}/promote", post(promote));
     PREFIXES.iter().fold(base, |router, prefix| {
         router
@@ -785,5 +807,6 @@ async fn delete_group(
 }
 
 pub mod alertmanager;
+pub(crate) mod staged;
 #[cfg(test)]
 pub(crate) mod tests;
