@@ -25,7 +25,8 @@ impl IntoResponse for SearchError {
         match self.1 {
             Some(field) => (StatusCode::UNPROCESSABLE_ENTITY, Json(json!({
                 "kind":"Status", "apiVersion":"v1", "status":"Failure", "reason":"Invalid", "code":422,
-                "message":"Invalid search query", "details":{"causes":[{"reason":"FieldValueInvalid", "field":field, "message":"Invalid value"}]}
+                "message":format!("SearchQuery.search.grafana.app is invalid: {field}: Invalid value"),
+                "details":{"group":"search.grafana.app", "kind":"SearchQuery", "causes":[{"reason":"FieldValueInvalid", "field":field, "message":"Invalid value"}]}
             }))).into_response(),
             None => self.0.into_response(),
         }
@@ -733,6 +734,24 @@ mod tests {
             assert_eq!(code, 422, "{field}: {result}");
             assert_eq!(result["details"]["causes"][0]["field"], "where.filter.values[0]");
         }
+    }
+
+    #[sqlx::test]
+    async fn invalid_search_status_identifies_the_query_kind(pool: PgPool) {
+        let query =
+            json!({"apiVersion":"search.grafana.app/v0alpha1","kind":"SearchQuery", "where":{"text":{"value":"*"}}});
+        let (code, body) = call(
+            &pool,
+            "POST",
+            "/apis/rules.alerting.grafana.app/v0alpha1/namespaces/default/searchAlertRules",
+            Some("superadmin"),
+            Some(query),
+        )
+        .await;
+        assert_eq!(code, 422, "{body}");
+        assert_eq!(body["details"]["group"], "search.grafana.app");
+        assert_eq!(body["details"]["kind"], "SearchQuery");
+        assert!(body["message"].as_str().unwrap().contains("where.text.value"));
     }
 
     #[sqlx::test]
