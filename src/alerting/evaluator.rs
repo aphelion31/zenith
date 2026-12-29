@@ -16,6 +16,7 @@ use sqlx::{Connection as _, PgConnection, PgPool};
 use tokio::{sync::Semaphore, task::JoinSet};
 
 use super::{
+    leader::Leader,
     loki,
     routing::Labels,
     rules::{Record, Rule},
@@ -62,6 +63,8 @@ struct Runs {
     lock: Option<(PgConnection, i32)>,
     /// The rules whose claim this process holds.
     held: Arc<Mutex<HashSet<(i64, String)>>>,
+    /// Whether this process is the one to evaluate, shared with the notifier.
+    leader: Arc<Leader>,
 }
 
 impl Runs {
@@ -71,6 +74,7 @@ impl Runs {
             slots: Arc::new(Semaphore::new(slots)),
             lock: None,
             held: Arc::default(),
+            leader: Arc::default(),
         }
     }
 
@@ -93,8 +97,8 @@ impl Runs {
 /// The class of the advisory locks servers hold while they live.
 const LIVING: i32 = 901;
 
-/// A connection of its own, so the lock goes when this process or its network does.
-async fn take_lock(pool: &PgPool) -> Result<(PgConnection, i32), sqlx::Error> {
+/// A connection outside the pool, for a lock that lives as long as it.
+pub(super) async fn lasting(pool: &PgPool) -> Result<PgConnection, sqlx::Error> {
     let mut connection = pool.acquire().await?.detach();
     // A host that vanishes is noticed in seconds, not in the hours the system waits by itself.
     for setting in [
@@ -104,6 +108,12 @@ async fn take_lock(pool: &PgPool) -> Result<(PgConnection, i32), sqlx::Error> {
     ] {
         sqlx::query(setting).execute(&mut connection).await?;
     }
+    Ok(connection)
+}
+
+/// A connection of its own, so the lock goes when this process or its network does.
+async fn take_lock(pool: &PgPool) -> Result<(PgConnection, i32), sqlx::Error> {
+    let mut connection = lasting(pool).await?;
     loop {
         let id: i32 = sqlx::query_scalar("SELECT (random() * 2147483646)::int")
             .fetch_one(&mut connection)
@@ -121,8 +131,9 @@ async fn take_lock(pool: &PgPool) -> Result<(PgConnection, i32), sqlx::Error> {
 
 /// Evaluates until `stop` resolves, then gives back the claims it still holds, so the server that
 /// takes over does not wait for them to expire.
-pub async fn run(pool: PgPool, stop: impl Future<Output = ()>) {
+pub(super) async fn run(pool: PgPool, leader: Arc<Leader>, stop: impl Future<Output = ()>) {
     let mut runs = Runs::new(AT_ONCE);
+    runs.leader = leader;
     let every = match Settings::load(&pool).await {
         Ok(settings) => settings.duration("unified_alerting.scheduler_tick_interval"),
         Err(error) => {
@@ -204,6 +215,9 @@ pub(crate) async fn tick(pool: &PgPool, now: DateTime<Utc>) -> Result<(), sqlx::
 /// Claims the due rules in one statement, so two servers never evaluate the same one, and starts
 /// their evaluations. A rule whose last evaluation still runs is left for a later tick.
 async fn start(pool: &PgPool, now: DateTime<Utc>, runs: &mut Runs) -> Result<(), sqlx::Error> {
+    let Some(term) = runs.leader.term(pool).await else {
+        return Ok(());
+    };
     let settings = Settings::load(pool).await?;
     let recording = !settings.is("recording_rules.enabled", "false");
     // Checked before the claim, so a rule that is skipped does not look evaluated.
@@ -265,6 +279,7 @@ async fn start(pool: &PgPool, now: DateTime<Utc>, runs: &mut Runs) -> Result<(),
         batch.sort_by_key(|due| (due.sequence && due.spec.record.is_none(), due.position));
         let (pool, settings, slots) = (pool.clone(), shared.clone(), runs.slots.clone());
         let (held, writes) = (runs.held.clone(), writes.clone());
+        let leader = runs.leader.clone();
         let wait = jitter(batch[0].org_id, &batch[0].spec.rule_group, spread);
         let mut claimed = held.lock().unwrap_or_else(PoisonError::into_inner);
         claimed.extend(batch.iter().map(|due| (due.org_id, due.uid.clone())));
@@ -277,12 +292,12 @@ async fn start(pool: &PgPool, now: DateTime<Utc>, runs: &mut Runs) -> Result<(),
                 // The claim covers a short wait only. A rule that gets no slot is left for a later
                 // tick, so that none is queued twice.
                 let done = match tokio::time::timeout(WAIT, slots.clone().acquire_owned()).await {
-                    Ok(Ok(_slot)) => evaluate(&pool, &settings, &due, now, &writes)
+                    Ok(Ok(_slot)) => evaluate(&pool, &settings, &due, now, &writes, (&leader, term))
                         .await
                         .inspect_err(|error| {
                             tracing::error!(%error, org = due.org_id, rule = due.uid, "alert state was not stored");
                         })
-                        .is_ok(),
+                        .unwrap_or(false),
                     _ => false,
                 };
                 if !done {
@@ -338,13 +353,18 @@ fn lease(settings: &Settings) -> Duration {
     spread + WAIT + (timeout + pause).saturating_mul(attempts) + write + Duration::from_secs(60)
 }
 
+/// False when this process stopped leading, nothing is queried or written then.
 async fn evaluate(
     pool: &PgPool,
     settings: &Settings,
     due: &Due,
     now: DateTime<Utc>,
     writes: &Semaphore,
-) -> Result<(), sqlx::Error> {
+    (leader, term): (&Leader, u64),
+) -> Result<bool, sqlx::Error> {
+    if leader.term(pool).await != Some(term) {
+        return Ok(false);
+    }
     let started = Instant::now();
     let timeout = settings
         .duration("unified_alerting.evaluation_timeout")
@@ -381,6 +401,10 @@ async fn evaluate(
     if limit.is_some_and(|limit| i64::try_from(count).unwrap_or(i64::MAX) > limit) {
         seen = Err("The rule returns more series than its limit allows".into());
     }
+    // The queries took a while, another server may lead by now.
+    if leader.term(pool).await != Some(term) {
+        return Ok(false);
+    }
     let done = match (&due.spec.record, seen) {
         (Some(target), Ok(series)) => {
             // Never closed, so this only waits for a turn.
@@ -416,7 +440,7 @@ async fn evaluate(
     .bind(started.elapsed().as_secs_f64())
     .execute(pool)
     .await?;
-    Ok(())
+    Ok(true)
 }
 
 /// How long the rules of one group wait within a tick, so that not all groups start at once.
@@ -1569,7 +1593,7 @@ mod tests {
     async fn a_server_that_stops_gives_back_its_claims(pool: PgPool) {
         hanging(&pool).await;
         let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
-        let server = tokio::spawn(run(pool.clone(), async {
+        let server = tokio::spawn(run(pool.clone(), Arc::default(), async {
             let _ = stopped.await;
         }));
         while claims(&pool).await == 0 {
@@ -1612,5 +1636,93 @@ mod tests {
             .await
             .unwrap();
         assert!(second.tasks.is_empty());
+    }
+
+    /// The alerts a notifier of this server sends at `now`.
+    async fn sent(pool: &PgPool, leader: &Leader, now: DateTime<Utc>) -> usize {
+        let count = std::sync::atomic::AtomicUsize::new(0);
+        super::super::notifier::tick_as(pool, now, leader, &|_, _, _| {
+            count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            async { Ok(()) }
+        })
+        .await
+        .unwrap();
+        count.into_inner()
+    }
+
+    #[sqlx::test]
+    async fn the_next_server_takes_over_and_the_old_leader_keeps_quiet(pool: PgPool) {
+        rule_on(&pool, "http://127.0.0.1:1").await;
+        single_node(&pool).await;
+        let contact = json!({ "uid": "hook", "name": "hook", "type": "webhook",
+            "settings": { "url": "http://127.0.0.1:1" } });
+        let path = "/api/v1/provisioning/contact-points";
+        assert_eq!(call(&pool, "POST", path, ADMIN, Some(contact)).await.0, 202);
+        let tree = json!({ "receiver": "hook", "group_wait": "0s" });
+        let path = "/api/v1/provisioning/policies";
+        assert_eq!(call(&pool, "PUT", path, ADMIN, Some(tree)).await.0, 202);
+        let (mut first, mut second) = (Runs::new(AT_ONCE), Runs::new(AT_ONCE));
+        let now = Utc::now();
+        start(&pool, now, &mut first).await.unwrap();
+        finish(&mut first).await;
+        let later = now + chrono::Duration::seconds(90);
+        // The alert is due for a message, which only the leader sends.
+        assert_eq!(sent(&pool, &second.leader, later).await, 0);
+        first.leader.disconnect().await;
+        // The database drops the lock a moment after the connection.
+        for _ in 0..100 {
+            if second.leader.term(&pool).await.is_some() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert_eq!(first.leader.term(&pool).await, None);
+        start(&pool, later, &mut first).await.unwrap();
+        assert!(first.tasks.is_empty());
+        assert_eq!(sent(&pool, &first.leader, later).await, 0);
+        start(&pool, later, &mut second).await.unwrap();
+        assert_eq!(second.tasks.len(), 1);
+        finish(&mut second).await;
+        assert_eq!(sent(&pool, &second.leader, later).await, 1);
+    }
+
+    #[sqlx::test]
+    async fn an_evaluation_that_outlives_the_leadership_stores_nothing(pool: PgPool) {
+        // A source that answers only once it is told to.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let (asked, answer) = (
+            Arc::new(tokio::sync::Notify::new()),
+            Arc::new(tokio::sync::Notify::new()),
+        );
+        let gate = (asked.clone(), answer.clone());
+        let source = axum::Router::new().fallback(move || async move {
+            gate.0.notify_one();
+            gate.1.notified().await;
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR
+        });
+        tokio::spawn(async move { axum::serve(listener, source).await.unwrap() });
+        rule_on(&pool, &url).await;
+        single_node(&pool).await;
+        let mut first = Runs::new(AT_ONCE);
+        start(&pool, Utc::now(), &mut first).await.unwrap();
+        asked.notified().await;
+        first.leader.disconnect().await;
+        let second = Leader::default();
+        for _ in 0..100 {
+            if second.term(&pool).await.is_some() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        answer.notify_one();
+        finish(&mut first).await;
+        let stored: i64 = sqlx::query_scalar("SELECT count(*) FROM alert_instance")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(stored, 0);
+        // The claim is given back, the new leader does not wait for it.
+        assert_eq!(claims(&pool).await, 0);
     }
 }
