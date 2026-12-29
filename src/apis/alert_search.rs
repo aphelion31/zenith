@@ -46,6 +46,46 @@ async fn checked_search(
         }
     }
     if let Some(node) = query.get("where") {
+        let leaves: Vec<(&Value, String)> = match node.get("and").and_then(Value::as_array) {
+            Some(children) => children
+                .iter()
+                .enumerate()
+                .map(|(i, child)| (child, format!("where.and[{i}]")))
+                .collect(),
+            None => vec![(node, "where".to_owned())],
+        };
+        for (leaf, path) in leaves {
+            if let Some(filter) = leaf.get("filter") {
+                let field = filter["field"].as_str().unwrap_or("");
+                if let Some(values) = filter["values"].as_array() {
+                    for (index, value) in values.iter().enumerate() {
+                        let Some(value) = value.as_str() else { continue };
+                        let invalid = value.is_empty()
+                            || value.contains('*')
+                            || match field {
+                                "paused" => ![
+                                    "true", "false", "1", "0", "TRUE", "FALSE", "True", "False", "T", "F", "t", "f",
+                                ]
+                                .contains(&value),
+                                "panelID" => value.parse::<i64>().map_or(true, |id| id == 0),
+                                "type" => !["alertrule", "recordingrule"].contains(&value),
+                                "notificationType" => !["SimplifiedRouting", "NamedRoutingTree"].contains(&value),
+                                "labels" => value.starts_with('!') || value.contains("!="),
+                                "datasourceUIDs" => {
+                                    !value
+                                        .bytes()
+                                        .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
+                                        || ["__expr__", "-100", "__ml__"].contains(&value)
+                                }
+                                _ => false,
+                            };
+                        if invalid {
+                            return Err(SearchError(BAD, Some(format!("{path}.filter.values[{index}]"))));
+                        }
+                    }
+                }
+            }
+        }
         if let Some(and) = node.get("and").and_then(Value::as_array) {
             let mut seen = HashSet::new();
             for (index, child) in and.iter().enumerate() {
@@ -555,7 +595,12 @@ fn matches_where(node: &Value, data: &Value, depth: usize) -> Result<bool, Error
         }
         let hit = values.iter().filter_map(Value::as_str).any(|wanted| match value {
             Value::Array(v) => v.iter().any(|one| one.as_str() == Some(wanted)),
-            Value::Bool(v) => wanted == v.to_string(),
+            Value::Bool(v) if field == "paused" => match wanted {
+                "1" | "t" | "T" | "TRUE" | "True" => *v,
+                "0" | "f" | "F" | "FALSE" | "False" => !*v,
+                _ => wanted == v.to_string(),
+            },
+            Value::String(v) if field == "panelID" => wanted.parse::<i64>().ok() == v.parse::<i64>().ok(),
             Value::String(v) => v == wanted,
             _ => false,
         });
