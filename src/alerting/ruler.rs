@@ -1105,11 +1105,12 @@ mod frontend_tests {
                 "data":[{"refId":"A", "datasourceUid":"x", "relativeTimeRange":{"from":600,"to":0},
                 "model":{"scenarioId":"csv_metric_values","stringInput":"1"}},
                 {"refId":"B", "datasourceUid":"__expr__", "model":{"type":"reduce", "expression":"A", "reducer":"last"}}]},
-            "for":"0s", "labels":{"team":"ops"}, "annotations":{"summary":"value {{ $values.A.Value }}"}
+            "for":"0s", "labels":{"team":"ops", "seen":"at {{ $values.A.Value }}"}, "annotations":{"summary":"value {{ $values.A.Value }}"}
         }});
         let (status, out) = call(&pool, "POST", "/api/v1/rule/test/grafana", admin, Some(payload.clone())).await;
         assert_eq!(status, 200, "{out}");
         assert_eq!(out[0]["annotations"]["summary"], "value 1");
+        assert_eq!(out[0]["labels"]["seen"], "at 1", "{out}");
         assert_eq!(out[0]["annotations"]["__values__"], r#"{"A":1.0,"B":1.0}"#, "{out}");
         assert_eq!(out[0]["labels"]["alertname"], "Preview", "{out}");
         let preview = async |scenario: &str, data: &str, pending: &str| {

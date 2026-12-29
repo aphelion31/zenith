@@ -422,7 +422,7 @@ testdata	errorType	n/a	makes Grafana's own page or plugin process crash on purpo
 testdata	errorStatusCode	done		503	{"scenarioId":"flaky_query","errorProbability":100}
 testdata	queryDelay	done		"soon"	{"scenarioId":"flaky_query","errorProbability":100}
 testdata	queryDelayVariability	todo	built, a random change of the wait that no answer shows
-testdata	flamegraphDiff	todo	the flame graph cannot draw a comparison yet, page work
+testdata	flamegraphDiff	todo	Grafana frontend datasource.ts renders the diff locally; browser verification still needed.
 testdata	channel	done		"random-labeled-stream"	{"scenarioId":"live","startValue":1,"spread":0}
 testdata	stream.type	done		"logs"	{"scenarioId":"streaming_client"}
 testdata	stream.speed	done		5000	{"scenarioId":"streaming_client"}
@@ -433,7 +433,7 @@ testdata	stream.url	n/a	the browser reads that address itself, a server reading 
 testdata	sim.key.type	done		"sine"	{"scenarioId":"simulation"}
 testdata	sim.key.tick	done		0.1	{"scenarioId":"simulation"}
 testdata	sim.config	done		{"altitude": "9"}	{"scenarioId":"simulation"}
-testdata	sim.stream	todo	live push of a simulation, needs a page that follows it
+testdata	sim.stream	todo	Grafana expects frame.meta.channel and live data; Zenith simulation returns a static frame.
 graphite	target	done		"c.d"	{}
 graphite	targetFull	n/a	the expanded form dashboards store when targets refer to each other; it is read as it is and dropped when the target box changes
 graphite	queryType	done		"tags"	{"fromAnnotations":true}
@@ -522,6 +522,6 @@ jaeger	maxDuration	done		"2s"	{"queryType":"search","service":"s"}
 jaeger	limit	done		3	{"queryType":"search","service":"s"}
 zipkin	query	done		"cd"	{}
 zipkin	queryType=traceID	n/a	the only lookup there is, so choosing it changes nothing
-zipkin	queryType=upload	todo	server reads the file text in query; needs the form
+zipkin	queryType=upload	todo	Grafana provides the upload form; server-side query upload test awaits CI.
 zipkin	serviceName	n/a	a step of the picker that ends in a trace id, which is all the query stores
 zipkin	spanName	n/a	a step of the picker that ends in a trace id, which is all the query stores
