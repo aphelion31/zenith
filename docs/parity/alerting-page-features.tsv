@@ -26,12 +26,12 @@ rules	Require labels and annotations on rule writes	done	src/ui/alerting/require
 rules	Evaluate a Tempo metrics query for an alert	done	src/alerting/evaluator.rs::tick; test alerting::evaluator::tests::a_rule_alerts_on_a_tempo_metrics_query
 rules	Choose no-data and error behavior	done	src/alerting/evaluator.rs::evaluate; test alerting::evaluator::tests::no_data_and_failures_follow_the_rule_for_all_series
 rules	Resolve a missing alert series after the configured evaluations	done	src/alerting/evaluator.rs; test alerting::evaluator::tests::a_series_that_disappears_resolves_after_two_evaluations
-rules	Review quality score and missing-field findings	todo	src/alerting/requirements.rs::missing rejects missing fields; it does not calculate scores or list findings.
-rules	Select detect-only rather than enforced field requirements	todo	src/alerting/requirements.rs::missing enforces all configured names; it has no detect-only mode.
-rules	Assign distinct quality requirements to teams	todo	src/alerting/requirements.rs::save stores organization requirements only; team-specific policies and folder ownership are absent.
+rules	Review quality score and missing-field findings	n/a	Belongs to upstream's enterprise build; the open source server and pages have only its API types and an off-by-default flag
+rules	Select detect-only rather than enforced field requirements	n/a	Belongs to upstream's enterprise build; the open source server and pages have only its API types and an off-by-default flag
+rules	Assign distinct quality requirements to teams	n/a	Belongs to upstream's enterprise build; the open source server and pages have only its API types and an off-by-default flag
 rules	Preview annotation and label templates with query values	done	src/alerting/ruler.rs::grafana_preview renders them with the queried values; test alerting::ruler::frontend_tests::frontend_previews_rule_without_saving
 rules	Bulk pause or resume all rules in a folder	done	src/alerting/ruler.rs::grafana_pause, skips provisioned rules; test alerting::ruler::tests::a_folder_is_paused_and_resumed_without_its_provisioned_rules
-rules	Save a rule search for later	todo	src/ui/alerting.rs::list filters query parameters; it does not save searches.
+rules	Save a rule search for later	done	The rule list keeps searches in user storage, src/apis.rs; test apis::tests::a_rule_search_is_saved_for_later_by_its_owner
 history	Inspect rule versions and restore a prior version	done	src/ui/alerting/versions.rs::restore_version; test ui::alerting::tests::rules_go_back_to_a_version_and_come_back_after_deletion
 history	Restore a deleted rule	done	src/ui/alerting/versions.rs::restore_deleted; test ui::alerting::tests::rules_go_back_to_a_version_and_come_back_after_deletion
 history	Filter state history by rule and label	done	src/ui/alerting/history.rs::page_of; test ui::alerting::tests::the_history_is_filtered_and_drawn_per_alert
@@ -43,7 +43,7 @@ history	Permanently remove a deleted rule from its recovery list	done	src/alerti
 history	Compare any two selected versions of a rule	done	Version history tab compares two checked versions from src/alerting/ruler.rs::grafana_versions; test alerting::ruler::frontend_tests::every_version_of_a_rule_has_a_number_to_compare_by
 history	Group notification history counts by selected dimensions	done	src/alerting/historian.rs::query; test ui::alerting::tests::sent_notifications_are_listed_only_for_folders_one_may_see
 history	Query notification history beyond ten thousand attempts	done	src/alerting/historian.rs::query reads one row at a time; test ui::alerting::tests::sent_notifications_are_listed_only_for_folders_one_may_see
-history	Filter notification history by one alert rule	todo	src/ui/alerting/sent.rs::page_of filters receiver and outcome, not rule UID.
+history	Filter notification history by one alert rule	done	CI browser flow tests ruleUID, matching entries and exclusion of other rules.
 silences	Create a label-matcher silence	done	src/ui/alerting/silences.rs::submit; test ui::alerting::tests::silences_are_created_changed_and_ended_with_plain_forms
 silences	Edit a silence	done	src/ui/alerting/silences.rs::submit; test ui::alerting::tests::silences_are_created_changed_and_ended_with_plain_forms
 silences	End a silence early	done	src/ui/alerting/silences.rs::end; test ui::alerting::tests::silences_are_created_changed_and_ended_with_plain_forms
@@ -59,8 +59,8 @@ policies	Continue matching sibling policies	done	src/alerting/routing.rs::Route:
 policies	Group notifications and configure wait and repeat intervals	done	src/alerting/notifier.rs::plan; test alerting::notifier::tests::a_group_waits_then_tells_changes_repeats_and_the_end
 policies	Retry a failed notification	done	src/alerting/notifier.rs::send; test alerting::notifier::tests::a_failed_message_is_tried_again_later
 policies	Send directly to a rule-specific contact point	done	src/alerting/notifier.rs::plan; test alerting::notifier::tests::a_rule_with_its_own_contact_point_skips_the_policies
-policies	Search notification policies	todo	src/ui/alerting/policies.rs::listing renders the tree; it does not accept a policy search term.
-policies	Suppress dependent alerts with inhibition rules	todo	src/alerting/notifier.rs::plan checks silences and timings, but has no source-target inhibition evaluation.
+policies	Search notification policies	done	The policies page filters the tree by matcher and contact point; test alerting::frontend::tests::the_policy_tree_carries_what_its_page_searches_by
+policies	Suppress dependent alerts with inhibition rules	done	src/alerting/inhibitions.rs::apply; tests alerting::notifier::tests::an_inhibited_alert_is_not_told_while_its_source_fires and inhibition_needs_equal_labels_and_ends_with_its_source
 contacts	Create a contact point with protected credentials	done	src/ui/alerting/contacts.rs::submit; test ui::alerting::tests::contact_points_have_typed_fields_and_never_show_credentials
 contacts	Edit a contact point without exposing its secret	done	src/ui/alerting/contacts.rs::submit; test ui::alerting::tests::contact_points_have_typed_fields_and_never_show_credentials
 contacts	Delete a contact point	done	src/ui/alerting/contacts.rs::delete; test ui::alerting::tests::contact_points_have_typed_fields_and_never_show_credentials
@@ -79,7 +79,7 @@ templates	Create a notification template	done	src/ui/alerting/messages.rs::save;
 templates	List notification templates	done	src/ui/alerting/messages.rs::list; test ui::alerting::tests::templates_are_written_listed_and_removed
 templates	Delete a notification template	done	src/ui/alerting/messages.rs::delete; test ui::alerting::tests::templates_are_written_listed_and_removed
 templates	Render notification templates with labels and conditionals	done	src/alerting/templates.rs::render; test alerting::templates::tests::the_template_language_covers_what_exported_files_use
-templates	Preview a notification template using sample alerts	todo	src/ui/alerting/messages.rs::form and ::save edit text only; neither accepts sample alerts or renders a preview.
+templates	Preview a notification template using sample alerts	done	src/alerting/frontend.rs::preview; test alerting::frontend::tests::a_template_can_be_previewed
 import	Import an alert rule file as paused rules	done	src/ui/alerting/import.rs::import; test ui::alerting::tests::a_rule_file_is_imported_paused_and_mistakes_keep_what_was_typed
 import	Import data-source rules into folders	done	src/ui/alerting/import.rs::import; test ui::alerting::tests::rules_of_a_data_source_are_imported_into_a_folder_per_file
 import	Import Alertmanager receivers, routes and mute times	done	src/ui/alerting/import.rs::alertmanager; test ui::alerting::tests::an_alertmanager_configuration_is_added_next_to_what_exists
