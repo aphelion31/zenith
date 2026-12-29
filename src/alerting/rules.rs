@@ -336,7 +336,7 @@ pub fn from_row(org_id: i64, (uid, spec): Row) -> Rule {
 pub async fn list(me: Session, State(pool): State<PgPool>) -> Result<Json<Vec<Rule>>, Error> {
     let rows: Vec<Row> = sqlx::query_as(
         "SELECT r.uid, r.spec FROM alert_rule r JOIN folder f ON f.org_id = r.org_id AND f.uid = r.folder_uid
-         WHERE r.org_id = $1 AND access_level(NULL, f.id, $2, $3) > 0
+         WHERE r.org_id = $1 AND may_rules(f.id, $2, $3, 'alert.rules:read')
          ORDER BY r.folder_uid, r.rule_group, r.position, r.title",
     )
     .bind(me.org_id)
