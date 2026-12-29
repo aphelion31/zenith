@@ -502,7 +502,7 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         "sharedWithMeFolderUID":"sharedwithme","sigV4AuthEnabled":false,"snapshotEnabled":true,
         "sqlConnectionLimits":{"connMaxLifetime":14400,"maxIdleConns":100,"maxOpenConns":100},
         "supportBundlesEnabled":false,"tokenExpirationDayLimit":"","trustedTypesDefaultPolicyEnabled":false,
-        "unifiedAlerting":{"alertStateHistoryBackend":"annotations","minInterval":"10s","notificationHistoryEnabled":false,
+        "unifiedAlerting":{"alertStateHistoryBackend":"annotations","minInterval":"10s","notificationHistoryEnabled":true,
             "recordingRulesEnabled":true,"stateHistory":{"backend":"annotations","prometheusMetricName":"GRAFANA_ALERTS"}},
         "unifiedAlertingEnabled":true,"verifyEmailEnabled":false,"viewersCanEdit":false
     });
@@ -522,6 +522,8 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
             "/unifiedAlerting/stateHistory/prometheusMetricName",
         ),
         ("date_formats.full_date", "/dateFormats/fullDate"),
+        ("date_formats.default_week_start", "/dateFormats/defaultWeekStart"),
+        ("date_formats.interval_millisecond", "/dateFormats/interval/millisecond"),
         ("date_formats.default_timezone", "/dateFormats/defaultTimezone"),
         ("date_formats.interval_day", "/dateFormats/interval/day"),
         ("date_formats.interval_hour", "/dateFormats/interval/hour"),
@@ -1154,6 +1156,7 @@ mod tests {
         let version = settings["buildInfo"]["version"].as_str().unwrap();
         assert!(include_str!("../web/upstream.env").contains(&format!("TAG=v{version}\n")));
         assert_eq!(settings["unifiedAlertingEnabled"], true);
+        assert_eq!(settings["unifiedAlerting"]["notificationHistoryEnabled"], true);
         assert_eq!(settings["grafanaJavascriptAgent"]["enabled"], json!(false));
         let fixture: Value =
             serde_json::from_str(include_str!("../tests/grafana-fixtures/recorded/viewer.json")).unwrap();
@@ -1265,6 +1268,8 @@ mod tests {
             ("recording_rules.enabled", "false"),
             ("recording_rules.default_datasource_uid", "metrics-target"),
             ("date_formats.full_date", "DD/MM/YYYY"),
+            ("date_formats.default_week_start", "monday"),
+            ("date_formats.interval_millisecond", "ss.SSS"),
             ("date_formats.interval_day", "DD/MM"),
             ("date_formats.default_timezone", "UTC"),
             ("date_formats.use_browser_locale", "true"),
@@ -1303,6 +1308,8 @@ mod tests {
                 "metrics-target"
             );
             assert_eq!(settings["dateFormats"]["fullDate"], "DD/MM/YYYY");
+            assert_eq!(settings["dateFormats"]["defaultWeekStart"], "monday");
+            assert_eq!(settings["dateFormats"]["interval"]["millisecond"], "ss.SSS");
             assert_eq!(settings["dateFormats"]["interval"]["day"], "DD/MM");
             assert_eq!(settings["dateFormats"]["defaultTimezone"], "UTC");
             assert_eq!(settings["dateFormats"]["useBrowserLocale"], true);

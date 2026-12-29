@@ -265,11 +265,15 @@ const SETTINGS: &[(&str, Check)] = &[
     ("date_formats.full_date", |v| !v.is_empty()),
     ("date_formats.interval_day", |v| !v.is_empty()),
     ("date_formats.interval_hour", |v| !v.is_empty()),
+    ("date_formats.interval_millisecond", |v| !v.is_empty()),
     ("date_formats.interval_minute", |v| !v.is_empty()),
     ("date_formats.interval_month", |v| !v.is_empty()),
     ("date_formats.interval_second", |v| !v.is_empty()),
     ("date_formats.interval_year", |v| !v.is_empty()),
     ("date_formats.use_browser_locale", flag),
+    ("date_formats.default_week_start", |v| {
+        matches!(v, "browser" | "saturday" | "sunday" | "monday")
+    }),
     ("date_formats.default_timezone", |v| {
         v == "browser" || v.eq_ignore_ascii_case("utc") || v.parse::<chrono_tz::Tz>().is_ok()
     }),
