@@ -298,4 +298,28 @@ mod tests {
         assert_eq!(status(&pool, "DELETE", &one, USER, Value::Null).await, 200);
         assert_eq!(find("").await["totalCount"], 2);
     }
+
+    #[sqlx::test]
+    async fn unstarred_queries_go_after_two_weeks(pool: PgPool) {
+        viewer(&pool).await;
+        // One old, one old with a star, one of thirteen days.
+        for expr in ["old", "kept", "recent"] {
+            let body = json!({ "datasourceUid": "prom", "queries": [{ "expr": expr }] });
+            let (code, reply) = crate::tests::call(&pool, "POST", "/api/query-history", USER, Some(body)).await;
+            assert_eq!(code, 200, "{reply}");
+        }
+        sqlx::query(
+            "UPDATE query_history SET starred = queries->0->>'expr' = 'kept',
+                 created_at = now() - CASE queries->0->>'expr' WHEN 'recent' THEN interval '13 days' ELSE interval '15 days' END",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        expire(&pool).await.unwrap();
+        let left: Vec<String> = sqlx::query_scalar("SELECT queries->0->>'expr' FROM query_history ORDER BY id")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        assert_eq!(left, ["kept", "recent"]);
+    }
 }
