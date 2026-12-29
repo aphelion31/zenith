@@ -1579,4 +1579,38 @@ mod tests {
         server.await.unwrap();
         assert_eq!(claims(&pool).await, 0);
     }
+
+    async fn single_node(pool: &PgPool) {
+        for (key, value) in [
+            ("unified_alerting.ha_single_node_evaluation", "true"),
+            ("unified_alerting.max_attempts", "1"),
+        ] {
+            sqlx::query("INSERT INTO server_setting VALUES ($1, $2)")
+                .bind(key)
+                .bind(value)
+                .execute(pool)
+                .await
+                .unwrap();
+        }
+    }
+
+    async fn finish(runs: &mut Runs) {
+        while runs.tasks.join_next().await.is_some() {}
+    }
+
+    #[sqlx::test]
+    async fn in_single_node_mode_only_one_server_evaluates(pool: PgPool) {
+        rule_on(&pool, "http://127.0.0.1:1").await;
+        single_node(&pool).await;
+        let (mut first, mut second) = (Runs::new(AT_ONCE), Runs::new(AT_ONCE));
+        let now = Utc::now();
+        start(&pool, now, &mut first).await.unwrap();
+        assert_eq!(first.tasks.len(), 1);
+        finish(&mut first).await;
+        // Due again and unclaimed, still not for the second server.
+        start(&pool, now + chrono::Duration::seconds(90), &mut second)
+            .await
+            .unwrap();
+        assert!(second.tasks.is_empty());
+    }
 }
