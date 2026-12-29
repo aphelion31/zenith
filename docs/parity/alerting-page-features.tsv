@@ -11,7 +11,7 @@ rules	Create a managed recording rule	done	test alerting::ruler::frontend_tests:
 rules	Edit a recording rule without losing its metric name	done	test alerting::ruler::frontend_tests::the_pages_keep_rules_through_group_saves
 rules	Configure a recovery threshold	done	tests alerting::ruler::frontend_tests::the_pages_keep_rules_through_group_saves, alerting::evaluator::tests::a_firing_series_recovers_only_past_the_recovery_threshold
 rules	Create a rule from a dashboard panel	done	test alerting::ruler::frontend_tests::the_pages_keep_rules_through_group_saves
-rules	Backtest a rule against past data	todo	The Grafana interface shows no backtest button: its flag is off and /api/v1/rule/backtest is not served.
+rules	Backtest a rule against past data	done	src/alerting/ruler.rs::grafana_backtest, flag alertingBacktesting; test alerting::ruler::frontend_tests::the_editor_backtests_a_rule_over_past_times
 rules	Pause and resume an alert rule	done	tests alerting::ruler::frontend_tests::the_pages_keep_rules_through_group_saves, alerting::ruler::frontend_tests::a_folder_is_paused_and_resumed_without_its_provisioned_rules
 rules	Delete an alert rule	done	test alerting::ruler::frontend_tests::the_pages_keep_rules_through_group_saves
 rules	Search rules by name, state and folder	done	tests alerting::status::tests::frontend_rule_list_searches_names_and_filters_rule_type, alerting::status::tests::frontend_search_folder_matches_parent_path, alerting::status::tests::frontend_rule_list_filters_alert_instances

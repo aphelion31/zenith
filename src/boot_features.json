@@ -1,5 +1,6 @@
 {
   "alertRuleRestore": true,
+  "alertingBacktesting": true,
   "alertingListViewV2": true,
   "alertingNavigationV2": true,
   "alertingNotificationHistory": true,

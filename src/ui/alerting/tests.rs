@@ -601,6 +601,11 @@ async fn data_source_switches_start_from_the_server_settings(pool: PgPool) {
     let am =
         json!({ "name": "Pager", "uid": "am", "type": "alertmanager", "access": "proxy", "url": "http://127.0.0.1:9" });
     api(&pool, "POST", "/api/datasources", am).await;
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/sources", None).await;
+    assert!(
+        html.contains("/sources/edit/am\"") && html.contains(">Pager</a>"),
+        "{html}"
+    );
     let (_, _, html) = send(&pool, "superadmin", "/sources/edit/prom", None).await;
     assert!(html.contains("name=\"manageAlerts\" checked"), "{html}");
     sqlx::query(
@@ -611,6 +616,8 @@ async fn data_source_switches_start_from_the_server_settings(pool: PgPool) {
     .unwrap();
     let (_, _, html) = send(&pool, "superadmin", "/sources/edit/prom", None).await;
     assert!(html.contains("name=\"manageAlerts\">"), "{html}");
+    let (_, _, html) = send(&pool, "superadmin", "/alerting/sources", None).await;
+    assert!(!html.contains(">Prom<"), "{html}");
 }
 
 #[sqlx::test]

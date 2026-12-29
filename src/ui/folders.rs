@@ -60,7 +60,6 @@ fn parsed<T: DeserializeOwned>(value: Value) -> Result<T, Error> {
 #[derive(sqlx::FromRow)]
 pub(super) struct Choice {
     pub uid: String,
-    pub title: String,
     /// The titles from the top down, without folders the account cannot see.
     pub path: String,
     /// One that is only viewed is listed, so its absence does not puzzle anyone, but cannot be picked.
@@ -78,7 +77,7 @@ pub(super) async fn choices(pool: &PgPool, me: &Session) -> Result<Vec<Choice>, 
                  access_level(NULL, f.id, $2, $3)
              FROM folder f JOIN tree t ON f.parent_id = t.id
          )
-         SELECT uid, title, path, level >= 2 AS editable FROM tree WHERE level > 0 ORDER BY lower(path), uid",
+         SELECT uid, path, level >= 2 AS editable FROM tree WHERE level > 0 ORDER BY lower(path), uid",
     )
     .bind(me.org_id)
     .bind(me.account_id)

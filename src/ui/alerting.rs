@@ -6,6 +6,7 @@ pub(super) mod firing;
 mod groups;
 mod import;
 mod requirements;
+mod source_rules;
 #[cfg(test)]
 mod tests;
 
@@ -39,6 +40,7 @@ pub fn router() -> Router<AppState> {
             "/alerting/admin/alertmanager",
             get(external::page_of).post(external::switch),
         )
+        .route("/alerting/sources", get(source_rules::list).post(source_rules::keep))
         .route("/alerting/groups", get(groups::list).post(groups::change))
         .route("/alerting/import", get(import::form).post(import::import))
         .route("/alerting/import/alertmanager", post(import::alertmanager))
