@@ -105,11 +105,24 @@ async fn search(
 ) -> Result<Json<Value>, Error> {
     within(&me, &namespace)?;
     let obj = query.as_object().ok_or(BAD)?;
-    if obj
-        .keys()
-        .any(|key| !["apiVersion", "kind", "where", "sort", "fields", "limit", "continue"].contains(&key.as_str()))
-    {
+    if obj.keys().any(|key| {
+        ![
+            "apiVersion",
+            "kind",
+            "where",
+            "sort",
+            "fields",
+            "limit",
+            "continue",
+            "labelSelector",
+        ]
+        .contains(&key.as_str())
+    }) {
         return Err(BAD);
+    }
+    let selector = obj.get("labelSelector").filter(|value| !value.is_null());
+    if let Some(selector) = selector {
+        matches_group(selector, "")?;
     }
     let sort = obj.get("sort").map(|value| value.as_array().ok_or(BAD)).transpose()?;
     if sort.is_some_and(|sort| {
@@ -201,6 +214,11 @@ async fn search(
     }
     let mut hits = Vec::new();
     for rule in found.into_iter().filter(|rule| rule.record.is_some() == recording) {
+        if let Some(selector) = selector
+            && !matches_group(selector, &rule.rule_group)?
+        {
+            continue;
+        }
         let state = by_uid.get(&rule.uid).cloned().unwrap_or_default();
         let labels: Vec<String> = rule
             .labels
@@ -350,6 +368,52 @@ async fn search(
     Ok(Json(
         json!({"apiVersion":"search.grafana.app/v0alpha1","kind":"SearchResults","metadata":metadata,"items":items}),
     ))
+}
+
+fn matches_group(selector: &Value, group: &str) -> Result<bool, Error> {
+    let selector = selector.as_object().ok_or(BAD)?;
+    if selector
+        .keys()
+        .any(|key| key != "matchLabels" && key != "matchExpressions")
+    {
+        return Err(BAD);
+    }
+    let mut selected = true;
+    let mut seen = false;
+    if let Some(labels) = selector.get("matchLabels") {
+        for (key, value) in labels.as_object().ok_or(BAD)? {
+            if key != "grafana.com/group" {
+                return Err(BAD);
+            }
+            selected &= value.as_str().ok_or(BAD)? == group;
+            seen = true;
+        }
+    }
+    if let Some(expressions) = selector.get("matchExpressions") {
+        for expression in expressions.as_array().ok_or(BAD)? {
+            let object = expression.as_object().ok_or(BAD)?;
+            if seen
+                || object
+                    .keys()
+                    .any(|key| !["key", "operator", "values"].contains(&key.as_str()))
+                || expression["key"] != "grafana.com/group"
+            {
+                return Err(BAD);
+            }
+            let values = expression["values"].as_array().ok_or(BAD)?;
+            if values.is_empty() || values.iter().any(|value| !value.is_string()) {
+                return Err(BAD);
+            }
+            let found = values.iter().any(|value| value.as_str() == Some(group));
+            selected &= match expression["operator"].as_str() {
+                Some("In") => found,
+                Some("NotIn") => !found,
+                _ => return Err(BAD),
+            };
+            seen = true;
+        }
+    }
+    Ok(selected)
 }
 
 fn matches_where(node: &Value, data: &Value, depth: usize) -> Result<bool, Error> {
@@ -621,6 +685,12 @@ mod tests {
         assert_eq!(code, 200, "{result}");
         assert_eq!(result["metadata"]["totalHits"], 1, "{result}");
         assert_eq!(result["items"][0]["resource"]["name"], "one");
+        let expression = json!({"apiVersion":"search.grafana.app/v0alpha1", "kind":"SearchQuery", "labelSelector":{"matchExpressions":[{"key":"grafana.com/group","operator":"NotIn","values":["first"]}]}});
+        let (code, result) = call(&pool, "POST", path, admin, Some(expression)).await;
+        assert_eq!(code, 200, "{result}");
+        assert_eq!(result["items"][0]["resource"]["name"], "two");
+        let invalid = json!({"apiVersion":"search.grafana.app/v0alpha1", "kind":"SearchQuery", "labelSelector":{"matchLabels":{"other":"first"}}});
+        assert_eq!(call(&pool, "POST", path, admin, Some(invalid)).await.0, 422);
     }
 
     #[sqlx::test]
