@@ -109,14 +109,29 @@ async function sectioned(page, uid) {
 const flows = {
   async 'open the panel editor'(page) {
     await board(page, 'flow-editor', {});
-    await header(page, 'Two series').hover();
-    const started = Date.now();
-    await page.keyboard.press('e');
-    await page.getByTestId('data-testid toggle-viz-picker').waitFor({ timeout: 60000 });
-    console.log(`panel editor of ${new URL(page.url()).port}: ${Date.now() - started} ms`);
-    // A result that holds the whole scene makes the editor deep copy all of it.
-    const holdsScene = await page.evaluate(() => Boolean(window.__grafanaSceneContext.state.body.state.grid.state
-      .children[0].state.body.state.$data.state.data.request.scopedVars.__sceneObject.value.state));
+    const times = [];
+    for (let run = 0; run < 3; run++) {
+      await page.goto('/d/flow-editor');
+      await header(page, 'Two series').hover();
+      const started = Date.now();
+      await page.keyboard.press('e');
+      await page.getByTestId('data-testid toggle-viz-picker').waitFor({ timeout: 60000 });
+      times.push(Date.now() - started);
+    }
+    // The objects a deep copy of the panel's result walks, and whether the scene is among them.
+    const { objects, holdsScene } = await page.evaluate(() => {
+      const data = window.__grafanaSceneContext.state.body.state.grid.state.children[0].state.body.state.$data.state.data;
+      const seen = new Set();
+      const queue = [data];
+      while (queue.length && seen.size < 200000) {
+        const next = queue.pop();
+        if (!next || typeof next !== 'object' || seen.has(next)) continue;
+        seen.add(next);
+        queue.push(...Object.values(next));
+      }
+      return { objects: seen.size, holdsScene: Boolean(data.request.scopedVars.__sceneObject.value.state) };
+    });
+    console.log(`panel editor of ${new URL(page.url()).port}: ${times.join(', ')} ms, ${objects} data objects`);
     if (holdsScene) throw new Error('the panel result holds the scene');
   },
   async 'copy a panel and save'(page) {

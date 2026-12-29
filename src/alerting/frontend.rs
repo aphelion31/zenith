@@ -255,13 +255,36 @@ mod tests {
 
     #[sqlx::test]
     async fn a_template_can_be_previewed(pool: PgPool) {
-        let body = json!({ "name": "mine", "template": "{{ define \"hi\" }}{{ .Status }}{{ end }}",
-            "alerts": [{ "labels": [{ "key": "team", "value": "db" }], "annotations": [] }] });
+        let body = json!({ "name": "mine", "template": "{{ define \"hi\" }}{{ .Status }} {{ range .Alerts }}{{ .Labels.team }} {{ .Annotations.summary }}{{ end }}{{ end }}",
+            "alerts": [{ "labels": [{ "key": "team", "value": "db" }],
+                "annotations": [{ "key": "summary", "value": "disk full" }] }] });
         let path = "/api/alertmanager/grafana/config/api/v1/templates/test";
         let (status, found) = call(&pool, "POST", path, ADMIN, Some(body.clone())).await;
         assert_eq!(status, 200, "{found}");
-        assert_eq!(found["results"], json!([{ "name": "hi", "text": "firing" }]), "{found}");
+        assert_eq!(
+            found["results"],
+            json!([{ "name": "hi", "text": "firing db disk full" }]),
+            "{found}"
+        );
         assert_eq!(call(&pool, "POST", path, Some("user"), Some(body)).await.0, 403);
+    }
+
+    #[sqlx::test]
+    async fn the_policy_tree_carries_what_its_page_searches_by(pool: PgPool) {
+        let point = json!({ "uid": "a", "name": "ops", "type": "webhook",
+            "settings": { "url": "http://127.0.0.1:9/x" } });
+        let (status, body) = call(&pool, "POST", "/api/v1/provisioning/contact-points", ADMIN, Some(point)).await;
+        assert_eq!(status, 202, "{body}");
+        let tree = json!({ "receiver": "ops",
+            "routes": [{ "receiver": "ops", "object_matchers": [["team", "=", "db"]] }] });
+        let (status, body) = call(&pool, "PUT", "/api/v1/provisioning/policies", ADMIN, Some(tree)).await;
+        assert_eq!(status, 202, "{body}");
+        // The page filters by matcher and contact point over the whole tree.
+        let (status, found) = call(&pool, "GET", CONFIG, Some("user"), None).await;
+        assert_eq!(status, 200, "{found}");
+        let route = &found["alertmanager_config"]["route"]["routes"][0];
+        assert_eq!(route["receiver"], "ops", "{found}");
+        assert_eq!(route["object_matchers"], json!([["team", "=", "db"]]), "{found}");
     }
 
     #[sqlx::test]
