@@ -311,7 +311,9 @@ async fn search(
                 .into_iter()
                 .zip(counts)
                 {
-                    data[name] = json!(count);
+                    if count > 0 {
+                        data[name] = json!(count);
+                    }
                 }
             }
             data["lastError"] = state["lastError"].clone();
