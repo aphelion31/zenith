@@ -62,6 +62,8 @@ zune-jpeg = "0.5"
 fancy-regex = { version = "0.14", default-features = false, features = ["std", "unicode", "perf"] }
 
 [dev-dependencies]
+# A paused clock, to measure waits exactly.
+tokio = { version = "1", features = ["test-util"] }
 axum = { version = "0.8", features = ["http2"] }
 rsa = "0.9"
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }

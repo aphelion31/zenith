@@ -1162,6 +1162,31 @@ async fn query_meta_identifies_each_requester(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn query_meta_answers_the_name_of_who_asks_not_the_login(pool: PgPool) {
+    let uid = create(&pool, json!({ "name": "Sample", "type": "testdata" })).await;
+    let range = super::query::Range {
+        from: 1700000000000,
+        to: 1700000060000,
+    };
+    for (name, login) in [("Ana Lima", "ana@example.com"), ("Budi S", "budi@example.com")] {
+        let me = crate::session::Session {
+            account_id: 0,
+            email: login.into(),
+            name: name.into(),
+            is_admin: true,
+            org_id: 1,
+            org_role: "Admin".into(),
+        };
+        let query = json!({ "refId": "A", "datasource": { "uid": uid }, "scenarioId": "query_meta" });
+        let out = super::query::run_for(&pool, &me, vec![query], range).await.unwrap();
+        let frames = out["A"].as_ref().unwrap();
+        let values = frames[0].to_json("A")["data"]["values"].clone();
+        // As upstream: the key is `username`, the value is the person's name.
+        assert_eq!(values, json!([["username"], [name]]));
+    }
+}
+
+#[sqlx::test]
 async fn jaeger_and_zipkin_traces(pool: PgPool) {
     let (url, seen) = stub(
         json!({ "data": [{ "traceID": "ab", "processes": { "p1": { "serviceName": "api" } },

@@ -402,6 +402,23 @@ async fn every_done_query_field_has_a_box_and_an_effect(pool: PgPool) {
         // As the editor saves it: a builder writes its query then.
         finish(kind, &mut before);
         finish(kind, &mut after);
+        // Only the length of the wait changes, no answer shows it:
+        // data::testdata::tests::flaky_delay_stays_within_the_configured_range measures it.
+        if path == "queryDelayVariability" {
+            continue;
+        }
+        // Raw SQL reaches InfluxDB only when the source speaks SQL.
+        let sql;
+        let uid = if (kind, path) == ("influxdb", "rawSql") {
+            let body = json!({ "name": "influx-sql", "uid": "influx-sql", "type": kind, "url": url,
+                "jsonData": { "version": "SQL", "dbName": "d" } });
+            let (status, out) = call(&pool, "POST", "/api/datasources", ADMIN, Some(body)).await;
+            assert_eq!(status, 200, "{out}");
+            sql = "influx-sql".to_owned();
+            &sql
+        } else {
+            uid
+        };
         let first = outcome(&pool, &seen, uid, before).await;
         if first == outcome(&pool, &seen, uid, after).await {
             idle.push(format!("{line}\n  {first}"));

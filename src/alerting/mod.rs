@@ -1,5 +1,7 @@
 //! Alerting: rules, their evaluation state, and who gets notified.
 
+use std::sync::Arc;
+
 use axum::{Router, http::StatusCode};
 use sqlx::PgPool;
 
@@ -17,6 +19,7 @@ pub mod frontend;
 pub mod groups;
 mod historian;
 pub mod inhibitions;
+mod leader;
 mod loki;
 pub mod mute_timings;
 pub mod notification;
@@ -78,11 +81,12 @@ pub fn start(
     screenshots: Option<screenshot::Screenshots>,
     stop: impl Future<Output = ()> + Send + 'static,
 ) -> tokio::task::JoinHandle<()> {
-    let evaluator = tokio::spawn(evaluator::run(pool.clone(), stop));
+    let leader = Arc::<leader::Leader>::default();
+    let evaluator = tokio::spawn(evaluator::run(pool.clone(), leader.clone(), stop));
     tokio::spawn(ruler_sync::run(pool.clone()));
     tokio::spawn(alertmanager_sync::run(pool.clone()));
     let contacts = pool.clone();
-    tokio::spawn(notifier::run(pool.clone(), move |org_id, uid, mut note| {
+    tokio::spawn(notifier::run(pool.clone(), leader, move |org_id, uid, mut note| {
         let pool = contacts.clone();
         let screenshots = screenshots.clone();
         async move {

@@ -105,20 +105,33 @@ async fn failing_scenarios_say_why() {
     );
 }
 
-#[tokio::test]
+// The clock is paused, so a wait takes exactly its length.
+#[tokio::test(start_paused = true)]
 async fn flaky_delay_stays_within_the_configured_range() {
-    let start = tokio::time::Instant::now();
-    run(
-        &json!({ "scenarioId": "flaky_query", "queryDelay": "200ms", "queryDelayVariability": 25,
-        "errorProbability": 0, "maxDataPoints": 2 }),
-        RANGE,
-    )
-    .await
-    .unwrap();
-    let elapsed = start.elapsed();
-    assert!(elapsed >= std::time::Duration::from_millis(150), "{elapsed:?}");
-    // Allow for a busy CI runner after the timer expires.
-    assert!(elapsed < std::time::Duration::from_secs(3), "{elapsed:?}");
+    for (delay, variability, shortest, longest) in [
+        ("200ms", 25, 150, 250),
+        ("200ms", 0, 200, 200),
+        // More than all of it never waits less than nothing.
+        ("200ms", 300, 0, 800),
+        ("60s", 0, 30_000, 30_000),
+    ] {
+        let query = json!({ "scenarioId": "flaky_query", "queryDelay": delay,
+            "queryDelayVariability": variability, "errorProbability": 0, "maxDataPoints": 2 });
+        let (mut low, mut high) = (u128::MAX, 0);
+        for _ in 0..200 {
+            let start = tokio::time::Instant::now();
+            run(&query, RANGE).await.unwrap();
+            let waited = start.elapsed().as_millis();
+            (low, high) = (low.min(waited), high.max(waited));
+        }
+        // The timer rounds up to the next millisecond.
+        assert!(
+            low >= shortest && high <= longest + 1,
+            "{delay} {variability}: {low}..{high}"
+        );
+        // With a variability the waits differ.
+        assert_eq!(low < high, variability > 0, "{delay} {variability}: {low}..{high}");
+    }
 }
 
 #[tokio::test]
@@ -144,6 +157,9 @@ async fn the_query_editor_gets_its_list_of_scenarios(pool: sqlx::PgPool) {
     let (status, found) = call(&pool, "GET", path, Some("superadmin"), None).await;
     assert_eq!(status, 200, "{found}");
     assert_eq!(found[0]["id"], "random_walk");
+    for id in ["grafana_api", "query_meta"] {
+        assert!(found.as_array().unwrap().iter().any(|one| one["id"] == id), "{id}");
+    }
 }
 
 /// The CSV inputs of upstream's `testdata` golden files, with the columns those files hold.

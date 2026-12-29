@@ -406,6 +406,7 @@ const SETTINGS: &[(&str, Check)] = &[
     ("snapshots.enabled", flag),
     ("snapshots.public_mode", flag),
     ("unified_alerting.execute_alerts", flag),
+    ("unified_alerting.ha_single_node_evaluation", flag),
     ("unified_alerting.screenshots.capture", flag),
     ("unified_alerting.screenshots.include_alert_history", flag),
     ("unified_alerting.screenshots.capture_timeout", |v| {

@@ -37,6 +37,7 @@ mod socks;
 mod sql;
 mod sqlexpr;
 mod testdata;
+pub(crate) use testdata::{sim_channel, sim_rows};
 mod traces;
 pub mod transform;
 mod tsdb;
