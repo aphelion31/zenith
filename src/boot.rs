@@ -519,6 +519,8 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
             "/unifiedAlerting/stateHistory/prometheusMetricName",
         ),
         ("date_formats.full_date", "/dateFormats/fullDate"),
+        ("date_formats.default_week_start", "/dateFormats/defaultWeekStart"),
+        ("date_formats.interval_millisecond", "/dateFormats/interval/millisecond"),
         ("date_formats.default_timezone", "/dateFormats/defaultTimezone"),
         ("date_formats.interval_day", "/dateFormats/interval/day"),
         ("date_formats.interval_hour", "/dateFormats/interval/hour"),
@@ -1256,6 +1258,8 @@ mod tests {
             ("recording_rules.enabled", "false"),
             ("recording_rules.default_datasource_uid", "metrics-target"),
             ("date_formats.full_date", "DD/MM/YYYY"),
+            ("date_formats.default_week_start", "monday"),
+            ("date_formats.interval_millisecond", "ss.SSS"),
             ("date_formats.interval_day", "DD/MM"),
             ("date_formats.default_timezone", "UTC"),
             ("date_formats.use_browser_locale", "true"),
@@ -1294,6 +1298,8 @@ mod tests {
                 "metrics-target"
             );
             assert_eq!(settings["dateFormats"]["fullDate"], "DD/MM/YYYY");
+            assert_eq!(settings["dateFormats"]["defaultWeekStart"], "monday");
+            assert_eq!(settings["dateFormats"]["interval"]["millisecond"], "ss.SSS");
             assert_eq!(settings["dateFormats"]["interval"]["day"], "DD/MM");
             assert_eq!(settings["dateFormats"]["defaultTimezone"], "UTC");
             assert_eq!(settings["dateFormats"]["useBrowserLocale"], true);
