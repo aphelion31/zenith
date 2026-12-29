@@ -883,7 +883,36 @@ mod frontend_tests {
         let (status, out) = call(&pool, "POST", "/api/v1/rule/test/grafana", admin, Some(payload.clone())).await;
         assert_eq!(status, 200, "{out}");
         assert_eq!(out[0]["annotations"]["summary"], "value 1");
-        let mut unnamed = payload;
+        assert_eq!(out[0]["annotations"]["__values__"], r#"{"A":1.0,"B":1.0}"#, "{out}");
+        assert_eq!(out[0]["labels"]["alertname"], "Preview", "{out}");
+        let preview = async |scenario: &str, data: &str, pending: &str| {
+            let mut asked = payload.clone();
+            asked["rule"]["for"] = json!(pending);
+            asked["rule"]["grafana_alert"]["no_data_state"] = json!("NoData");
+            asked["rule"]["grafana_alert"]["exec_err_state"] = json!("Error");
+            asked["rule"]["grafana_alert"]["data"][0]["model"] = json!({"scenarioId": scenario, "stringInput": data});
+            let (status, out) = call(&pool, "POST", "/api/v1/rule/test/grafana", admin, Some(asked)).await;
+            assert_eq!(status, 200, "{out}");
+            assert_eq!(out.as_array().map(Vec::len), Some(1), "{out}");
+            out[0].clone()
+        };
+        // An instance that does not breach is answered too, already ended.
+        let quiet = preview("csv_metric_values", "0", "0s").await;
+        assert_eq!(quiet["labels"]["alertname"], "Preview", "{quiet}");
+        assert_eq!(quiet["startsAt"], quiet["endsAt"], "{quiet}");
+        let firing = preview("csv_metric_values", "1", "0s").await;
+        assert_ne!(firing["startsAt"], firing["endsAt"], "{firing}");
+        let empty = preview("no_data_points", "", "0s").await;
+        assert_eq!(empty["labels"]["alertname"], "DatasourceNoData", "{empty}");
+        assert_eq!(empty["labels"]["rulename"], "Preview", "{empty}");
+        // Waiting out the pending period, it keeps its own name and says why.
+        let waiting = preview("no_data_points", "", "5m").await;
+        assert_eq!(waiting["labels"]["alertname"], "Preview", "{waiting}");
+        assert_eq!(waiting["annotations"]["grafana_state_reason"], "NoData", "{waiting}");
+        let failed = preview("no_such_scenario", "", "0s").await;
+        assert_eq!(failed["labels"]["alertname"], "DatasourceError", "{failed}");
+        assert!(failed["annotations"]["Error"].is_string(), "{failed}");
+        let mut unnamed = payload.clone();
         unnamed["rule"]["grafana_alert"]
             .as_object_mut()
             .unwrap()
