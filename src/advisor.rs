@@ -51,15 +51,7 @@ pub struct Check {
 /// What the last scheduled run found, by org. Kept by this server only, so a restart forgets it
 /// until the next run.
 static LAST: LazyLock<Mutex<Runs>> = LazyLock::new(Mutex::default);
-type Runs = BTreeMap<i64, (String, Vec<Check>)>;
-
-/// When the last scheduled run of this org was, and what it found.
-pub fn last(org_id: i64) -> Option<(String, Vec<Check>)> {
-    LAST.lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .get(&org_id)
-        .cloned()
-}
+type Runs = BTreeMap<i64, Vec<Check>>;
 
 /// The findings of the last scheduled run as `/metrics` lines, for an alert rule to watch.
 pub fn metrics(out: &mut String) {
@@ -68,7 +60,7 @@ pub fn metrics(out: &mut String) {
         return;
     }
     out.push_str("# TYPE zenith_advisor_findings gauge\n");
-    for (org_id, (_, checks)) in last.iter() {
+    for (org_id, checks) in last.iter() {
         for check in checks {
             let (id, count) = (check.id, check.findings.len());
             let _ = writeln!(
@@ -114,10 +106,9 @@ async fn sweep(pool: &PgPool, key: &Key) -> Result<(), Error> {
                 "the advisor found problems"
             );
         }
-        let at = chrono::Utc::now().format("%Y-%m-%d %H:%M UTC").to_string();
         LAST.lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .insert(org_id, (at, checks));
+            .insert(org_id, checks);
     }
     Ok(())
 }
