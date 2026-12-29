@@ -57,6 +57,34 @@ async fn checked_search(
         for (leaf, path) in leaves {
             if let Some(filter) = leaf.get("filter") {
                 let field = filter["field"].as_str().unwrap_or("");
+                let bad_field = ![
+                    "name",
+                    "type",
+                    "notificationType",
+                    "folder",
+                    "datasourceUIDs",
+                    "labels",
+                    "paused",
+                    "dashboardUID",
+                    "panelID",
+                    "receiver",
+                    "routingTree",
+                    "state",
+                    "health",
+                    "metric",
+                    "targetDatasourceUID",
+                ]
+                .contains(&field);
+                if bad_field {
+                    return Err(SearchError(BAD, Some(format!("{path}.filter.field"))));
+                }
+                let op = filter["operator"].as_str().unwrap_or("");
+                if op != "In" && !(op == "NotIn" && ["labels", "state", "health"].contains(&field)) {
+                    return Err(SearchError(BAD, Some(format!("{path}.filter.operator"))));
+                }
+                if filter["values"].as_array().is_none_or(|values| values.is_empty()) {
+                    return Err(SearchError(BAD, Some(format!("{path}.filter.values"))));
+                }
                 if let Some(values) = filter["values"].as_array() {
                     for (index, value) in values.iter().enumerate() {
                         let Some(value) = value.as_str() else { continue };
@@ -83,6 +111,21 @@ async fn checked_search(
                             return Err(SearchError(BAD, Some(format!("{path}.filter.values[{index}]"))));
                         }
                     }
+                }
+            }
+            if let Some(text) = leaf.get("text")
+                && text["value"]
+                    .as_str()
+                    .is_none_or(|value| value.trim().is_empty() || value.contains(['*', '%']))
+            {
+                return Err(SearchError(BAD, Some(format!("{path}.text.value"))));
+            }
+            if let Some(regex) = leaf.get("regex") {
+                if regex["field"].as_str() != Some("labels") {
+                    return Err(SearchError(BAD, Some(format!("{path}.regex.field"))));
+                }
+                if matches_where(leaf, &json!({}), 1).is_err() {
+                    return Err(SearchError(BAD, Some(format!("{path}.regex.pattern"))));
                 }
             }
         }
