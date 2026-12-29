@@ -390,7 +390,8 @@ fn sim_key(query: &Value) -> (&str, f64) {
 
 /// What queries asked to have streamed, by org and channel: the query and when it was first asked.
 /// The channel names only the kind and pace, the settings come from here.
-static STREAMS: LazyLock<Mutex<HashMap<(i64, String), (Value, i64)>>> = LazyLock::new(Mutex::default);
+static STREAMS: LazyLock<Mutex<Streams>> = LazyLock::new(Mutex::default);
+type Streams = HashMap<(i64, String), (Value, i64)>;
 const MAX_STREAMS: usize = 200;
 
 /// Names the live channel on the frame of a simulation that asks for `sim.stream`.

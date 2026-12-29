@@ -3,7 +3,7 @@
 //! The classic pages send `{"subscribe": channel}` or `{"unsubscribe": channel}`. The dashboard
 //! frontend speaks the Centrifugo JSON protocol: numbered commands, one to a line, and channels
 //! such as `default/grafana/dashboard/uid/<uid>`. Channels are `dashboard/<uid>` and
-//! `stream/<name>`, always of the org the socket was opened in.
+//! `stream/<name>`, `plugin/testdata/<stream>` and `ds/<uid>/sim/<type>/<pace>hz`, always of the org the socket was opened in.
 
 use std::{
     collections::{HashMap, VecDeque},
