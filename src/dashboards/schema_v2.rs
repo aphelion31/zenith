@@ -635,6 +635,14 @@ pub(crate) fn variable_out(one: &Value) -> Value {
         }
         _ => {}
     }
+    // The interface reads these lists without asking whether they are there.
+    if name == "Adhoc" {
+        for key in ["filters", "baseFilters", "defaultKeys"] {
+            if spec[key].is_null() {
+                spec[key] = json!([]);
+            }
+        }
+    }
     out["spec"] = spec;
     out
 }
@@ -650,6 +658,14 @@ mod tests {
             version_two(&json!({"title": "Locked", "editable": false}))["spec"]["editable"],
             false
         );
+    }
+
+    #[test]
+    fn an_ad_hoc_variable_carries_every_list() {
+        let spec = variable_out(&json!({"type": "adhoc", "name": "filters"}));
+        for key in ["filters", "baseFilters", "defaultKeys"] {
+            assert_eq!(spec["spec"][key], json!([]), "{key}");
+        }
     }
 
     #[test]
