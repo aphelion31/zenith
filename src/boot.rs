@@ -432,9 +432,10 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
     let prefix = base_path(&configured);
     // On unless an admin turned it off, as `data::ruler::sources` reads it.
     let manage = crate::platform::stored(pool, "datasources.default_manage_alerts_ui_toggle").await;
+    // `version` is the frontend's release, which its libraries read. `versionString` is what is shown.
     let mut result = json!({
         "appSubUrl":prefix, "defaultDatasourceManageAlertsUiToggle":manage.as_deref() != Some("false"), "appUrl":format!("{prefix}/"), "windowTitlePrefix":"Zenith - ",
-        "buildInfo":{"version":env!("CARGO_PKG_VERSION"),"versionString":env!("CARGO_PKG_VERSION"),"commit":"","commitShort":"","buildstamp":0,"env":"production","edition":"Open Source","latestVersion":"","hasUpdate":false,"hideVersion":false},
+        "buildInfo":{"version":"13.4.1","versionString":env!("CARGO_PKG_VERSION"),"commit":"","commitShort":"","buildstamp":0,"env":"production","edition":"Open Source","latestVersion":"","hasUpdate":false,"hideVersion":false},
         "datasources":datasources,"defaultDatasource":default,"panels":plugins.into_iter().filter(|p| p["type"] == "panel").filter_map(|p| Some((p["id"].as_str()?.to_owned(),p))).collect::<Map<String,Value>>(),"apps":apps,"auth":{"basicAuthStrongPasswordPolicy":false,"disableLogin":true,"disableSignoutMenu":true},"oauth":{},
         "featureToggles":feature_toggles(),"unifiedAlertingEnabled":true,"unifiedAlerting":{"minInterval":"10s"},"licenseInfo":{"edition":"Open Source","enabledFeatures":{},"expiry":0,"licenseUrl":"","stateInfo":""},"exploreEnabled":true,"queryHistoryEnabled":true,
         "profileEnabled":true,"newsFeedEnabled":false,"helpEnabled":false,"pluginAdminEnabled":false,
@@ -459,7 +460,7 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         "cspReportOnlyEnabled":false,"dashboardDefaultPreload":false,"dashboardPerformanceMetrics":[],
         "dateFormats":{"defaultTimezone":"browser","defaultWeekStart":"browser","fullDate":"YYYY-MM-DD HH:mm:ss","useBrowserLocale":false,
             "interval":{"day":"MM/DD","hour":"MM/DD HH:mm","millisecond":"HH:mm:ss.SSS","minute":"HH:mm","month":"YYYY-MM","second":"HH:mm:ss","year":"YYYY"}},
-        "defaultAllowRecordingRulesTargetAlertsUiToggle":false,
+        "defaultAllowRecordingRulesTargetAlertsUiToggle":true,
         "disableSanitizeHtml":false,"enableFrontendSandboxForPlugins":null,"exploreDefaultTimeOffset":"1h",
         "exploreHideLogsDownload":false,"expressionsEnabled":true,"externalUserMngAnalytics":false,
         "externalUserMngAnalyticsParams":"","externalUserMngInfo":"","externalUserMngLinkName":"",
@@ -564,6 +565,10 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
     }
     for (key, pointer) in [
         ("auth.azure_auth_enabled", "/azureAuthEnabled"),
+        (
+            "datasources.default_allow_recording_rules_target_alerts_ui_toggle",
+            "/defaultAllowRecordingRulesTargetAlertsUiToggle",
+        ),
         ("auth.sigv4_auth_enabled", "/sigV4AuthEnabled"),
         ("aws.assume_role_enabled", "/awsAssumeRoleEnabled"),
         ("recording_rules.enabled", "/unifiedAlerting/recordingRulesEnabled"),
@@ -583,6 +588,19 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
             .and_then(|v| v.parse::<bool>().ok())
         {
             *result.pointer_mut(pointer).unwrap() = value.into();
+        }
+    }
+    // What the form of a new SQL source starts with. The source keeps its own values after that.
+    for (key, field) in [
+        ("sql_datasources.max_open_conns_default", "maxOpenConns"),
+        ("sql_datasources.max_idle_conns_default", "maxIdleConns"),
+        ("sql_datasources.max_conn_lifetime_default", "connMaxLifetime"),
+    ] {
+        if let Some(value) = crate::platform::stored(pool, key)
+            .await
+            .and_then(|v| v.parse::<u32>().ok())
+        {
+            result["sqlConnectionLimits"][field] = value.into();
         }
     }
     if let Some(value) = crate::platform::stored(pool, "dashboards.panel_series_limit")
@@ -1121,6 +1139,10 @@ mod tests {
         let (status, settings) = call(&pool, "GET", "/api/frontend/settings", Some("user"), None).await;
         assert_eq!(status, 200);
         assert_eq!(settings["buildInfo"], boot["settings"]["buildInfo"]);
+        // The frontend gates behaviour on its own release. Below 10.4.8 the scenes library hands the
+        // whole scene to every query result, and the panel editor deep copies it.
+        let version = settings["buildInfo"]["version"].as_str().unwrap();
+        assert!(include_str!("../web/upstream.env").contains(&format!("TAG=v{version}\n")));
         assert_eq!(settings["unifiedAlertingEnabled"], true);
         assert_eq!(settings["grafanaJavascriptAgent"]["enabled"], json!(false));
         let fixture: Value =
@@ -1294,6 +1316,39 @@ mod tests {
         let boot = call(&pool, "GET", "/bootdata", Some("user"), None).await.1;
         assert_eq!(boot["settings"]["secureSocksDSProxyEnabled"], true);
         assert_eq!(boot["settings"]["unifiedAlerting"]["stateHistory"]["backend"], "noop");
+    }
+
+    #[sqlx::test]
+    async fn the_form_of_a_new_source_starts_from_the_stored_defaults(pool: PgPool) {
+        let read = async || call(&pool, "GET", "/bootdata", Some("user"), None).await.1["settings"].clone();
+        let settings = read().await;
+        assert_eq!(settings["defaultAllowRecordingRulesTargetAlertsUiToggle"], true);
+        assert_eq!(
+            settings["sqlConnectionLimits"],
+            json!({"connMaxLifetime":14400,"maxIdleConns":100,"maxOpenConns":100})
+        );
+        for (key, value) in [
+            (
+                "datasources.default_allow_recording_rules_target_alerts_ui_toggle",
+                "false",
+            ),
+            ("sql_datasources.max_open_conns_default", "7"),
+            ("sql_datasources.max_idle_conns_default", "3"),
+            ("sql_datasources.max_conn_lifetime_default", "60"),
+        ] {
+            sqlx::query("INSERT INTO server_setting (key, value) VALUES ($1, $2)")
+                .bind(key)
+                .bind(value)
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        let settings = read().await;
+        assert_eq!(settings["defaultAllowRecordingRulesTargetAlertsUiToggle"], false);
+        assert_eq!(
+            settings["sqlConnectionLimits"],
+            json!({"connMaxLifetime":60,"maxIdleConns":3,"maxOpenConns":7})
+        );
     }
 
     #[sqlx::test]
