@@ -15,8 +15,8 @@ admin	Run advisor checks	done	src/advisor.rs::run, GET /api/advisor/checks; test
 admin	Show advisor findings with links to fixes	done	src/advisor.rs::Finding.link in GET /api/advisor/checks; test advisor::tests::the_api_answers_findings_with_links_to_their_fixes. No Grafana frontend page shows them.
 admin	Schedule advisor checks	done	src/advisor.rs::schedule, `advisor.interval`; test advisor::tests::a_scheduled_run_keeps_what_it_found
 admin	Create an alert from advisor findings	done	src/advisor.rs::metrics, `zenith_advisor_findings` for an alert rule; test advisor::tests::a_scheduled_run_keeps_what_it_found. The rule is made by the admin, not by the server.
-admin	Create an organization announcement	todo	Only the classic page src/ui/announcements.rs does this; no API and no Grafana frontend page.
-admin	Dismiss an announcement	todo	Only the classic page src/ui/announcements.rs does this; no API and no Grafana frontend page.
+admin	Create an organization announcement	done	GET/PUT /api/org/banner and web/src/banner; test ui::announcements::tests::the_banner_is_written_read_and_closed_over_the_api
+admin	Dismiss an announcement	done	POST /api/org/banner/dismiss and web/src/banner; test ui::announcements::tests::the_banner_is_written_read_and_closed_over_the_api
 admin	Download a support bundle without secrets	done	src/platform.rs::support_bundle; test platform::tests::a_support_bundle_has_no_secret_and_can_be_encrypted
 admin	Encrypt a support bundle for a recipient	done	src/platform.rs::support_bundle; test platform::tests::a_support_bundle_has_no_secret_and_can_be_encrypted
 admin	Create an organization from the command line	done	src/platform.rs::command; test platform::tests::the_command_line_creates_orgs_and_sets_roles
@@ -35,7 +35,7 @@ provision	Provision alerting rules and mute timings	done	src/provision.rs::rule_
 provision	Expand environment variables in provisioning files	done	src/provision.rs; test provision::tests::environment_variables_are_expanded_but_templates_are_not
 provision	Create a nested folder tree from the provisioning filesystem	done	src/provision.rs::directories; test provision::tests::dashboard_providers_lock_delete_and_follow_directories
 provision	Provision plugin configuration	done	provisioning/plugins/*.yaml; test plugins::tests::a_provisioning_file_turns_an_installed_app_on.
-security	Store and remove managed secrets without displaying them	todo	Only the classic page src/ui/secrets.rs does this; no API and no Grafana frontend page.
+security	Store and remove managed secrets without displaying them	done	/api/secure-values and web/src/secrets/SecretsPage.tsx; test secure::tests::a_secure_value_is_never_shown_and_reaches_its_users
 security	Store a managed secret in HashiCorp Vault	done	src/secure/keepers.rs; test secure::tests::a_value_can_live_in_vault
 security	Store a managed secret in AWS Secrets Manager	done	src/secure/aws.rs; test secure::tests::a_value_can_live_in_aws_secrets_manager
 security	Rotate the key protecting stored credentials	done	src/provision.rs; test provision::tests::credentials_move_to_a_new_key
