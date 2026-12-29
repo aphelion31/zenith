@@ -1100,7 +1100,7 @@ mod frontend_tests {
         let path = "/api/v1/rule/backtest";
         let (status, frame) = call(&pool, "POST", path, admin, Some(asked.clone())).await;
         assert_eq!(status, 200, "{frame}");
-        let names: Vec<&Value> = frame["schema"]["fields"]
+        let names: Vec<&serde_json::Value> = frame["schema"]["fields"]
             .as_array()
             .unwrap()
             .iter()
