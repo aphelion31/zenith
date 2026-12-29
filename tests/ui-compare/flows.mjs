@@ -504,11 +504,10 @@ const flows = {
     await page.getByRole('menuitem', { name: 'Add to dashboard' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Open dashboard' }).click();
     await page.waitForURL(/\/dashboard\/new|\/d\//);
-    // The new panel opens with its title focused, which would take the shortcut as text.
-    await panels(page).first().waitFor();
-    await page.evaluate(() => document.activeElement.blur());
     await panels(page).first().hover();
-    await page.keyboard.press('x');
+    await page.getByTestId('data-testid Panel menu New Panel').click();
+    // An entry that goes somewhere is a link, and the others are menu items.
+    await page.getByTestId('data-testid Panel menu item Explore').click();
     await page.waitForURL(/\/explore\?.*csv_content/);
   },
   async 'fan a panel out by series'(page) {
