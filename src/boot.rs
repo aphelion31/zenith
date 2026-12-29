@@ -432,9 +432,10 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
     let prefix = base_path(&configured);
     // On unless an admin turned it off, as `data::ruler::sources` reads it.
     let manage = crate::platform::stored(pool, "datasources.default_manage_alerts_ui_toggle").await;
+    // `version` is the frontend's release, which its libraries read. `versionString` is what is shown.
     let mut result = json!({
         "appSubUrl":prefix, "defaultDatasourceManageAlertsUiToggle":manage.as_deref() != Some("false"), "appUrl":format!("{prefix}/"), "windowTitlePrefix":"Zenith - ",
-        "buildInfo":{"version":env!("CARGO_PKG_VERSION"),"versionString":env!("CARGO_PKG_VERSION"),"commit":"","commitShort":"","buildstamp":0,"env":"production","edition":"Open Source","latestVersion":"","hasUpdate":false,"hideVersion":false},
+        "buildInfo":{"version":"13.4.1","versionString":env!("CARGO_PKG_VERSION"),"commit":"","commitShort":"","buildstamp":0,"env":"production","edition":"Open Source","latestVersion":"","hasUpdate":false,"hideVersion":false},
         "datasources":datasources,"defaultDatasource":default,"panels":plugins.into_iter().filter(|p| p["type"] == "panel").filter_map(|p| Some((p["id"].as_str()?.to_owned(),p))).collect::<Map<String,Value>>(),"apps":apps,"auth":{"basicAuthStrongPasswordPolicy":false,"disableLogin":true,"disableSignoutMenu":true},"oauth":{},
         "featureToggles":feature_toggles(),"unifiedAlertingEnabled":true,"unifiedAlerting":{"minInterval":"10s"},"licenseInfo":{"edition":"Open Source","enabledFeatures":{},"expiry":0,"licenseUrl":"","stateInfo":""},"exploreEnabled":true,"queryHistoryEnabled":true,
         "profileEnabled":true,"newsFeedEnabled":false,"helpEnabled":false,"pluginAdminEnabled":false,
@@ -1138,6 +1139,10 @@ mod tests {
         let (status, settings) = call(&pool, "GET", "/api/frontend/settings", Some("user"), None).await;
         assert_eq!(status, 200);
         assert_eq!(settings["buildInfo"], boot["settings"]["buildInfo"]);
+        // The frontend gates behaviour on its own release. Below 10.4.8 the scenes library hands the
+        // whole scene to every query result, and the panel editor deep copies it.
+        let version = settings["buildInfo"]["version"].as_str().unwrap();
+        assert!(include_str!("../web/upstream.env").contains(&format!("TAG=v{version}\n")));
         assert_eq!(settings["unifiedAlertingEnabled"], true);
         assert_eq!(settings["grafanaJavascriptAgent"]["enabled"], json!(false));
         let fixture: Value =
