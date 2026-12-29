@@ -125,6 +125,8 @@ const TESTDATA: &[Field] = &[
             ("exemplars", "Exemplars"),
             ("annotations", "Annotations"),
             ("table_static", "Fixed table"),
+            ("grafana_api", "A local API, named above"),
+            ("query_meta", "Who asks"),
             ("usa", "Readings per US state"),
             ("raw_frame", "Frames typed below as JSON"),
             ("arrow", "Arrow data typed above as base64"),
@@ -477,7 +479,14 @@ const JAEGER: &[Field] = &[
     ("limit", "Search: most traces", Number),
 ];
 
-const ZIPKIN: &[Field] = &[("query", "Trace id", Line)];
+const ZIPKIN: &[Field] = &[
+    ("query", "Trace id", Line),
+    (
+        "queryType",
+        "Show",
+        Choice(&[("", "One trace"), ("upload", "A file, its text as the trace id")]),
+    ),
+];
 
 const PYROSCOPE: &[Field] = &[
     (

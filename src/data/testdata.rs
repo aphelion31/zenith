@@ -40,7 +40,7 @@ const STATES: [&str; 51] = [
 pub(super) fn scenarios() -> Value {
     let listed = "random_walk:Random Walk|random_walk_table:Random Walk Table|random_walk_with_error:Random Walk (with error)|\
         csv_content:CSV Content|csv_file:CSV File|csv_metric_values:CSV Metric Values|manual_entry:Manual Entry|\
-        logs:Logs|trace:Trace|node_graph:Node Graph|flame_graph:Flame Graph|table_static:Table Static|\
+        logs:Logs|trace:Trace|node_graph:Node Graph|flame_graph:Flame Graph|grafana_api:Grafana API|query_meta:Query Metadata|table_static:Table Static|\
         annotations:Annotations|exemplars:Exemplars|simulation:Simulation|streaming_client:Streaming Client|\
         live:Grafana Live|predictable_pulse:Predictable Pulse|predictable_csv_wave:Predictable CSV Wave|\
         exponential_heatmap_bucket_data:Exponential heatmap bucket data|\
