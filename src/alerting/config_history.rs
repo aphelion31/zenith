@@ -21,30 +21,6 @@ pub fn router() -> Router<AppState> {
         .route(&format!("{PATH}/{{id}}/_activate"), post(activate))
 }
 
-/// One saved state, without its content, which holds sealed secrets.
-#[derive(sqlx::FromRow)]
-pub struct Saved {
-    pub id: i64,
-    pub saved_at: DateTime<Utc>,
-    pub contact_points: i32,
-    pub trees: i32,
-    pub mute_timings: i32,
-    pub templates: i32,
-}
-
-pub async fn saved(pool: &PgPool, org_id: i64) -> Result<Vec<Saved>, sqlx::Error> {
-    sqlx::query_as(
-        "SELECT id, saved_at, jsonb_array_length(config -> 'contact_points') AS contact_points,
-             jsonb_array_length(config -> 'policy_trees') AS trees,
-             jsonb_array_length(config -> 'mute_timings') AS mute_timings,
-             jsonb_array_length(config -> 'templates') AS templates
-         FROM alert_configuration_history WHERE org_id = $1 ORDER BY id DESC",
-    )
-    .bind(org_id)
-    .fetch_all(pool)
-    .await
-}
-
 /// Puts the settings of an org back to a saved state, which is itself saved as a new one. Refused
 /// when a rule names a contact point or tree the state does not have.
 pub async fn restore(pool: &PgPool, me: &Session, id: i64) -> Result<(), Error> {
