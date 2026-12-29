@@ -834,6 +834,33 @@ mod tests {
     }
 
     #[sqlx::test]
+    async fn inhibition_needs_equal_labels_and_ends_with_its_source(pool: PgPool) {
+        setup(&pool, json!({})).await;
+        let rule = |equal: &str| {
+            json!({
+                "source_matchers": [{ "label": "host", "value": "a" }],
+                "target_matchers": [{ "label": "host", "value": "b" }],
+                "equal": [equal],
+            })
+        };
+        let provision = crate::alerting::inhibitions::provision;
+        // Neither alert has `zone`, which counts as equal.
+        provision(&pool, 1, "one", &rule("zone")).await.unwrap();
+        fire(&pool, &["a", "b"]).await;
+        round(&pool, 0).await;
+        assert_eq!(round(&pool, 31).await, told(Status::Firing, &["a:Firing"]));
+        // The source is gone, so the target is told.
+        fire(&pool, &["b"]).await;
+        let sent = round(&pool, 400).await;
+        assert!(sent.iter().any(|one| one.2.contains(&"b:Firing".into())), "{sent:?}");
+        // The two differ in `host`, so requiring it to be equal holds nothing back.
+        provision(&pool, 1, "one", &rule("host")).await.unwrap();
+        fire(&pool, &["a", "b"]).await;
+        let sent = round(&pool, 800).await;
+        assert_eq!(sent, told(Status::Firing, &["a:Firing", "b:Firing"]));
+    }
+
+    #[sqlx::test]
     async fn a_mute_timing_holds_messages_until_it_is_over(pool: PgPool) {
         setup(&pool, json!({})).await;
         let early = json!({ "name": "early", "time_intervals": [
