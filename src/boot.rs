@@ -1264,6 +1264,7 @@ mod tests {
             ("date_formats.default_timezone", "UTC"),
             ("date_formats.use_browser_locale", "true"),
             ("explore.enabled", "false"),
+            ("explore.hide_logs_download", "true"),
             ("unified_alerting.enabled", "false"),
         ] {
             sqlx::query(
@@ -1278,6 +1279,7 @@ mod tests {
         for who in ["user", "superadmin"] {
             let settings = call(&pool, "GET", "/bootdata", Some(who), None).await.1["settings"].clone();
             assert_eq!(settings["azureAuthEnabled"], true);
+            assert_eq!(settings["exploreHideLogsDownload"], true);
             assert_eq!(settings["sigV4AuthEnabled"], true);
             assert_eq!(settings["secureSocksDSProxyEnabled"], false);
             assert_eq!(settings["awsAllowedAuthProviders"], json!(["default", "keys"]));

@@ -11,12 +11,12 @@ install	Migrate an existing Grafana instance	done	scripts/from-grafana.py; test 
 install	Run multiple Zenith instances against one database with verified failover	done	Rules are claimed in the database, and those a dead server held are taken over at once; test tests/failover.rs::the_other_server_takes_over_when_one_dies
 install	Use NATS as a live messaging backend	done	src/live/relay.rs, `live.ha_engine=nats`; test live::relay::tests::nats_carries_messages_between_servers and tests/relay.rs::two_servers_share_pushes_through_nats (real server in CI). Plain TCP only.
 install	Serve HTTPS directly	done	src/tls.rs, `server.protocol`; test tls::tests::https_follows_a_replaced_certificate
-admin	Run advisor checks	done	src/advisor.rs::run; test ui::admin::tests::the_advisor_finds_what_is_broken_and_links_to_it
-admin	Show advisor findings with links to fixes	done	src/ui/admin.rs::advice; test ui::admin::tests::the_advisor_finds_what_is_broken_and_links_to_it
+admin	Run advisor checks	done	src/advisor.rs::run, GET /api/advisor/checks; test advisor::tests::the_api_answers_findings_with_links_to_their_fixes
+admin	Show advisor findings with links to fixes	done	src/advisor.rs::Finding.link in GET /api/advisor/checks; test advisor::tests::the_api_answers_findings_with_links_to_their_fixes. No Grafana frontend page shows them.
 admin	Schedule advisor checks	done	src/advisor.rs::schedule, `advisor.interval`; test advisor::tests::a_scheduled_run_keeps_what_it_found
 admin	Create an alert from advisor findings	done	src/advisor.rs::metrics, `zenith_advisor_findings` for an alert rule; test advisor::tests::a_scheduled_run_keeps_what_it_found. The rule is made by the admin, not by the server.
-admin	Create an organization announcement	done	src/ui/announcements.rs::save; test ui::announcements::tests::a_banner_shows_as_safe_text_until_closed_or_changed
-admin	Dismiss an announcement	done	src/ui/announcements.rs::dismiss; test ui::announcements::tests::a_banner_shows_as_safe_text_until_closed_or_changed
+admin	Create an organization announcement	todo	Only the classic page src/ui/announcements.rs does this; no API and no Grafana frontend page.
+admin	Dismiss an announcement	todo	Only the classic page src/ui/announcements.rs does this; no API and no Grafana frontend page.
 admin	Download a support bundle without secrets	done	src/platform.rs::support_bundle; test platform::tests::a_support_bundle_has_no_secret_and_can_be_encrypted
 admin	Encrypt a support bundle for a recipient	done	src/platform.rs::support_bundle; test platform::tests::a_support_bundle_has_no_secret_and_can_be_encrypted
 admin	Create an organization from the command line	done	src/platform.rs::command; test platform::tests::the_command_line_creates_orgs_and_sets_roles
@@ -35,7 +35,7 @@ provision	Provision alerting rules and mute timings	done	src/provision.rs::rule_
 provision	Expand environment variables in provisioning files	done	src/provision.rs; test provision::tests::environment_variables_are_expanded_but_templates_are_not
 provision	Create a nested folder tree from the provisioning filesystem	done	src/provision.rs::directories; test provision::tests::dashboard_providers_lock_delete_and_follow_directories
 provision	Provision plugin configuration	done	provisioning/plugins/*.yaml; test plugins::tests::a_provisioning_file_turns_an_installed_app_on.
-security	Store and remove managed secrets without displaying them	done	src/ui/secrets.rs; test ui::secrets::tests::secrets_are_added_and_deleted_without_being_shown
+security	Store and remove managed secrets without displaying them	todo	Only the classic page src/ui/secrets.rs does this; no API and no Grafana frontend page.
 security	Store a managed secret in HashiCorp Vault	done	src/secure/keepers.rs; test secure::tests::a_value_can_live_in_vault
 security	Store a managed secret in AWS Secrets Manager	done	src/secure/aws.rs; test secure::tests::a_value_can_live_in_aws_secrets_manager
 security	Rotate the key protecting stored credentials	done	src/provision.rs; test provision::tests::credentials_move_to_a_new_key
