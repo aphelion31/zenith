@@ -36,13 +36,13 @@ history	Inspect rule versions and restore a prior version	done	tests alerting::r
 history	Restore a deleted rule	done	test alerting::versions::tests::an_admin_forgets_a_deleted_rule_for_good
 history	Filter state history by rule and label	done	test alerting::status::tests::the_history_can_be_searched
 history	View an alert rule state timeline	done	test alerting::status::tests::the_history_can_be_searched
-history	Filter notification history by delivery outcome	todo	The Grafana history page asks the historian resources; no API test filters by outcome there yet.
+history	Filter notification history by delivery outcome	done	The historian resources filter by outcome; test alerting::historian::tests::attempts_are_counted_by_what_is_asked_beyond_ten_thousand
 history	See firing alerts and their contact point	done	test alerting::status::tests::firing_alerts_show_their_silence_and_contact_point
 history	Start a silence from a firing alert	done	tests alerting::status::tests::firing_alerts_show_their_silence_and_contact_point, alerting::silences::tests::a_silence_runs_can_change_and_ends
 history	Permanently remove a deleted rule from its recovery list	done	src/alerting/ruler.rs::forget, org admins only; test alerting::versions::tests::an_admin_forgets_a_deleted_rule_for_good
 history	Compare any two selected versions of a rule	done	Version history tab compares two checked versions from src/alerting/ruler.rs::grafana_versions; test alerting::ruler::frontend_tests::every_version_of_a_rule_has_a_number_to_compare_by
-history	Group notification history counts by selected dimensions	done	src/alerting/historian.rs::query; test ui::alerting::tests::sent_notifications_are_listed_only_for_folders_one_may_see
-history	Query notification history beyond ten thousand attempts	done	src/alerting/historian.rs::query reads one row at a time; test ui::alerting::tests::sent_notifications_are_listed_only_for_folders_one_may_see
+history	Group notification history counts by selected dimensions	done	src/alerting/historian.rs::query; test alerting::historian::tests::attempts_are_counted_by_what_is_asked_beyond_ten_thousand
+history	Query notification history beyond ten thousand attempts	done	src/alerting/historian.rs::query reads one row at a time; test alerting::historian::tests::attempts_are_counted_by_what_is_asked_beyond_ten_thousand
 history	Filter notification history by one alert rule	done	CI browser flow tests ruleUID, matching entries and exclusion of other rules.
 silences	Create a label-matcher silence	done	test alerting::silences::tests::a_silence_runs_can_change_and_ends
 silences	Edit a silence	done	test alerting::silences::tests::a_silence_runs_can_change_and_ends
@@ -86,7 +86,7 @@ import	Import Alertmanager receivers, routes and mute times	done	test alerting::
 import	Automatically synchronize Alertmanager configuration	done	src/alerting/alertmanager_sync.rs::sync; test alerting::alertmanager_sync::tests::the_settings_follow_the_alertmanager
 import	Promote an imported configuration to editable resources	done	src/alerting/convert.rs::promote; test alerting::convert::tests::an_imported_alertmanager_file_is_read_only_until_promoted
 import	Import Alertmanager inhibition rules	done	src/alerting/convert/alertmanager.rs::inhibition; test alerting::convert::tests::an_alertmanager_file_brings_its_templates_rules_and_defaults
-import	Import conflicting receiver names without overwriting	done	src/alerting/convert/alertmanager.rs::free; test ui::alerting::tests::an_alertmanager_configuration_is_added_next_to_what_exists
+import	Import conflicting receiver names without overwriting	done	src/alerting/convert/alertmanager.rs::free; test alerting::convert::tests::an_imported_receiver_does_not_overwrite_one_of_the_same_name
 import	Review or revert a complete staged import	done	src/alerting/convert/staged.rs, test a_staged_import_is_shown_and_reverted
 export	Download an unsaved rule as YAML	done	test alerting::ruler::frontend_tests::the_editor_runs_its_queries_and_downloads_the_unsaved_group
 export	Open links to alerting export files	done	test alerting::export::tests::each_part_is_written_as_a_provisioning_file
