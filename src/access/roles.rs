@@ -32,6 +32,10 @@ pub(crate) const ACTIONS: &[&str] = &[
     "org.users:read",
     "playlists:write",
     "roles:read",
+    "secret.securevalues:create",
+    "secret.securevalues:delete",
+    "secret.securevalues:read",
+    "secret.securevalues:write",
     "serviceaccounts:read",
     "teams:read",
 ];
@@ -48,7 +52,8 @@ fn known(action: &str, scope: &str) -> bool {
             || of(kind)
             || (kind == "dashboards" && of("folders"))
             || ((action.starts_with("alert.rules:") || action.starts_with("alert.silences:")) && of("folders"))
-            || (kind == "org" && of("users")))
+            || (kind == "org" && of("users"))
+            || (kind == "secret" && of("secret.securevalues")))
 }
 
 pub fn router() -> Router<AppState> {

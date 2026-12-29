@@ -176,8 +176,13 @@ pub(crate) struct Listed {
 /// Names, descriptions, versions and where they live, never values.
 pub(crate) async fn list(pool: &PgPool, me: &Session) -> Result<Vec<Listed>, Error> {
     me.require_org_admin()?;
+    stored(pool, me.org_id).await
+}
+
+/// As `list`, for a caller that has checked the permission.
+pub(crate) async fn stored(pool: &PgPool, org_id: i64) -> Result<Vec<Listed>, Error> {
     let sql = "SELECT name, description, version, keeper, reference FROM secure_value WHERE org_id = $1 ORDER BY name";
-    Ok(sqlx::query_as(sql).bind(me.org_id).fetch_all(pool).await?)
+    Ok(sqlx::query_as(sql).bind(org_id).fetch_all(pool).await?)
 }
 
 async fn exists(pool: &PgPool, org_id: i64, name: &str) -> Result<bool, Error> {
@@ -187,21 +192,26 @@ async fn exists(pool: &PgPool, org_id: i64, name: &str) -> Result<bool, Error> {
 
 pub(crate) async fn add(pool: &PgPool, me: &Session, new: New) -> Result<(), Error> {
     me.require_org_admin()?;
+    create(pool, me.org_id, new).await
+}
+
+/// As `add`, for a caller that has checked the permission.
+pub(crate) async fn create(pool: &PgPool, org_id: i64, new: New) -> Result<(), Error> {
     check(&new.name, &new)?;
     let taken = || Error::new(StatusCode::CONFLICT, "That name is taken");
     // Asked first, so that the keeper's copy of an existing value is not written over.
-    if exists(pool, me.org_id, &new.name).await? {
+    if exists(pool, org_id, &new.name).await? {
         return Err(taken());
     }
-    let value = resolve(pool, me.org_id, &new.name, &new).await?;
+    let value = resolve(pool, org_id, &new.name, &new).await?;
     let done = sqlx::query(
         "INSERT INTO secure_value (org_id, name, description, value, keeper, reference)
          VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING",
     )
-    .bind(me.org_id)
+    .bind(org_id)
     .bind(&new.name)
     .bind(&new.description)
-    .bind(seal(&Key::from_env(), me.org_id, &new.name, &value)?)
+    .bind(seal(&Key::from_env(), org_id, &new.name, &value)?)
     .bind(&new.keeper)
     .bind(&new.reference)
     .execute(pool)
@@ -240,12 +250,17 @@ async fn spread(tx: &mut PgConnection, key: &Key, org_id: i64, name: &str, value
 /// A new version of the value, written into everything that uses it. Returns the version.
 pub(crate) async fn replace(pool: &PgPool, me: &Session, name: &str, new: New) -> Result<i64, Error> {
     me.require_org_admin()?;
+    renew(pool, me.org_id, name, new).await
+}
+
+/// As `replace`, for a caller that has checked the permission.
+pub(crate) async fn renew(pool: &PgPool, org_id: i64, name: &str, new: New) -> Result<i64, Error> {
     check(name, &new)?;
     let missing = || Error::new(StatusCode::NOT_FOUND, "Secure value not found");
-    if !exists(pool, me.org_id, name).await? {
+    if !exists(pool, org_id, name).await? {
         return Err(missing());
     }
-    let value = resolve(pool, me.org_id, name, &new).await?;
+    let value = resolve(pool, org_id, name, &new).await?;
     let key = Key::from_env();
     let mut tx = pool.begin().await?;
     let version: i64 = sqlx::query_scalar(
@@ -253,16 +268,16 @@ pub(crate) async fn replace(pool: &PgPool, me: &Session, name: &str, new: New) -
              version = version + 1, updated_at = now()
          WHERE org_id = $1 AND name = $2 RETURNING version",
     )
-    .bind(me.org_id)
+    .bind(org_id)
     .bind(name)
-    .bind(seal(&key, me.org_id, name, &value)?)
+    .bind(seal(&key, org_id, name, &value)?)
     .bind(&new.description)
     .bind(&new.keeper)
     .bind(&new.reference)
     .fetch_optional(&mut *tx)
     .await?
     .ok_or_else(missing)?;
-    spread(&mut tx, &key, me.org_id, name, &value).await?;
+    spread(&mut tx, &key, org_id, name, &value).await?;
     tx.commit().await?;
     Ok(version)
 }
@@ -270,21 +285,26 @@ pub(crate) async fn replace(pool: &PgPool, me: &Session, name: &str, new: New) -
 /// A value Zenith wrote into a keeper is erased there too. One that was only referred to stays.
 pub(crate) async fn remove(pool: &PgPool, me: &Session, name: &str) -> Result<(), Error> {
     me.require_org_admin()?;
+    erase(pool, me.org_id, name).await
+}
+
+/// As `remove`, for a caller that has checked the permission.
+pub(crate) async fn erase(pool: &PgPool, org_id: i64, name: &str) -> Result<(), Error> {
     let missing = || Error::new(StatusCode::NOT_FOUND, "Secure value not found");
     let mut tx = pool.begin().await?;
-    if !users(&mut tx, &Key::from_env(), me.org_id, name).await?.is_empty() {
+    if !users(&mut tx, &Key::from_env(), org_id, name).await?.is_empty() {
         return Err(Error::new(StatusCode::CONFLICT, "The secure value is in use"));
     }
     let (keeper, reference): (String, String) =
         sqlx::query_as("DELETE FROM secure_value WHERE org_id = $1 AND name = $2 RETURNING keeper, reference")
-            .bind(me.org_id)
+            .bind(org_id)
             .bind(name)
             .fetch_optional(&mut *tx)
             .await?
             .ok_or_else(missing)?;
     if !keeper.is_empty() && reference.is_empty() {
-        let keeper = keepers::open(pool, me.org_id, &keeper).await?;
-        keeper.erase(&keepers::Keeper::own_path(me.org_id, name)).await?;
+        let keeper = keepers::open(pool, org_id, &keeper).await?;
+        keeper.erase(&keepers::Keeper::own_path(org_id, name)).await?;
     }
     tx.commit().await?;
     Ok(())

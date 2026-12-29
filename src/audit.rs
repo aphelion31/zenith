@@ -178,7 +178,7 @@ impl Drop for Pending {
     }
 }
 
-async fn audit(trail: &mpsc::Sender<Value>, request: Request, next: Next) -> Response {
+pub(crate) async fn audit(trail: &mpsc::Sender<Value>, request: Request, next: Next) -> Response {
     let method = request.method().clone();
     let route = request.extensions().get::<MatchedPath>().cloned();
     let route = route.as_ref().map_or("unmatched", MatchedPath::as_str);

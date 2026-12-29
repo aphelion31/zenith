@@ -20,6 +20,7 @@ mod folders;
 mod notifications;
 mod playlists;
 mod search;
+mod secure_values;
 mod shell;
 mod status;
 pub(crate) use status::refusals;
@@ -41,7 +42,7 @@ type Group = (
     &'static [(&'static str, &'static str, &'static str)],
 );
 
-const GROUPS: [Group; 8] = [
+const GROUPS: [Group; 9] = [
     (
         "dashboard.grafana.app",
         &["v1", "v2"],
@@ -63,6 +64,11 @@ const GROUPS: [Group; 8] = [
         "playlist.grafana.app",
         &["v1"],
         &[("playlists", "playlist", "Playlist")],
+    ),
+    (
+        "secret.grafana.app",
+        &["v1beta1"],
+        &[("securevalues", "securevalue", "SecureValue")],
     ),
     (
         "rules.alerting.grafana.app",
@@ -91,6 +97,7 @@ const BAD: Error = Error::new(StatusCode::BAD_REQUEST, "The request is not one t
 
 pub fn router() -> Router<AppState> {
     Router::new()
+        .merge(secure_values::router())
         .route("/apis", get(groups))
         .route(
             "/apis/rules.alerting.grafana.app/v0alpha1/namespaces/{namespace}/{kind}/{uid}",
@@ -249,10 +256,10 @@ async fn groups(_me: Session) -> Json<Value> {
                     let resources: Vec<Value> = resources
                         .iter()
                         .map(|(plural, singular, kind)| {
-                            let verbs = if *name == "rules.alerting.grafana.app" {
-                                vec!["get", "list"]
-                            } else {
-                                vec!["get", "list", "create", "update", "patch", "delete"]
+                            let verbs = match *name {
+                                "rules.alerting.grafana.app" => vec!["get", "list"],
+                                "secret.grafana.app" => vec!["get", "list", "create", "update", "delete"],
+                                _ => vec!["get", "list", "create", "update", "patch", "delete"],
                             };
                             json!({ "resource": plural, "singularResource": singular, "scope": "Namespaced",
                                     "responseKind": { "group": name, "version": version, "kind": kind },
