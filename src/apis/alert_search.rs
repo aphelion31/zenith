@@ -784,6 +784,20 @@ mod tests {
     }
 
     #[sqlx::test]
+    async fn search_rejects_invalid_group_selector_values(pool: PgPool) {
+        let path = "/apis/rules.alerting.grafana.app/v0alpha1/namespaces/default/searchAlertRules";
+        for selector in [
+            json!({"matchLabels":{"grafana.com/group":"bad*name"}}),
+            json!({"matchExpressions":[{"key":"grafana.com/group","operator":"In","values":["bad value"]}]}),
+        ] {
+            let query =
+                json!({"apiVersion":"search.grafana.app/v0alpha1","kind":"SearchQuery","labelSelector":selector});
+            let (status, result) = call(&pool, "POST", path, Some("superadmin"), Some(query)).await;
+            assert_eq!(status, 422, "{result}");
+        }
+    }
+
+    #[sqlx::test]
     async fn search_selects_rule_group_metadata(pool: PgPool) {
         let admin = Some("superadmin");
         let path = "/apis/rules.alerting.grafana.app/v0alpha1/namespaces/default/searchAlertRules";
