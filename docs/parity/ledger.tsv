@@ -817,7 +817,7 @@ config	enterprise.license_path	n/a	Zenith has no paid licence or marketplace
 config	environment.local_file_system_available	done	false refuses repositories in a folder of the server
 config	explore.defaultTimeOffset	done
 config	explore.enabled	done
-config	explore.hide_logs_download	done	Explore downloads the log lines of the query as text, JSON or CSV unless the setting hides it. ui::explore::tests::log_lines_download_until_the_setting_hides_them
+config	explore.hide_logs_download	done	The frontend gets exploreHideLogsDownload from the setting and hides its download. boot::tests::frontend_settings_follow_stored_server_settings
 config	expressions.enabled	done
 config	expressions.math_expression_memory_limit	done
 config	external_image_storage.azure_blob.account_key	done
@@ -1041,7 +1041,7 @@ config	quota.global_alert_rule	done
 config	quota.global_api_key	done
 config	quota.global_correlations	done
 config	quota.global_dashboard	done
-config	quota.global_file	done	Org Admins upload images, PDF, JSON and text up to 1 MiB on /files, kept in PostgreSQL and offered to canvas, text and map panels. ui::files::tests
+config	quota.global_file	done	Org Admins upload images, PDF, JSON and text up to 1 MiB on /api/storage/upload, kept in PostgreSQL. ui::files::tests::the_storage_api_stores_checked_files_up_to_the_quota
 config	quota.global_org	done
 config	quota.global_session	n/a	Zenith holds no sessions to count
 config	quota.global_user	done
@@ -1193,7 +1193,7 @@ config	sql_datasources.max_idle_conns_default	done	Starting value of the form of
 config	sql_datasources.max_open_conns_default	done	Starting value of the form of a new SQL source for open connections, which a query does obey
 config	sso_settings.configurable_providers	n/a	No SSO providers to configure: Orbit is the only sign-in
 config	sso_settings.reload_interval	n/a	No SSO providers to configure: Orbit is the only sign-in
-config	storage.allow_unsanitized_svg_upload	done	Org Admins upload images, PDF, JSON and text up to 1 MiB on /files, kept in PostgreSQL and offered to canvas, text and map panels. ui::files::tests
+config	storage.allow_unsanitized_svg_upload	done	Org Admins upload images, PDF, JSON and text up to 1 MiB on /api/storage/upload, kept in PostgreSQL. ui::files::tests::the_storage_api_stores_checked_files_up_to_the_quota
 config	support_bundles.enabled	done
 config	support_bundles.public_keys	done
 config	support_bundles.server_admin_only	done
@@ -1654,8 +1654,8 @@ table	dashboard_version	done
 table	data_keys	n/a	One key from the environment encrypts secrets, rotate-key replaces it
 table	data_source	done
 table	embedding_collections	n/a	Zenith has no vector search
-table	file	done	Org Admins upload images, PDF, JSON and text up to 1 MiB on /files, kept in PostgreSQL and offered to canvas, text and map panels. ui::files::tests
-table	file_meta	done	Org Admins upload images, PDF, JSON and text up to 1 MiB on /files, kept in PostgreSQL and offered to canvas, text and map panels. ui::files::tests
+table	file	done	Org Admins upload images, PDF, JSON and text up to 1 MiB on /api/storage/upload, kept in PostgreSQL. ui::files::tests::the_storage_api_stores_checked_files_up_to_the_quota
+table	file_meta	done	Org Admins upload images, PDF, JSON and text up to 1 MiB on /api/storage/upload, kept in PostgreSQL. ui::files::tests::the_storage_api_stores_checked_files_up_to_the_quota
 table	folder	done
 table	kv_leases	n/a	Zenith runs as one process with typed tables, without cluster locks or a key value store
 table	kv_store	n/a	Zenith runs as one process with typed tables, without cluster locks or a key value store

@@ -251,4 +251,17 @@ mod tests {
             "{out}"
         );
     }
+
+    #[sqlx::test]
+    async fn the_api_answers_findings_with_links_to_their_fixes(pool: PgPool) {
+        let source =
+            serde_json::json!({ "name": "Gone", "uid": "gone", "type": "prometheus", "url": "http://127.0.0.1:1" });
+        crate::access::testing::root(&pool, "POST", "/api/datasources", source).await;
+        let path = "/api/advisor/checks";
+        assert_eq!(crate::tests::call(&pool, "GET", path, Some("user"), None).await.0, 403);
+        let (status, checks) = crate::tests::call(&pool, "GET", path, Some("superadmin"), None).await;
+        assert_eq!(status, 200, "{checks}");
+        assert_eq!(checks[0]["findings"][0]["what"], "Gone", "{checks}");
+        assert_eq!(checks[0]["findings"][0]["link"], "/sources/edit/gone", "{checks}");
+    }
 }

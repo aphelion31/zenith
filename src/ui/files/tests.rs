@@ -146,3 +146,43 @@ async fn admins_upload_and_the_org_reads_what_cannot_run(pool: PgPool) {
     assert_eq!(send(&pool, "superadmin", &path, Some(("x", b"x"))).await.0, 303);
     assert_eq!(send(&pool, "superadmin", &format!("/files/{uid}"), None).await.0, 404);
 }
+
+/// The routes the dashboard frontend uploads and reads through.
+#[sqlx::test]
+async fn the_storage_api_stores_checked_files_up_to_the_quota(pool: PgPool) {
+    let upload = "/api/storage/upload";
+    assert_eq!(send(&pool, "user", upload, Some(("a.svg", SVG))).await.0, 403);
+    let (status, _, body) = send(&pool, "superadmin", upload, Some(("a.svg", SVG))).await;
+    assert_eq!(status, 200);
+    let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    let read = format!("/api/storage/read/{}", body["path"].as_str().unwrap());
+    let (status, _, kept) = send(&pool, "user", &read, None).await;
+    assert_eq!(status, 200);
+    assert!(!String::from_utf8(kept).unwrap().contains("script"));
+    let meta: i64 = sqlx::query_scalar("SELECT count(*) FROM file_meta")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(meta > 0);
+
+    // The setting keeps what was sent.
+    sqlx::query("INSERT INTO server_setting (key, value) VALUES ('storage.allow_unsanitized_svg_upload', 'true')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let other = b"<svg xmlns=\"http://www.w3.org/2000/svg\"><script>y()</script></svg>";
+    let (status, _, body) = send(&pool, "superadmin", upload, Some(("b.svg", other))).await;
+    assert_eq!(status, 200);
+    let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    let read = format!("/api/storage/read/{}", body["path"].as_str().unwrap());
+    assert_eq!(send(&pool, "user", &read, None).await.2, other);
+
+    sqlx::query("INSERT INTO quota (kind, subject_id, target, max) VALUES ('global', 0, 'file', 2)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        send(&pool, "superadmin", upload, Some(("c.txt", b"three"))).await.0,
+        403
+    );
+}
