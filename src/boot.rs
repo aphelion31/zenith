@@ -3,7 +3,7 @@
 use axum::{
     Extension, Json, Router,
     extract::{FromRequestParts, Path, Query, Request, State},
-    http::{Method, StatusCode, header},
+    http::{HeaderMap, Method, StatusCode, header},
     middleware::Next,
     response::{Html, IntoResponse, Response},
     routing::get,
@@ -282,7 +282,7 @@ fn start_html(boot: &Value, solo: bool) -> String {
     } else {
         "dark"
     };
-    let language = boot["user"]["language"]
+    let language = boot["user"]["locale"]
         .as_str()
         .filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'))
         .unwrap_or("en-US");
@@ -351,7 +351,7 @@ pub(crate) async fn grafana_pages(State(state): State<AppState>, request: Reques
         Err(error) => return error.into_response(),
     };
     drop(body);
-    match bootdata(me, State(state.pool)).await {
+    match bootdata(me, State(state.pool), parts.headers).await {
         Ok(Json(boot)) if !boot["assets"]["jsFiles"].as_array().is_none_or(Vec::is_empty) => (
             [
                 // Map tiles, pictures in text panels and logos come from any server, as in Grafana. GeoJSON and
@@ -877,7 +877,39 @@ async fn my_actions(me: Session, State(pool): State<PgPool>) -> Result<Json<Valu
     Ok(Json(actions(&pool, &me).await?.into()))
 }
 
-pub(crate) async fn bootdata(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
+/// The languages the dashboard frontend ships translations for, upstream's own list.
+const LANGUAGES: [&str; 19] = [
+    "cs-CZ", "de-DE", "en-US", "es-ES", "fr-FR", "hu-HU", "id-ID", "it-IT", "ja-JP", "ko-KR", "nl-NL", "pl-PL",
+    "pt-BR", "pt-PT", "ru-RU", "sv-SE", "tr-TR", "zh-Hans", "zh-Hant",
+];
+
+/// The tag dates and numbers are written in: the chosen language when it is one of ours, else what
+/// the browser asks for first. The frontend translates `detect` and unknown codes by itself.
+fn locale<'a>(language: &'a str, headers: &'a HeaderMap) -> &'a str {
+    if LANGUAGES.contains(&language) {
+        return language;
+    }
+    let asked = headers
+        .get(header::ACCEPT_LANGUAGE)
+        .and_then(|value| value.to_str().ok());
+    let first = asked.and_then(|asked| asked.split([',', ';']).next()).map(str::trim);
+    // Only a tag the browser's date formatting can take.
+    first
+        .filter(|tag| {
+            let mut parts = tag.split('-');
+            parts
+                .next()
+                .is_some_and(|p| (2..=3).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_alphabetic()))
+                && parts.all(|p| (2..=8).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_alphanumeric()))
+        })
+        .unwrap_or("en-US")
+}
+
+pub(crate) async fn bootdata(
+    me: Session,
+    State(pool): State<PgPool>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, Error> {
     let key = Key::from_env();
     let orgs = orgs::memberships(&pool, me.account_id, me.is_admin).await?;
     let org_name = orgs
@@ -895,16 +927,16 @@ pub(crate) async fn bootdata(me: Session, State(pool): State<PgPool>) -> Result<
     };
     let permissions = actions(&pool, &me).await?;
     let language = crate::platform::stored(&pool, "users.default_language").await;
-    let language = language.filter(|tag| tag != "detect").unwrap_or_else(|| "en-US".into());
+    let language = setting("language", language.as_deref().unwrap_or("en-US"));
     let theme = setting("theme", "dark");
-    let locale = setting("language", &language);
+    let locale = locale(&language, &headers);
     let configured = std::env::var("ZENITH_BASE_PATH").unwrap_or_default();
     let avatar = format!("{}/static/user-avatar.svg", base_path(&configured));
     let user = json!({"isSignedIn":true,"id":me.account_id,"uid":me.account_id.to_string(),"externalUserId":"",
         "login":me.email,"email":me.email,"name":me.name,"orgId":me.org_id,"orgName":org_name,"orgCount":orgs.len(),
         "orgRole":me.org_role,"isGrafanaAdmin":me.is_admin,"theme":theme,"lightTheme":theme == "light",
         "timezone":setting("timezone","browser"),"weekStart":setting("weekStart","monday"),
-        "language":locale,"locale":locale,"gravatarUrl":avatar,"permissions":permissions,"analytics":{},"authenticatedBy":"Orbit"});
+        "language":language,"locale":locale,"gravatarUrl":avatar,"permissions":permissions,"analytics":{},"authenticatedBy":"Orbit"});
     let settings = settings(&pool, &me, &key).await?;
     let installed = crate::plugins::catalog::installed(&pool, &crate::plugins::policy(), me.org_id).await?;
     let prefix = settings["appSubUrl"].as_str().unwrap_or_default();
@@ -1248,6 +1280,41 @@ mod tests {
         let boot = call(&pool, "GET", "/bootdata", Some("user"), None).await.1;
         assert_eq!(boot["user"]["language"], "id-ID");
         assert_eq!(boot["user"]["permissions"]["datasources:write"], true);
+    }
+
+    #[sqlx::test]
+    async fn every_shipped_language_reaches_the_frontend(pool: PgPool) {
+        let me = Session {
+            account_id: 0,
+            email: "ana@example.com".into(),
+            name: "Ana".into(),
+            is_admin: true,
+            org_id: 1,
+            org_role: "Admin".into(),
+        };
+        let mut headers = HeaderMap::new();
+        headers.insert(header::ACCEPT_LANGUAGE, "de-AT,de;q=0.9".parse().unwrap());
+        let shown = async || {
+            let boot = bootdata(me.clone(), State(pool.clone()), headers.clone()).await;
+            let user = boot.unwrap().0["user"].clone();
+            (user["language"].clone(), user["locale"].clone())
+        };
+        // English stays the default, whatever the browser asks for.
+        assert_eq!(shown().await, (json!("en-US"), json!("en-US")));
+        // `detect` and a code nobody ships go to the frontend as they are, which detects and
+        // falls back to English as upstream does.
+        let others = [("detect", "de-AT"), ("xx-YY", "de-AT")];
+        for (chosen, locale) in LANGUAGES.map(|code| (code, code)).into_iter().chain(others) {
+            sqlx::query(
+                "INSERT INTO server_setting (key, value) VALUES ('users.default_language', $1)
+                 ON CONFLICT (key) DO UPDATE SET value = $1",
+            )
+            .bind(chosen)
+            .execute(&pool)
+            .await
+            .unwrap();
+            assert_eq!(shown().await, (json!(chosen), json!(locale)), "{chosen}");
+        }
     }
 
     #[sqlx::test]
