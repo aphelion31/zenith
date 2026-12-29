@@ -985,6 +985,52 @@ mod frontend_tests {
     }
 
     #[sqlx::test]
+    async fn the_pages_list_change_and_delete_rules_a_data_source_keeps(pool: PgPool) {
+        let got = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let log = got.clone();
+        let app =
+            axum::Router::new().fallback(move |method: axum::http::Method, uri: axum::http::Uri, body: String| {
+                log.lock().unwrap().push(format!("{method} {} {body}", uri.path()));
+                async move {
+                    match uri.path() {
+                        "/config/v1/rules" => "ns:\n- name: g\n  rules:\n  - alert: Down\n    expr: up == 0\n",
+                        _ => "name: g\ninterval: 1m\nrules:\n- alert: Down\n  expr: up == 0\n",
+                    }
+                }
+            });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let admin = Some("superadmin");
+        let source = json!({"name": "M", "uid": "m", "type": "prometheus", "access": "proxy", "url": url});
+        assert_eq!(
+            call(&pool, "POST", "/api/datasources", admin, Some(source)).await.0,
+            200
+        );
+
+        let base = "/api/ruler/m/api/v1/rules";
+        let (status, found) = call(&pool, "GET", base, admin, None).await;
+        assert_eq!(status, 200, "{found}");
+        assert_eq!(found["ns"][0]["rules"][0]["alert"], "Down", "{found}");
+        let (status, found) = call(&pool, "GET", &format!("{base}/ns/g"), admin, None).await;
+        assert_eq!((status, &found["interval"]), (200, &json!("1m")), "{found}");
+        let group = json!({"name":"g", "interval":"5m", "rules":[{"alert":"Down", "expr":"up == 0"}]});
+        let (status, reply) = call(&pool, "POST", &format!("{base}/ns"), admin, Some(group)).await;
+        assert_eq!(status, 202, "{reply}");
+        assert_eq!(call(&pool, "DELETE", &format!("{base}/ns/g"), admin, None).await.0, 202);
+        let got = got.lock().unwrap();
+        assert!(
+            got.iter()
+                .any(|one| one.starts_with("POST /config/v1/rules/ns") && one.contains("5m")),
+            "{got:?}"
+        );
+        assert!(
+            got.iter().any(|one| one.starts_with("DELETE /config/v1/rules/ns/g")),
+            "{got:?}"
+        );
+    }
+
+    #[sqlx::test]
     async fn the_editor_runs_its_queries_and_downloads_the_unsaved_group(pool: PgPool) {
         let admin = Some("superadmin");
         let source = json!({"name": "Test", "uid": "x", "type": "testdata"});

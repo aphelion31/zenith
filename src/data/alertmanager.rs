@@ -307,6 +307,20 @@ mod tests {
             let body = (method == "POST").then(|| json!({}));
             assert_eq!(call(&pool, method, &path, USER, body).await.0, 403, "{method} {path}");
         }
+        let saved = json!({ "template_files": {}, "alertmanager_config": { "route": { "receiver": "dba" } } });
+        let (status, reply) = call(
+            &pool,
+            "POST",
+            &format!("{base}/config/api/v1/alerts"),
+            ADMIN,
+            Some(saved),
+        )
+        .await;
+        assert!(status < 300, "{status} {reply}");
+        assert_eq!(
+            got.lock().unwrap().last().map(String::as_str),
+            Some("POST /api/v1/alerts")
+        );
         let missing = "/api/alertmanager/nothing/api/v2/status";
         assert_eq!(call(&pool, "GET", missing, ADMIN, None).await.0, 404);
     }
