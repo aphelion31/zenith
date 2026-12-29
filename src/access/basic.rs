@@ -132,6 +132,7 @@ pub(crate) fn apis(method: &Method, path: &str) -> Option<String> {
         ("dashboard.grafana.app", "variables") => of("variables"),
         ("folder.grafana.app", "folders") => of("folders"),
         ("playlist.grafana.app", "playlists") => of("playlists"),
+        ("rules.alerting.grafana.app", "searchAlertRules" | "searchRecordingRules") => Some("alert.rules:read".into()),
         ("rules.alerting.grafana.app", _) => of("alert.rules"),
         // Both are queries sent as a POST.
         ("historian.alerting.grafana.app", _) => Some("alert.instances:read".into()),
