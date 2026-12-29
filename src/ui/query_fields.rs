@@ -223,6 +223,7 @@ const TESTDATA: &[Field] = &[
     ),
     ("sim.key.tick", "Simulation: readings a second", Number),
     ("sim.config", "Simulation: settings, one name=value a line", Pairs),
+    ("sim.stream", "Simulation: keep streaming", Tick(false)),
     ("spanCount", "Trace: spans", Number),
     ("exemplarCount", "Exemplars", Number),
     ("usa.states", "US states: codes, all when empty", List),

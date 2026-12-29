@@ -191,11 +191,32 @@ impl Viewer {
             .unwrap_or(true)
     }
 
+    /// A simulation is for those who may query its test data source.
+    async fn may_stream(&self, role: &str, channel: &str) -> bool {
+        let Some((uid, _)) = crate::data::sim_channel(channel) else {
+            return false;
+        };
+        let source: Result<bool, _> = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM data_source WHERE org_id = $1 AND uid = $2
+             AND kind IN ('testdata', 'grafana-testdata-datasource'))",
+        )
+        .bind(self.org_id)
+        .bind(uid)
+        .fetch_one(&self.pool)
+        .await;
+        let query = json!({ "datasource": { "uid": uid } });
+        source.unwrap_or(false)
+            && crate::access::require_sources(&self.pool, self.org_id, self.account_id, role, &[query])
+                .await
+                .is_ok()
+    }
+
     /// Whether the channel may be read now. A dashboard follows its folder permissions.
     async fn may_read(&self, role: &str, channel: &str, deleted: bool) -> bool {
         match channel.split_once('/') {
             Some(("stream", path)) => path.split('/').next().is_some_and(valid_stream),
             Some(("plugin", _)) => plugin::known(channel),
+            Some(("ds", _)) => self.may_stream(role, channel).await,
             Some(("dashboard", _)) if deleted => true,
             Some(("dashboard", uid)) => sqlx::query_scalar(
                 "SELECT access_level(id, folder_id, $3, $4) > 0 FROM dashboard WHERE org_id = $1 AND uid = $2",
@@ -365,7 +386,7 @@ async fn serve(socket: WebSocket, viewer: Viewer, mut events: broadcast::Receive
             }
             _ = pace.tick(), if channels.values().any(|internal| plugin::known(internal)) => {
                 let now = chrono::Utc::now().timestamp_millis();
-                for (internal, data) in feed.due(channels.values(), now) {
+                for (internal, data) in feed.due(viewer.org_id, channels.values(), now) {
                     for (client, _) in channels.iter().filter(|(_, wanted)| *wanted == internal) {
                         let message = match framed {
                             true => json!({ "push": { "channel": client, "pub": { "data": data } } }),
@@ -936,6 +957,73 @@ mod tests {
                 break;
             }
         }
+    }
+
+    #[sqlx::test]
+    async fn a_streaming_simulation_names_a_channel_that_sends_readings(pool: PgPool) {
+        use crate::tests::call;
+
+        viewer(&pool).await;
+        let source = json!({ "name": "Sample", "uid": "sample", "type": "testdata" });
+        let (status, _) = call(&pool, "POST", "/api/datasources", Some("superadmin"), Some(source)).await;
+        assert_eq!(status, 200);
+        let to = chrono::Utc::now().timestamp_millis();
+        let body = json!({ "from": (to - 1000).to_string(), "to": to.to_string(), "queries": [{
+            "refId": "A", "datasource": { "uid": "sample" }, "scenarioId": "simulation",
+            "sim": { "key": { "type": "sine", "tick": 20 }, "stream": true } }] });
+        let (status, out) = call(&pool, "POST", "/api/ds/query", Some("user"), Some(body)).await;
+        assert_eq!(status, 200, "{out}");
+        let schema = &out["results"]["A"]["frames"][0]["schema"];
+        assert_eq!(schema["meta"]["channel"], "ds/sample/sim/sine/20hz", "{out}");
+
+        let server = Server::start(&pool).await;
+        let mut socket = server.open("user", None).await.unwrap();
+        let subscribe = |id: u64, channel: &str| {
+            let command = json!({ "id": id, "subscribe": { "channel": channel } });
+            tungstenite::Message::text(command.to_string())
+        };
+        let connect = tungstenite::Message::text(json!({ "id": 1, "connect": {} }).to_string());
+        socket.send(connect).await.unwrap();
+        next(&mut socket).await.unwrap();
+        for (id, channel) in [
+            (2, "default/ds/other/sim/sine/20hz"),
+            (3, "default/ds/sample/sim/nope/20hz"),
+        ] {
+            socket.send(subscribe(id, channel)).await.unwrap();
+            let denied = next(&mut socket).await.unwrap();
+            assert_eq!(denied["error"]["code"], 103, "{denied}");
+        }
+        socket
+            .send(subscribe(4, "default/ds/sample/sim/sine/20hz"))
+            .await
+            .unwrap();
+        loop {
+            let message = next(&mut socket).await.unwrap();
+            let data = &message["push"]["pub"]["data"];
+            if data["data"]["values"].is_array() {
+                assert_eq!(data["schema"]["fields"][1]["name"], "value", "{message}");
+                break;
+            }
+        }
+
+        // Who may not query the source does not get its stream either.
+        sqlx::query(
+            "INSERT INTO resource_acl (org_id, kind, resource_id, builtin, permission)
+             SELECT org_id, 'datasources', id, 'Admin', 4 FROM data_source WHERE uid = 'sample'",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let mut socket = server.open("user", None).await.unwrap();
+        let connect = tungstenite::Message::text(json!({ "id": 1, "connect": {} }).to_string());
+        socket.send(connect).await.unwrap();
+        next(&mut socket).await.unwrap();
+        socket
+            .send(subscribe(2, "default/ds/sample/sim/sine/20hz"))
+            .await
+            .unwrap();
+        let denied = next(&mut socket).await.unwrap();
+        assert_eq!(denied["error"]["code"], 103, "{denied}");
     }
 
     #[sqlx::test]

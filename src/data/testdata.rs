@@ -2,7 +2,11 @@
 //! Scenario ids and option names are the ones dashboard JSON uses. Main function: run.
 //! Side effects: none, `slow_query` waits.
 
-use std::time::Duration;
+use std::{
+    collections::HashMap,
+    sync::{LazyLock, Mutex, PoisonError},
+    time::Duration,
+};
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
@@ -64,7 +68,7 @@ pub(super) async fn run(query: &Value, range: Range) -> Outcome {
         "random_walk" => Ok(walks(query, range)),
         "live" => Ok(live(query, range)),
         "streaming_client" => Ok(stream(query, range)),
-        "simulation" => simulation(query, range),
+        "simulation" => simulation(query, range, None),
         "random_walk_with_error" => {
             let mut frames = walks(query, range);
             if let Some(frame) = frames.first_mut() {
@@ -378,13 +382,72 @@ fn stream(query: &Value, range: Range) -> Vec<Frame> {
     vec![Frame::new("", fields)]
 }
 
-/// Simulated signals, `sim.key.tick` readings a second: a sine wave, a circling flight, a tank.
-fn simulation(query: &Value, range: Range) -> Outcome {
+fn sim_key(query: &Value) -> (&str, f64) {
     let kind = query["sim"]["key"]["type"].as_str().unwrap_or("flight");
     let rate = number(query, "/sim/key/tick").unwrap_or(1.0).clamp(0.01, 100.0);
+    (kind, rate)
+}
+
+/// What queries asked to have streamed, by org and channel: the query and when it was first asked.
+/// The channel names only the kind and pace, the settings come from here.
+static STREAMS: LazyLock<Mutex<HashMap<(i64, String), (Value, i64)>>> = LazyLock::new(Mutex::default);
+const MAX_STREAMS: usize = 200;
+
+/// Names the live channel on the frame of a simulation that asks for `sim.stream`.
+pub(super) fn streamed(org_id: i64, uid: &str, query: &Value, range: Range, frames: &mut [Frame]) {
+    if query["scenarioId"] != "simulation" || query["sim"]["stream"] != true {
+        return;
+    }
+    let (kind, rate) = sim_key(query);
+    let rate = format!("{rate:.2}");
+    let rate = rate.trim_end_matches('0').trim_end_matches('.');
+    let channel = format!("ds/{uid}/sim/{kind}/{rate}hz");
+    let Some(frame) = frames.first_mut() else {
+        return;
+    };
+    frame.channel = Some(channel.clone());
+    let mut streams = STREAMS.lock().unwrap_or_else(PoisonError::into_inner);
+    let key = (org_id, channel);
+    // ponytail: all are forgotten when full, a query that runs again is remembered again.
+    if streams.len() >= MAX_STREAMS && !streams.contains_key(&key) {
+        streams.clear();
+    }
+    let since = streams.get(&key).map_or(range.from, |kept| kept.1);
+    streams.insert(key, (query.clone(), since));
+}
+
+/// The data source and the query of `ds/<uid>/sim/<type>/<pace>hz`.
+pub(crate) fn sim_channel(channel: &str) -> Option<(&str, Value)> {
+    let (uid, path) = channel.strip_prefix("ds/")?.split_once("/sim/")?;
+    let (kind, rate) = path.split_once('/')?;
+    let rate: f64 = rate.strip_suffix("hz")?.parse().ok()?;
+    let known = matches!(kind, "sine" | "flight" | "tank") && (0.01..=100.0).contains(&rate);
+    (known && !uid.contains('/')).then(|| (uid, json!({ "sim": { "key": { "type": kind, "tick": rate } } })))
+}
+
+/// The readings of a channel after `after` up to `to`, as a live frame. None when none is due.
+pub(crate) fn sim_rows(org_id: i64, channel: &str, after: i64, to: i64) -> Option<Value> {
+    let (_, plain) = sim_channel(channel)?;
+    let kept = {
+        let streams = STREAMS.lock().unwrap_or_else(PoisonError::into_inner);
+        streams.get(&(org_id, channel.to_owned())).cloned()
+    };
+    let (query, since) = kept.unwrap_or((plain, after));
+    let range = Range { from: after + 1, to };
+    let frame = simulation(&query, range, Some(since)).ok()?.pop()?;
+    let due = frame.fields.first().is_some_and(|field| field.values.len() > 0);
+    // A live frame belongs to a channel, not to a query.
+    due.then(|| frame.to_json(""))
+}
+
+/// Simulated signals, `sim.key.tick` readings a second: a sine wave, a circling flight, a tank.
+/// `origin` is when the tank began to fill, the start of the range when unset.
+fn simulation(query: &Value, range: Range, origin: Option<i64>) -> Outcome {
+    let (kind, rate) = sim_key(query);
     let step = (1000.0 / rate) as i64;
     let most = points(query) as i64;
     let from = range.from.max(range.to - step * (most - 1));
+    let origin = origin.unwrap_or(from);
     let times: Vec<i64> = aligned(Range { from, to: range.to }, step).collect();
     let config = &query["sim"]["config"];
     let set = |name: &str, unset: f64| {
@@ -432,7 +495,7 @@ fn simulation(query: &Value, range: Range) -> Outcome {
             } else {
                 set("fillRate", 1.0)
             };
-            let level = |t: i64| (size / 2.0 + (fill - drain) * (t - from) as f64 / 1000.0).clamp(0.0, size);
+            let level = |t: i64| (size / 2.0 + (fill - drain) * (t - origin) as f64 / 1000.0).clamp(0.0, size);
             vec![
                 column("currentVolume", &level),
                 column("percentFull", &|t| level(t) / size * 100.0),

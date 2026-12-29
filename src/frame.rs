@@ -63,6 +63,8 @@ pub struct Frame {
     pub instant_vector: bool,
     /// The rows are log lines in the shape the logs view reads.
     pub logs: bool,
+    /// The live channel that carries on where these rows end.
+    pub channel: Option<String>,
 }
 
 impl Frame {
@@ -75,6 +77,7 @@ impl Frame {
             exemplar: false,
             instant_vector: false,
             logs: false,
+            channel: None,
         }
     }
 
@@ -109,6 +112,9 @@ impl Frame {
         let mut schema = json!({ "refId": ref_id, "name": self.name, "fields": fields });
         if let Some(text) = &self.notice {
             schema["meta"] = json!({ "notices": [{ "severity": "warning", "text": text }] });
+        }
+        if let Some(channel) = &self.channel {
+            schema["meta"]["channel"] = json!(channel);
         }
         if self.exemplar {
             schema["meta"]["custom"] = json!({ "resultType": "exemplar" });
