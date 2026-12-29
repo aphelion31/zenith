@@ -615,7 +615,8 @@ pub async fn prometheus(source: &DataSource, secrets: &Secrets, query: &Value, r
     let mut frames = if query["instant"] == true && query["range"] != true {
         let form = [("query", expr), ("time", seconds(range.to))];
         let request = asked(source, &client, format!("{base}/api/v1/query"), &form);
-        samples(&send(source, secrets, request).await?, legend)
+        let data = send(source, secrets, request).await?;
+        samples(&data, legend)
     } else {
         let window = Window::new(source, &expr, legend, step, range);
         let form = [
@@ -960,7 +961,9 @@ fn samples(data: &Value, legend: &str) -> Vec<Frame> {
         let name = series_name(legend, &labels);
         let mut value = Field::new("Value", Values::Number(values));
         value.labels = labels;
-        Frame::new(name, vec![Field::new("Time", Values::Time(times)), value])
+        let mut frame = Frame::new(name, vec![Field::new("Time", Values::Time(times)), value]);
+        frame.instant_vector = matches!(data["resultType"].as_str(), Some("vector" | "scalar"));
+        frame
     };
     let result = &data["result"];
     if matches!(data["resultType"].as_str(), Some("scalar" | "string")) {

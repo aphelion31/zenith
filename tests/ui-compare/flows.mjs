@@ -410,7 +410,7 @@ const cell = (text) => text.replaceAll('|', '/');
 const report = ['| Flow | Reference | Zenith |', '| --- | --- | --- |',
   ...results.map((r) => `| ${r.name} | ${cell(r.outcome[0])} | ${cell(r.outcome[1])} |`)].join('\n') + '\n';
 await writeFile(`${output}/flows.json`, JSON.stringify(results, null, 2));
-await writeFile(`${output}/flows.md`, `${report}\nPanel editor, from the key to the visualization picker:\n\n${timings.join('\n\n')}\n`);
+await writeFile(`${output}/flows.md`, report);
 if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, report);
 // A failure on the reference is a broken script, which proves nothing about Zenith.
 if (results.some((r) => r.outcome.some((outcome) => outcome !== 'pass'))) process.exitCode = 1;
