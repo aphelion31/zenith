@@ -658,6 +658,23 @@ mod tests {
     }
 
     #[sqlx::test]
+    async fn search_rejects_invalid_filter_values_with_field_paths(pool: PgPool) {
+        let path = "/apis/rules.alerting.grafana.app/v0alpha1/namespaces/default/searchAlertRules";
+        for (field, value) in [
+            ("paused", "maybe"),
+            ("panelID", "0"),
+            ("type", "unknown"),
+            ("labels", "team!=ops"),
+            ("folder", "*"),
+        ] {
+            let query = json!({"apiVersion":"search.grafana.app/v0alpha1", "kind":"SearchQuery", "where":{"filter":{"field":field,"operator":"In","values":[value]}}});
+            let (code, result) = call(&pool, "POST", path, Some("superadmin"), Some(query)).await;
+            assert_eq!(code, 422, "{field}: {result}");
+            assert_eq!(result["details"]["causes"][0]["field"], "where.filter.values[0]");
+        }
+    }
+
+    #[sqlx::test]
     async fn search_selects_rule_group_metadata(pool: PgPool) {
         let admin = Some("superadmin");
         let path = "/apis/rules.alerting.grafana.app/v0alpha1/namespaces/default/searchAlertRules";
