@@ -154,8 +154,18 @@ mod tests {
         let path = format!("{trash}/{}", gone["guid"].as_str().unwrap());
         assert_eq!(call(&pool, "GET", list, Some("user"), None).await.0, 403);
         assert_eq!(call(&pool, "DELETE", &path, Some("user"), None).await.0, 403);
+        // Nor does an Editor, who restores over the other list.
+        sqlx::query(
+            "UPDATE org_member SET role = 'Editor' WHERE account_id =
+             (SELECT id FROM account WHERE email = 'user@example.com')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        assert_eq!(call(&pool, "GET", list, Some("user"), None).await.0, 403);
+        assert_eq!(call(&pool, "DELETE", &path, Some("user"), None).await.0, 403);
         assert_eq!(call(&pool, "DELETE", &path, ADMIN, None).await.0, 200);
-        assert_eq!(call(&pool, "GET", list, ADMIN, None).await.1[""][0]["rules"], json!([]));
+        assert_eq!(call(&pool, "GET", list, ADMIN, None).await.1, json!({}));
         assert!(read(&pool, "/api/v1/rules/r/versions").await.is_empty());
         assert_eq!(call(&pool, "DELETE", &path, ADMIN, None).await.0, 404);
     }
