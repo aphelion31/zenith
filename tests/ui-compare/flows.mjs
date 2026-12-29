@@ -107,6 +107,27 @@ async function sectioned(page, uid) {
 }
 
 const flows = {
+  async 'filter alert rules by text state and label'(page) {
+    const input = { folderUID: 'compare-folder', ruleGroup: 'CI search', condition: 'A',
+      noDataState: 'NoData', execErrState: 'Error', for: '5m', isPaused: true,
+      data: [{ refId: 'A', datasourceUid: 'compare-testdata', relativeTimeRange: { from: 600, to: 0 },
+        model: { refId: 'A', scenarioId: 'csv_content', csvContent: 'time,value\n2024-01-01T00:00:00Z,1',
+          datasource: { type: 'testdata', uid: 'compare-testdata' } } }] };
+    for (const [uid, title, team] of [['flow-search-one', 'Flow search one', 'ops'], ['flow-search-two', 'Flow search two', 'dev']]) {
+      await json(page, '/api/v1/provisioning/alert-rules', { method: 'POST', data: { ...input, uid, title, labels: { team } } });
+    }
+    await page.goto('/alerting/list');
+    const search = page.getByTestId('data-testid alerting search-input');
+    const query = async (text) => { await search.fill(text); await search.press('Enter'); };
+    await query('"Flow search one"');
+    await page.getByText('Flow search one', { exact: true }).first().waitFor();
+    await until(async () => await page.getByText('Flow search two', { exact: true }).count() === 0, 'text filter');
+    await query('label:team=ops');
+    await page.getByText('Flow search one', { exact: true }).first().waitFor();
+    await until(async () => await page.getByText('Flow search two', { exact: true }).count() === 0, 'label filter');
+    await query('state:firing');
+    await until(async () => await page.getByText('Flow search one', { exact: true }).count() === 0, 'state filter');
+  },
   async 'save and restore an alert search'(page) {
     await page.goto('/alerting/list');
     const search = page.getByTestId('data-testid alerting search-input');
