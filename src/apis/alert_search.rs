@@ -18,7 +18,7 @@ use crate::{
     session::Session,
 };
 
-pub struct SearchError(Error, Option<&'static str>);
+pub struct SearchError(Error, Option<String>);
 
 impl IntoResponse for SearchError {
     fn into_response(self) -> Response {
@@ -42,24 +42,39 @@ async fn checked_search(
     within(&me, &namespace).map_err(|e| SearchError(e, None))?;
     for (key, expected) in [("apiVersion", "search.grafana.app/v0alpha1"), ("kind", "SearchQuery")] {
         if query.get(key).and_then(Value::as_str) != Some(expected) {
-            return Err(SearchError(BAD, Some(key)));
+            return Err(SearchError(BAD, Some(key.to_owned())));
         }
     }
-    if let Some(node) = query.get("where")
-        && matches_where(node, &json!({}), 0).is_err()
-    {
-        return Err(SearchError(
-            BAD,
-            Some(if node.get("filter").is_some() {
-                "where.filter.field"
-            } else {
-                "where"
-            }),
-        ));
+    if let Some(node) = query.get("where") {
+        if let Some(and) = node.get("and").and_then(Value::as_array) {
+            let mut seen = HashSet::new();
+            for (index, child) in and.iter().enumerate() {
+                let field = child.pointer("/filter/field").and_then(Value::as_str);
+                let duplicate = field.is_some_and(|field| field != "labels" && !seen.insert(field));
+                let text = child.get("text").is_some() && !seen.insert("\0text");
+                if duplicate || text {
+                    let suffix = if duplicate { "filter.field" } else { "text" };
+                    return Err(SearchError(BAD, Some(format!("where.and[{index}].{suffix}"))));
+                }
+            }
+        }
+        if matches_where(node, &json!({}), 0).is_err() {
+            return Err(SearchError(
+                BAD,
+                Some(
+                    if node.get("filter").is_some() {
+                        "where.filter.field"
+                    } else {
+                        "where"
+                    }
+                    .to_owned(),
+                ),
+            ));
+        }
     }
     search(me, pool, namespace, query, recording).await.map_err(|e| {
         let invalid = e.status() == StatusCode::BAD_REQUEST;
-        SearchError(e, invalid.then_some("query"))
+        SearchError(e, invalid.then_some("query".to_owned()))
     })
 }
 
@@ -241,10 +256,45 @@ async fn search(
             });
             if !recording {
                 data["state"] = json!(match state["state"].as_str().unwrap_or("") {
+                    "firing"
+                        if state["totals"]["alerting"].as_u64().unwrap_or(0) == 0
+                            && state["totals"]["recovering"].as_u64().unwrap_or(0) > 0 =>
+                        "Recovering",
                     "firing" => "Firing",
                     "pending" => "Pending",
                     _ => "Healthy",
                 });
+                let mut counts = [0_u64; 6];
+                for alert in state["alerts"].as_array().into_iter().flatten() {
+                    let name = alert["state"].as_str().unwrap_or("");
+                    let index = if name.contains("(NoData)") {
+                        4
+                    } else if name.contains("(Error)") {
+                        5
+                    } else {
+                        match name {
+                            "Normal" => 0,
+                            "Alerting" => 1,
+                            "Pending" => 2,
+                            "Recovering" => 3,
+                            _ => continue,
+                        }
+                    };
+                    counts[index] += 1;
+                }
+                for (name, count) in [
+                    "totalsHealthy",
+                    "totalsFiring",
+                    "totalsPending",
+                    "totalsRecovering",
+                    "totalsNoData",
+                    "totalsError",
+                ]
+                .into_iter()
+                .zip(counts)
+                {
+                    data[name] = json!(count);
+                }
             }
             data["lastError"] = state["lastError"].clone();
         }
@@ -312,7 +362,11 @@ fn matches_where(node: &Value, data: &Value, depth: usize) -> Result<bool, Error
     }
     if let Some(and) = object.get("and") {
         let mut result = true;
-        for child in and.as_array().ok_or(BAD)? {
+        let children = and.as_array().ok_or(BAD)?;
+        if children.is_empty() {
+            return Err(BAD);
+        }
+        for child in children {
             result &= matches_where(child, data, depth + 1)?;
         }
         return Ok(result);
@@ -323,6 +377,9 @@ fn matches_where(node: &Value, data: &Value, depth: usize) -> Result<bool, Error
             return Err(BAD);
         }
         let value = text.get("value").and_then(Value::as_str).ok_or(BAD)?;
+        if value.trim().is_empty() || value.contains(['*', '%']) {
+            return Err(BAD);
+        }
         let title = data["title"].as_str().unwrap_or("").to_lowercase();
         let query = value.to_lowercase();
         let words: Vec<_> = query.split_whitespace().collect();
