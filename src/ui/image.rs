@@ -1136,6 +1136,7 @@ mod tests {
             ],
             notice: None,
             ref_id: "A".into(),
+            channel: None,
         };
         let drawn = |kind: &str| {
             let json = json!({ "type": kind, "options": { "content": "Read me" }, "fieldConfig": { "defaults": {

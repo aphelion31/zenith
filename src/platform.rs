@@ -258,15 +258,22 @@ const SETTINGS: &[(&str, Check)] = &[
         flag,
     ),
     ("datasources.default_manage_alerts_ui_toggle", flag),
+    ("sql_datasources.max_open_conns_default", count),
+    ("sql_datasources.max_idle_conns_default", count),
+    ("sql_datasources.max_conn_lifetime_default", count),
     ("secure_socks_datasource_proxy.show_ui", flag),
     ("date_formats.full_date", |v| !v.is_empty()),
     ("date_formats.interval_day", |v| !v.is_empty()),
     ("date_formats.interval_hour", |v| !v.is_empty()),
+    ("date_formats.interval_millisecond", |v| !v.is_empty()),
     ("date_formats.interval_minute", |v| !v.is_empty()),
     ("date_formats.interval_month", |v| !v.is_empty()),
     ("date_formats.interval_second", |v| !v.is_empty()),
     ("date_formats.interval_year", |v| !v.is_empty()),
     ("date_formats.use_browser_locale", flag),
+    ("date_formats.default_week_start", |v| {
+        matches!(v, "browser" | "saturday" | "sunday" | "monday")
+    }),
     ("date_formats.default_timezone", |v| {
         v == "browser" || v.eq_ignore_ascii_case("utc") || v.parse::<chrono_tz::Tz>().is_ok()
     }),
@@ -399,6 +406,7 @@ const SETTINGS: &[(&str, Check)] = &[
     ("snapshots.enabled", flag),
     ("snapshots.public_mode", flag),
     ("unified_alerting.execute_alerts", flag),
+    ("unified_alerting.ha_single_node_evaluation", flag),
     ("unified_alerting.screenshots.capture", flag),
     ("unified_alerting.screenshots.include_alert_history", flag),
     ("unified_alerting.screenshots.capture_timeout", |v| {

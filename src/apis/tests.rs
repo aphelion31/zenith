@@ -269,6 +269,39 @@ async fn preferences_are_patched_and_merged(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_rule_search_is_saved_for_later_by_its_owner(pool: PgPool) {
+    let list = ok(
+        &pool,
+        "GET",
+        "/apis/preferences.grafana.app/v1/namespaces/default/preferences",
+        Value::Null,
+    )
+    .await;
+    let user = list["items"][1]["metadata"]["name"]
+        .as_str()
+        .unwrap()
+        .replace("user-", "");
+    // The rule list keeps its saved searches as one JSON text under `alerting:<user>`.
+    let base = "/apis/userstorage.grafana.app/v0alpha1/namespaces/default/user-storage";
+    let mine = format!("{base}/alerting:{user}");
+    let saved =
+        |name: &str| json!([{ "id": "1", "name": name, "query": "state:firing", "isDefault": true }]).to_string();
+    let new = json!({ "metadata": { "name": format!("alerting:{user}"), "labels": { "user": user, "service": "alerting" } },
+        "spec": { "data": { "savedSearches": saved("Firing") } } });
+    ok(&pool, "POST", &format!("{base}/"), new).await;
+    ok(
+        &pool,
+        "PATCH",
+        &mine,
+        json!({ "spec": { "data": { "savedSearches": saved("Now") } } }),
+    )
+    .await;
+    let read = ok(&pool, "GET", &mine, Value::Null).await;
+    assert_eq!(read["spec"]["data"]["savedSearches"], saved("Now"));
+    assert_eq!(call(&pool, "GET", &mine, Some("user"), None).await.0, 404);
+}
+
+#[sqlx::test]
 async fn user_storage_and_names_belong_to_the_caller(pool: PgPool) {
     let list = ok(
         &pool,

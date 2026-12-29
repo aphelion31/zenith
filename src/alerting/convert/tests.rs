@@ -437,6 +437,28 @@ templates: ["*.tmpl"]
 }
 
 #[sqlx::test]
+async fn an_imported_receiver_does_not_overwrite_one_of_the_same_name(pool: PgPool) {
+    let mine = json!({ "uid": "mine", "name": "team", "type": "webhook", "settings": { "url": "http://mine.test" } });
+    let points = "/api/v1/provisioning/contact-points";
+    assert_eq!(call(&pool, "POST", points, ADMIN, Some(mine)).await.0, 202);
+    let config =
+        "route: { receiver: team }\nreceivers: [{ name: team, webhook_configs: [{ url: 'http://theirs.test' }] }]";
+    let body = json!({ "alertmanager_config": config }).to_string();
+    let headers = [("x-grafana-alerting-config-identifier", "old")];
+    let (status, reply) = send(&pool, "POST", "/api/convert/api/v1/alerts", &headers, &body).await;
+    assert_eq!(status, 202, "{reply}");
+    let found = call(&pool, "GET", points, ADMIN, None).await.1;
+    let mut names: Vec<&str> = found
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|one| one["name"].as_str())
+        .collect();
+    names.sort_unstable();
+    assert_eq!(names, ["team", "team_old"], "{found}");
+}
+
+#[sqlx::test]
 async fn an_import_keeps_the_rules_of_a_file_with_a_like_name(pool: PgPool) {
     let mine = json!({ "source_matchers": [{ "label": "a", "value": "b" }],
         "target_matchers": [{ "label": "c", "value": "d" }] });

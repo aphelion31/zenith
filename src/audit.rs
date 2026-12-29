@@ -111,7 +111,10 @@ async fn push(url: &str, tenant: Option<&str>, records: &[Value], lines: Vec<Str
 /// Reading is not recorded, nor are the two posts that only read.
 fn changes(method: &Method, route: &str) -> bool {
     !matches!(*method, Method::GET | Method::HEAD | Method::OPTIONS)
-        && !matches!(route, "/api/ds/query" | "/api/datasources/uid/{uid}/resources/{*path}")
+        && !matches!(
+            route,
+            "/api/ds/query" | "/api/v1/eval" | "/api/datasources/uid/{uid}/resources/{*path}"
+        )
 }
 
 /// The path with every part that works as a credential masked, going by its name in the route.

@@ -319,6 +319,15 @@ const LOADER: &str = concat!(
 );
 const LOADER_CSS: &str = include_str!("../static/loader.css");
 
+/// What the server answers itself even to a navigation. A short link is one: its redirect is made
+/// here, and the frontend page for it only loads the same address again.
+fn answered_here(path: &str) -> bool {
+    matches!(path, "/bootdata" | "/health" | "/dates.js")
+        || ["/api/", "/apis/", "/static/", "/public/", "/goto/"]
+            .iter()
+            .any(|prefix| path.starts_with(prefix))
+}
+
 /// Only HTML navigations switch to Grafana; existing APIs, form posts, and assets remain intact.
 pub(crate) async fn grafana_pages(State(state): State<AppState>, request: Request, next: Next) -> Response {
     let path = request.uri().path();
@@ -330,13 +339,7 @@ pub(crate) async fn grafana_pages(State(state): State<AppState>, request: Reques
     if std::env::var("ZENITH_UI").as_deref() != Ok("grafana")
         || request.method() != Method::GET
         || !html
-        || path == "/bootdata"
-        || path.starts_with("/api/")
-        || path.starts_with("/apis/")
-        || path.starts_with("/static/")
-        || path.starts_with("/public/")
-        || path == "/health"
-        || path == "/dates.js"
+        || answered_here(path)
     {
         return next.run(request).await;
     }
@@ -432,9 +435,10 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
     let prefix = base_path(&configured);
     // On unless an admin turned it off, as `data::ruler::sources` reads it.
     let manage = crate::platform::stored(pool, "datasources.default_manage_alerts_ui_toggle").await;
+    // `version` is the frontend's release, which its libraries read. `versionString` is what is shown.
     let mut result = json!({
         "appSubUrl":prefix, "defaultDatasourceManageAlertsUiToggle":manage.as_deref() != Some("false"), "appUrl":format!("{prefix}/"), "windowTitlePrefix":"Zenith - ",
-        "buildInfo":{"version":env!("CARGO_PKG_VERSION"),"versionString":env!("CARGO_PKG_VERSION"),"commit":"","commitShort":"","buildstamp":0,"env":"production","edition":"Open Source","latestVersion":"","hasUpdate":false,"hideVersion":false},
+        "buildInfo":{"version":"13.4.1","versionString":env!("CARGO_PKG_VERSION"),"commit":"","commitShort":"","buildstamp":0,"env":"production","edition":"Open Source","latestVersion":"","hasUpdate":false,"hideVersion":false},
         "datasources":datasources,"defaultDatasource":default,"panels":plugins.into_iter().filter(|p| p["type"] == "panel").filter_map(|p| Some((p["id"].as_str()?.to_owned(),p))).collect::<Map<String,Value>>(),"apps":apps,"auth":{"basicAuthStrongPasswordPolicy":false,"disableLogin":true,"disableSignoutMenu":true},"oauth":{},
         "featureToggles":feature_toggles(),"unifiedAlertingEnabled":true,"unifiedAlerting":{"minInterval":"10s"},"licenseInfo":{"edition":"Open Source","enabledFeatures":{},"expiry":0,"licenseUrl":"","stateInfo":""},"exploreEnabled":true,"queryHistoryEnabled":true,
         "profileEnabled":true,"newsFeedEnabled":false,"helpEnabled":false,"pluginAdminEnabled":false,
@@ -459,7 +463,7 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         "cspReportOnlyEnabled":false,"dashboardDefaultPreload":false,"dashboardPerformanceMetrics":[],
         "dateFormats":{"defaultTimezone":"browser","defaultWeekStart":"browser","fullDate":"YYYY-MM-DD HH:mm:ss","useBrowserLocale":false,
             "interval":{"day":"MM/DD","hour":"MM/DD HH:mm","millisecond":"HH:mm:ss.SSS","minute":"HH:mm","month":"YYYY-MM","second":"HH:mm:ss","year":"YYYY"}},
-        "defaultAllowRecordingRulesTargetAlertsUiToggle":false,
+        "defaultAllowRecordingRulesTargetAlertsUiToggle":true,
         "disableSanitizeHtml":false,"enableFrontendSandboxForPlugins":null,"exploreDefaultTimeOffset":"1h",
         "exploreHideLogsDownload":false,"expressionsEnabled":true,"externalUserMngAnalytics":false,
         "externalUserMngAnalyticsParams":"","externalUserMngInfo":"","externalUserMngLinkName":"",
@@ -498,7 +502,7 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
         "sharedWithMeFolderUID":"sharedwithme","sigV4AuthEnabled":false,"snapshotEnabled":true,
         "sqlConnectionLimits":{"connMaxLifetime":14400,"maxIdleConns":100,"maxOpenConns":100},
         "supportBundlesEnabled":false,"tokenExpirationDayLimit":"","trustedTypesDefaultPolicyEnabled":false,
-        "unifiedAlerting":{"alertStateHistoryBackend":"annotations","minInterval":"10s","notificationHistoryEnabled":false,
+        "unifiedAlerting":{"alertStateHistoryBackend":"annotations","minInterval":"10s","notificationHistoryEnabled":true,
             "recordingRulesEnabled":true,"stateHistory":{"backend":"annotations","prometheusMetricName":"GRAFANA_ALERTS"}},
         "unifiedAlertingEnabled":true,"verifyEmailEnabled":false,"viewersCanEdit":false
     });
@@ -518,6 +522,8 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
             "/unifiedAlerting/stateHistory/prometheusMetricName",
         ),
         ("date_formats.full_date", "/dateFormats/fullDate"),
+        ("date_formats.default_week_start", "/dateFormats/defaultWeekStart"),
+        ("date_formats.interval_millisecond", "/dateFormats/interval/millisecond"),
         ("date_formats.default_timezone", "/dateFormats/defaultTimezone"),
         ("date_formats.interval_day", "/dateFormats/interval/day"),
         ("date_formats.interval_hour", "/dateFormats/interval/hour"),
@@ -564,6 +570,10 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
     }
     for (key, pointer) in [
         ("auth.azure_auth_enabled", "/azureAuthEnabled"),
+        (
+            "datasources.default_allow_recording_rules_target_alerts_ui_toggle",
+            "/defaultAllowRecordingRulesTargetAlertsUiToggle",
+        ),
         ("auth.sigv4_auth_enabled", "/sigV4AuthEnabled"),
         ("aws.assume_role_enabled", "/awsAssumeRoleEnabled"),
         ("recording_rules.enabled", "/unifiedAlerting/recordingRulesEnabled"),
@@ -583,6 +593,19 @@ async fn settings(pool: &PgPool, me: &Session, key: &Key) -> Result<Value, Error
             .and_then(|v| v.parse::<bool>().ok())
         {
             *result.pointer_mut(pointer).unwrap() = value.into();
+        }
+    }
+    // What the form of a new SQL source starts with. The source keeps its own values after that.
+    for (key, field) in [
+        ("sql_datasources.max_open_conns_default", "maxOpenConns"),
+        ("sql_datasources.max_idle_conns_default", "maxIdleConns"),
+        ("sql_datasources.max_conn_lifetime_default", "connMaxLifetime"),
+    ] {
+        if let Some(value) = crate::platform::stored(pool, key)
+            .await
+            .and_then(|v| v.parse::<u32>().ok())
+        {
+            result["sqlConnectionLimits"][field] = value.into();
         }
     }
     if let Some(value) = crate::platform::stored(pool, "dashboards.panel_series_limit")
@@ -959,6 +982,13 @@ mod tests {
     }
 
     #[test]
+    fn a_short_link_is_followed_by_the_server() {
+        assert!(super::answered_here("/goto/abc"));
+        assert!(!super::answered_here("/d/abc"));
+        assert!(!super::answered_here("/explore"));
+    }
+
+    #[test]
     fn navigation_matches_recorded_grafana_for_each_role() {
         for (fixture, role, admin, name) in [
             (
@@ -1121,7 +1151,12 @@ mod tests {
         let (status, settings) = call(&pool, "GET", "/api/frontend/settings", Some("user"), None).await;
         assert_eq!(status, 200);
         assert_eq!(settings["buildInfo"], boot["settings"]["buildInfo"]);
+        // The frontend gates behaviour on its own release. Below 10.4.8 the scenes library hands the
+        // whole scene to every query result, and the panel editor deep copies it.
+        let version = settings["buildInfo"]["version"].as_str().unwrap();
+        assert!(include_str!("../web/upstream.env").contains(&format!("TAG=v{version}\n")));
         assert_eq!(settings["unifiedAlertingEnabled"], true);
+        assert_eq!(settings["unifiedAlerting"]["notificationHistoryEnabled"], true);
         assert_eq!(settings["grafanaJavascriptAgent"]["enabled"], json!(false));
         let fixture: Value =
             serde_json::from_str(include_str!("../tests/grafana-fixtures/recorded/viewer.json")).unwrap();
@@ -1233,10 +1268,13 @@ mod tests {
             ("recording_rules.enabled", "false"),
             ("recording_rules.default_datasource_uid", "metrics-target"),
             ("date_formats.full_date", "DD/MM/YYYY"),
+            ("date_formats.default_week_start", "monday"),
+            ("date_formats.interval_millisecond", "ss.SSS"),
             ("date_formats.interval_day", "DD/MM"),
             ("date_formats.default_timezone", "UTC"),
             ("date_formats.use_browser_locale", "true"),
             ("explore.enabled", "false"),
+            ("explore.hide_logs_download", "true"),
             ("unified_alerting.enabled", "false"),
         ] {
             sqlx::query(
@@ -1251,6 +1289,7 @@ mod tests {
         for who in ["user", "superadmin"] {
             let settings = call(&pool, "GET", "/bootdata", Some(who), None).await.1["settings"].clone();
             assert_eq!(settings["azureAuthEnabled"], true);
+            assert_eq!(settings["exploreHideLogsDownload"], true);
             assert_eq!(settings["sigV4AuthEnabled"], true);
             assert_eq!(settings["secureSocksDSProxyEnabled"], false);
             assert_eq!(settings["awsAllowedAuthProviders"], json!(["default", "keys"]));
@@ -1271,6 +1310,8 @@ mod tests {
                 "metrics-target"
             );
             assert_eq!(settings["dateFormats"]["fullDate"], "DD/MM/YYYY");
+            assert_eq!(settings["dateFormats"]["defaultWeekStart"], "monday");
+            assert_eq!(settings["dateFormats"]["interval"]["millisecond"], "ss.SSS");
             assert_eq!(settings["dateFormats"]["interval"]["day"], "DD/MM");
             assert_eq!(settings["dateFormats"]["defaultTimezone"], "UTC");
             assert_eq!(settings["dateFormats"]["useBrowserLocale"], true);
@@ -1294,6 +1335,39 @@ mod tests {
         let boot = call(&pool, "GET", "/bootdata", Some("user"), None).await.1;
         assert_eq!(boot["settings"]["secureSocksDSProxyEnabled"], true);
         assert_eq!(boot["settings"]["unifiedAlerting"]["stateHistory"]["backend"], "noop");
+    }
+
+    #[sqlx::test]
+    async fn the_form_of_a_new_source_starts_from_the_stored_defaults(pool: PgPool) {
+        let read = async || call(&pool, "GET", "/bootdata", Some("user"), None).await.1["settings"].clone();
+        let settings = read().await;
+        assert_eq!(settings["defaultAllowRecordingRulesTargetAlertsUiToggle"], true);
+        assert_eq!(
+            settings["sqlConnectionLimits"],
+            json!({"connMaxLifetime":14400,"maxIdleConns":100,"maxOpenConns":100})
+        );
+        for (key, value) in [
+            (
+                "datasources.default_allow_recording_rules_target_alerts_ui_toggle",
+                "false",
+            ),
+            ("sql_datasources.max_open_conns_default", "7"),
+            ("sql_datasources.max_idle_conns_default", "3"),
+            ("sql_datasources.max_conn_lifetime_default", "60"),
+        ] {
+            sqlx::query("INSERT INTO server_setting (key, value) VALUES ($1, $2)")
+                .bind(key)
+                .bind(value)
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        let settings = read().await;
+        assert_eq!(settings["defaultAllowRecordingRulesTargetAlertsUiToggle"], false);
+        assert_eq!(
+            settings["sqlConnectionLimits"],
+            json!({"connMaxLifetime":60,"maxIdleConns":3,"maxOpenConns":7})
+        );
     }
 
     #[sqlx::test]

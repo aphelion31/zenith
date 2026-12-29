@@ -352,7 +352,7 @@ testdata	scenarioId	done		"csv_metric_values"	{}
 testdata	scenarioId	done		"datapoints_outside_range"	{}
 testdata	scenarioId	done		"exponential_heatmap_bucket_data"	{}
 testdata	scenarioId	done		"flame_graph"	{}
-testdata	scenarioId=grafana_api	todo	needs the rights of who asks, the test source does not get them
+testdata	scenarioId	done	local read APIs as who asks; data::tests::grafana_api_obeys_the_requesters_permissions_and_stays_local	"grafana_api"	{"stringInput":"datasources"}
 testdata	scenarioId	done		"linear_heatmap_bucket_data"	{}
 testdata	scenarioId	done		"live"	{"scenarioId":"no_data_points"}
 testdata	scenarioId	done		"logs"	{}
@@ -361,7 +361,7 @@ testdata	scenarioId	done		"no_data_points"	{}
 testdata	scenarioId	done		"node_graph"	{}
 testdata	scenarioId	done		"predictable_csv_wave"	{}
 testdata	scenarioId	done		"predictable_pulse"	{}
-testdata	scenarioId=query_meta	todo	needs who asked, the test source does not get it
+testdata	scenarioId	done	data::tests::query_meta_answers_the_name_of_who_asks_not_the_login	"query_meta"	{}
 testdata	scenarioId	done		"random_walk"	{"scenarioId":"no_data_points"}
 testdata	scenarioId	done		"random_walk_table"	{}
 testdata	scenarioId	done		"random_walk_with_error"	{}
@@ -421,8 +421,8 @@ testdata	errorSource	done		"downstream"	{"scenarioId":"error_with_source"}
 testdata	errorType	n/a	makes Grafana's own page or plugin process crash on purpose, a server rendered page has neither
 testdata	errorStatusCode	done		503	{"scenarioId":"flaky_query","errorProbability":100}
 testdata	queryDelay	done		"soon"	{"scenarioId":"flaky_query","errorProbability":100}
-testdata	queryDelayVariability	todo	built, a random change of the wait that no answer shows
-testdata	flamegraphDiff	todo	the flame graph cannot draw a comparison yet, page work
+testdata	queryDelayVariability	done	data::testdata::tests::flaky_delay_stays_within_the_configured_range	100	{"scenarioId":"flaky_query","errorProbability":0,"queryDelay":"20ms"}
+testdata	flamegraphDiff	todo	Grafana frontend datasource.ts renders the diff locally; browser verification still needed.
 testdata	channel	done		"random-labeled-stream"	{"scenarioId":"live","startValue":1,"spread":0}
 testdata	stream.type	done		"logs"	{"scenarioId":"streaming_client"}
 testdata	stream.speed	done		5000	{"scenarioId":"streaming_client"}
@@ -433,7 +433,7 @@ testdata	stream.url	n/a	the browser reads that address itself, a server reading 
 testdata	sim.key.type	done		"sine"	{"scenarioId":"simulation"}
 testdata	sim.key.tick	done		0.1	{"scenarioId":"simulation"}
 testdata	sim.config	done		{"altitude": "9"}	{"scenarioId":"simulation"}
-testdata	sim.stream	todo	live push of a simulation, needs a page that follows it
+testdata	sim.stream	done	frame.meta.channel and live rows; live::tests::a_streaming_simulation_names_a_channel_that_sends_readings	true	{"scenarioId":"simulation"}
 graphite	target	done		"c.d"	{}
 graphite	targetFull	n/a	the expanded form dashboards store when targets refer to each other; it is read as it is and dropped when the target box changes
 graphite	queryType	done		"tags"	{"fromAnnotations":true}
@@ -460,7 +460,7 @@ opentsdb	tags	done		{"host": "a"}	{}
 opentsdb	filters	done		"host=wildcard(web*)"	{}
 opentsdb	explicitTags	done		true	{}
 influxdb	query	done		"SELECT 2"	{"query":"SELECT 1"}
-influxdb	rawSql	todo	box exists, needs a real InfluxDB with SQL to check
+influxdb	rawSql	done	data::tests::influxdb_3_answers_raw_sql, against InfluxDB 3 in CI	"SELECT 2"	{"rawSql":"SELECT 1"}
 influxdb	rawQuery	done		false	{"query":"SELECT 1"}
 influxdb	measurement	done		"mem"	{}
 influxdb	policy	done		"week"	{}
@@ -522,6 +522,6 @@ jaeger	maxDuration	done		"2s"	{"queryType":"search","service":"s"}
 jaeger	limit	done		3	{"queryType":"search","service":"s"}
 zipkin	query	done		"cd"	{}
 zipkin	queryType=traceID	n/a	the only lookup there is, so choosing it changes nothing
-zipkin	queryType=upload	todo	server reads the file text in query; needs the form
+zipkin	queryType	done	server reads the file text in query; data::tests::jaeger_and_zipkin_traces	"upload"	{}
 zipkin	serviceName	n/a	a step of the picker that ends in a trace id, which is all the query stores
 zipkin	spanName	n/a	a step of the picker that ends in a trace id, which is all the query stores

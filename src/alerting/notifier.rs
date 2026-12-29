@@ -5,6 +5,7 @@
 
 use std::{
     collections::{BTreeMap, HashSet},
+    sync::Arc,
     time::Duration,
 };
 
@@ -16,7 +17,9 @@ use sqlx::{PgPool, types::Json};
 
 use super::{deliveries, external};
 use super::{
-    inhibitions, mute_timings,
+    inhibitions,
+    leader::Leader,
+    mute_timings,
     notification::{Alert, Notification, Status},
     policies,
     routing::{Labels, Route},
@@ -35,7 +38,7 @@ const RETRY_SECONDS: i64 = 60;
 const MAX_DOUBLINGS: i32 = 5;
 const RESOLVED_RETENTION: i64 = 15 * 60;
 
-pub async fn run<F>(pool: PgPool, deliver: impl Fn(i64, String, Notification) -> F)
+pub async fn run<F>(pool: PgPool, leader: Arc<Leader>, deliver: impl Fn(i64, String, Notification) -> F)
 where
     F: Future<Output = Result<(), String>>,
 {
@@ -43,7 +46,7 @@ where
     clock.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         clock.tick().await;
-        if let Err(error) = tick(&pool, Utc::now(), &deliver).await {
+        if let Err(error) = tick_as(&pool, Utc::now(), &leader, &deliver).await {
             tracing::error!(%error, "notifications were not sent");
         }
     }
@@ -286,6 +289,8 @@ fn message(group: &Group, alerts: Vec<Alert>, root_url: &str) -> Notification {
     }
 }
 
+/// One tick of a server that is alone.
+#[cfg(test)]
 pub(super) async fn tick<F>(
     pool: &PgPool,
     now: DateTime<Utc>,
@@ -294,6 +299,21 @@ pub(super) async fn tick<F>(
 where
     F: Future<Output = Result<(), String>>,
 {
+    tick_as(pool, now, &Leader::default(), deliver).await
+}
+
+pub(super) async fn tick_as<F>(
+    pool: &PgPool,
+    now: DateTime<Utc>,
+    leader: &Leader,
+    deliver: &impl Fn(i64, String, Notification) -> F,
+) -> Result<(), sqlx::Error>
+where
+    F: Future<Output = Result<(), String>>,
+{
+    let Some(term) = leader.term(pool).await else {
+        return Ok(());
+    };
     let root_url = root_url(pool).await?;
     let mut orgs = active(pool, None).await?;
     let waiting: Vec<i64> = sqlx::query_scalar("SELECT DISTINCT org_id FROM notification_group")
@@ -316,6 +336,10 @@ where
     futures_util::stream::iter(messages)
         .for_each_concurrent(AT_ONCE, |(stored, (note, keep))| async move {
             let (org_id, key) = (stored.org_id, stored.key.clone());
+            // Another server may lead by now, it sends this one.
+            if leader.term(pool).await != Some(term) {
+                return;
+            }
             if let Err(error) = send(pool, stored, note, keep, now, deliver).await {
                 tracing::error!(%error, org_id, key, "the result of a notification was not stored");
             }
@@ -831,6 +855,33 @@ mod tests {
         fire(&pool, &["a", "b"]).await;
         assert_eq!(round(&pool, 0).await, Vec::new());
         assert_eq!(round(&pool, 31).await, told(Status::Firing, &["a:Firing"]));
+    }
+
+    #[sqlx::test]
+    async fn inhibition_needs_equal_labels_and_ends_with_its_source(pool: PgPool) {
+        setup(&pool, json!({})).await;
+        let rule = |equal: &str| {
+            json!({
+                "source_matchers": [{ "label": "host", "value": "a" }],
+                "target_matchers": [{ "label": "host", "value": "b" }],
+                "equal": [equal],
+            })
+        };
+        let provision = crate::alerting::inhibitions::provision;
+        // Neither alert has `zone`, which counts as equal.
+        provision(&pool, 1, "one", &rule("zone")).await.unwrap();
+        fire(&pool, &["a", "b"]).await;
+        round(&pool, 0).await;
+        assert_eq!(round(&pool, 31).await, told(Status::Firing, &["a:Firing"]));
+        // The source is gone, so the target is told.
+        fire(&pool, &["b"]).await;
+        let sent = round(&pool, 400).await;
+        assert!(sent.iter().any(|one| one.2.contains(&"b:Firing".into())), "{sent:?}");
+        // The two differ in `host`, so requiring it to be equal holds nothing back.
+        provision(&pool, 1, "one", &rule("host")).await.unwrap();
+        fire(&pool, &["a", "b"]).await;
+        let sent = round(&pool, 800).await;
+        assert_eq!(sent, told(Status::Firing, &["a:Firing", "b:Firing"]));
     }
 
     #[sqlx::test]

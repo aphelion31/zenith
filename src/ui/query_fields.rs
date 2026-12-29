@@ -125,6 +125,8 @@ const TESTDATA: &[Field] = &[
             ("exemplars", "Exemplars"),
             ("annotations", "Annotations"),
             ("table_static", "Fixed table"),
+            ("grafana_api", "A local API, named above"),
+            ("query_meta", "Who asks"),
             ("usa", "Readings per US state"),
             ("raw_frame", "Frames typed below as JSON"),
             ("arrow", "Arrow data typed above as base64"),
@@ -221,6 +223,7 @@ const TESTDATA: &[Field] = &[
     ),
     ("sim.key.tick", "Simulation: readings a second", Number),
     ("sim.config", "Simulation: settings, one name=value a line", Pairs),
+    ("sim.stream", "Simulation: keep streaming", Tick(false)),
     ("spanCount", "Trace: spans", Number),
     ("exemplarCount", "Exemplars", Number),
     ("usa.states", "US states: codes, all when empty", List),
@@ -477,7 +480,14 @@ const JAEGER: &[Field] = &[
     ("limit", "Search: most traces", Number),
 ];
 
-const ZIPKIN: &[Field] = &[("query", "Trace id", Line)];
+const ZIPKIN: &[Field] = &[
+    ("query", "Trace id", Line),
+    (
+        "queryType",
+        "Show",
+        Choice(&[("", "One trace"), ("upload", "A file, its text as the trace id")]),
+    ),
+];
 
 const PYROSCOPE: &[Field] = &[
     (
