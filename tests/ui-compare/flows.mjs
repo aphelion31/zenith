@@ -110,8 +110,14 @@ const flows = {
   async 'open the panel editor'(page) {
     await board(page, 'flow-editor', {});
     await header(page, 'Two series').hover();
+    const started = Date.now();
     await page.keyboard.press('e');
     await page.getByTestId('data-testid toggle-viz-picker').waitFor({ timeout: 60000 });
+    console.log(`panel editor of ${new URL(page.url()).port}: ${Date.now() - started} ms`);
+    // A result that holds the whole scene makes the editor deep copy all of it.
+    const holdsScene = await page.evaluate(() => Boolean(window.__grafanaSceneContext.state.body.state.grid.state
+      .children[0].state.body.state.$data.state.data.request.scopedVars.__sceneObject.value.state));
+    if (holdsScene) throw new Error('the panel result holds the scene');
   },
   async 'copy a panel and save'(page) {
     await duplicate(page, 'flow-copy');
@@ -124,6 +130,33 @@ const flows = {
     await counts(page, 1);
     await page.getByTestId('data-testid dashboard redo button').click();
     await counts(page, 2);
+  },
+  async 'copy a short link and follow it'(page) {
+    await board(page, 'flow-link', {});
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    // The link names the configured root address, so only its path and query are followed.
+    const follow = async (step, wanted) => {
+      let link = '';
+      await until(async () => {
+        link = await page.evaluate(() => navigator.clipboard.readText());
+        return link.includes('/goto/');
+      }, `a short link on the clipboard from the ${step}`).catch((error) => {
+        throw new Error(`${error.message}, it holds "${link}"`);
+      });
+      const { pathname, search } = new URL(link);
+      await page.evaluate(() => navigator.clipboard.writeText(''));
+      await page.goto(pathname + search);
+      await page.waitForURL(wanted).catch(() => {
+        throw new Error(`the link from the ${step} ends at ${page.url()}`);
+      });
+    };
+    await page.getByTestId('data-testid new share link-button').click();
+    await follow('toolbar', /\/d\/flow-link\b.*from=2024-01-01/);
+    // The drawer "Share internally" of the menu next to the button.
+    await page.goto('/d/flow-link?shareView=link');
+    await page.getByRole('radio', { name: 'Light' }).check({ force: true });
+    await page.getByTestId('data-testid share internally copy url button').click();
+    await follow('drawer', /theme=light/);
   },
   async 'jump to a panel from the content outline'(page) {
     const place = (id, title, y) => ({ id, title, type: 'text', gridPos: { h: 10, w: 24, x: 0, y }, options: { content: title } });

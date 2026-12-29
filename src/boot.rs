@@ -319,6 +319,15 @@ const LOADER: &str = concat!(
 );
 const LOADER_CSS: &str = include_str!("../static/loader.css");
 
+/// What the server answers itself even to a navigation. A short link is one: its redirect is made
+/// here, and the frontend page for it only loads the same address again.
+fn answered_here(path: &str) -> bool {
+    matches!(path, "/bootdata" | "/health" | "/dates.js")
+        || ["/api/", "/apis/", "/static/", "/public/", "/goto/"]
+            .iter()
+            .any(|prefix| path.starts_with(prefix))
+}
+
 /// Only HTML navigations switch to Grafana; existing APIs, form posts, and assets remain intact.
 pub(crate) async fn grafana_pages(State(state): State<AppState>, request: Request, next: Next) -> Response {
     let path = request.uri().path();
@@ -330,13 +339,7 @@ pub(crate) async fn grafana_pages(State(state): State<AppState>, request: Reques
     if std::env::var("ZENITH_UI").as_deref() != Ok("grafana")
         || request.method() != Method::GET
         || !html
-        || path == "/bootdata"
-        || path.starts_with("/api/")
-        || path.starts_with("/apis/")
-        || path.starts_with("/static/")
-        || path.starts_with("/public/")
-        || path == "/health"
-        || path == "/dates.js"
+        || answered_here(path)
     {
         return next.run(request).await;
     }
@@ -974,6 +977,13 @@ mod tests {
                 })
                 .collect(),
         )
+    }
+
+    #[test]
+    fn a_short_link_is_followed_by_the_server() {
+        assert!(super::answered_here("/goto/abc"));
+        assert!(!super::answered_here("/d/abc"));
+        assert!(!super::answered_here("/explore"));
     }
 
     #[test]
