@@ -34,6 +34,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends librsvg2-bin
       - name: Build
         run: web/build.sh "$RUNNER_TEMP/web"
+      - name: Every offered language has its translations
+        run: node web/check-locales.mjs "$RUNNER_TEMP/web/frontend"
       - name: Type check our pages
         run: web/typecheck.sh "$RUNNER_TEMP/web"
       - name: Size
