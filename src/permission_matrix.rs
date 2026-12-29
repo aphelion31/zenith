@@ -120,7 +120,7 @@ async fn ask(pool: &PgPool, method: &str, path: &str, who: Option<&str>, body: &
         header::CONTENT_TYPE,
         if path == "/reports/settings" {
             "multipart/form-data; boundary=x"
-        } else if path.starts_with("/api/") {
+        } else if path.starts_with("/api/") || path.starts_with("/apis/") {
             "application/json"
         } else {
             "application/x-www-form-urlencoded"
@@ -140,7 +140,7 @@ async fn ask(pool: &PgPool, method: &str, path: &str, who: Option<&str>, body: &
         String::new()
     } else if path == "/reports/settings" {
         "--x--\r\n".to_owned()
-    } else if path.starts_with("/api/") {
+    } else if path.starts_with("/api/") || path.starts_with("/apis/") {
         body.to_string()
     } else {
         form(body)

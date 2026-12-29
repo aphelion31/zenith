@@ -446,3 +446,5 @@ GET	/api/ruler/grafana/api/v1/export/rules	member	alert.rules:read
 POST	/apis/historian.alerting.grafana.app/v0alpha1/namespaces/{namespace}/notifications/queryalerts	member	alert.instances:read	{"uuid":"1"}
 POST	/apis/historian.alerting.grafana.app/v0alpha1/namespaces/{namespace}/notification/query	member	alert.instances:read	{}
 GET	/apis/rules.alerting.grafana.app/v0alpha1/namespaces/{namespace}/{kind}	member	alert.rules:read
+POST	/apis/rules.alerting.grafana.app/v0alpha1/namespaces/{namespace}/searchAlertRules	member	alert.rules:read	{}
+POST	/apis/rules.alerting.grafana.app/v0alpha1/namespaces/{namespace}/searchRecordingRules	member	alert.rules:read	{}
