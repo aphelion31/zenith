@@ -1225,7 +1225,8 @@ async fn submit(
         let folder = desk.folders.iter().find(|f| f.uid == draft.folder);
         let folder = folder.map(|f| f.title.as_str()).unwrap_or_default();
         let interval = draft.every.parse().unwrap_or(60);
-        return export::unsaved(&rule, folder, interval, format).unwrap_or_else(|error| problem(base, error.status()));
+        return export::unsaved(std::slice::from_ref(&rule), folder, interval, format)
+            .unwrap_or_else(|error| problem(base, error.status()));
     }
     let action = form.get("action").map(String::as_str);
     if let Some("preview" | "backtest") = action {

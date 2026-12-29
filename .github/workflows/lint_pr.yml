@@ -1,12 +1,12 @@
 # Purpose: PR titles must follow Conventional Commits and work branches must be ZTH-<number>/<type>-<description>.
-# Caller: GitHub Actions on pull_request_target.
+# Caller: GitHub Actions on pull_request.
 # Dependencies: amannn/action-semantic-pull-request (https://github.com/amannn/action-semantic-pull-request).
 # Main functions: Jobs "Validate PR title" and "Validate branch name" (docs/github/02.GIT-BRANCH.md).
 # Side effects: None on the repository.
 name: "Lint PR"
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, synchronize, reopened]
 
 permissions:

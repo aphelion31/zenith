@@ -627,6 +627,14 @@ struct Instance {
     missed: i32,
 }
 
+/// The instances one evaluation gives a rule that has none yet, as a preview shows them.
+pub(super) fn fresh(seen: &Seen, policy: &Policy, now: i64) -> impl Iterator<Item = (Labels, State, Option<f64>)> {
+    let instances = advance(&BTreeMap::new(), seen, policy, now);
+    instances
+        .into_iter()
+        .map(|(labels, one)| (labels, one.state, one.value))
+}
+
 /// The instances of a rule after one evaluation.
 fn advance(known: &BTreeMap<Labels, Instance>, seen: &Seen, policy: &Policy, now: i64) -> BTreeMap<Labels, Instance> {
     let mut next = known.clone();
