@@ -33,6 +33,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/v1/rule/test/grafana", axum::routing::post(grafana_preview))
         .route("/api/v1/eval", axum::routing::post(grafana_eval))
+        .route("/api/v1/rule/backtest", axum::routing::post(grafana_backtest))
         // The frontend ends it with a slash, which keeps a group named `export` reachable.
         .route(
             "/api/ruler/grafana/api/v1/rules/{namespace}/export/",
@@ -503,6 +504,86 @@ async fn grafana_export(
         .await?;
     let format = params.get("format").map(String::as_str).unwrap_or_default();
     super::export::unsaved(&rules, &folder, interval, format)
+}
+
+#[derive(serde::Deserialize)]
+struct Span {
+    from: chrono::DateTime<chrono::Utc>,
+    to: chrono::DateTime<chrono::Utc>,
+    interval: String,
+}
+
+/// What a rule that is being edited would have done, as the state history the frontend draws.
+async fn grafana_backtest(
+    me: Session,
+    State(pool): State<PgPool>,
+    Json(payload): Json<Value>,
+) -> Result<Json<Value>, Error> {
+    // Refused before the body is read, as for the rule preview.
+    if me.require_editor().is_err()
+        && !crate::access::basic::named(&pool, &me, "alert.rules:create").await?
+        && !crate::access::basic::named(&pool, &me, "alert.rules:write").await?
+    {
+        me.require_editor()?;
+    }
+    let bad = || Error::new(StatusCode::BAD_REQUEST, "The rule to test could not be read");
+    let span: Span = serde_json::from_value(payload.clone()).map_err(|_| bad())?;
+    let every = super::rules::seconds(&span.interval)
+        .filter(|every| *every > 0 && every % 10 == 0)
+        .ok_or_else(bad)?;
+    let range = (span.to - span.from).num_seconds();
+    if range <= 0 {
+        return Err(Error::new(StatusCode::BAD_REQUEST, "The testing range is not valid"));
+    }
+    let folder = payload["namespace_uid"].as_str().unwrap_or_default();
+    let folder_title = if folder.is_empty() {
+        // Only a folder can give someone who is no editor the right to write rules.
+        me.require_editor()?;
+        "Backtesting".to_owned()
+    } else {
+        super::rules::require_folder(&pool, &me, folder, super::rules::Verb::Write).await?;
+        sqlx::query_scalar("SELECT title FROM folder WHERE org_id = $1 AND uid = $2")
+            .bind(me.org_id)
+            .bind(folder)
+            .fetch_one(&pool)
+            .await?
+    };
+    let mut definition = payload.as_object().cloned().ok_or_else(bad)?;
+    definition.retain(|_, value| !value.is_null());
+    for (from, to) in [("no_data_state", "noDataState"), ("exec_err_state", "execErrState")] {
+        if let Some(value) = definition.remove(from) {
+            definition.insert(to.into(), value);
+        }
+    }
+    definition.insert("folderUID".into(), json!(folder));
+    definition.entry("ruleGroup").or_insert_with(|| json!("backtest"));
+    let rule: super::rules::Rule = serde_json::from_value(Value::Object(definition)).map_err(|_| bad())?;
+    super::rules::require_sources(&pool, &me, &rule).await?;
+    let (changes, problem) = super::evaluator::backtest(&pool, me.org_id, &rule, span.to, range, every).await;
+    if changes.is_empty() && !problem.is_empty() {
+        return Err(Error::owned(StatusCode::BAD_REQUEST, problem));
+    }
+    let named = |state: &str| state.replace("Firing", "Alerting");
+    let rows = changes
+        .into_iter()
+        .map(|(at, series, before, after, values)| {
+            let (labels, _) = rule.texts(&folder_title, &series, &json!(values));
+            let values: BTreeMap<String, Value> = values
+                .into_iter()
+                .map(|(name, mut found)| (name, found["Value"].take()))
+                .collect();
+            let line = json!({ "schemaVersion": 1, "previous": named(before), "current": named(after),
+                "values": values, "condition": rule.condition, "ruleTitle": rule.title, "ruleUID": rule.uid,
+                "labels": labels });
+            let stream = json!({ "orgID": me.org_id.to_string(), "group": rule.rule_group, "folderUID": folder });
+            (at, stream, line)
+        })
+        .collect();
+    let mut frame = super::status::history_table(rows);
+    if !problem.is_empty() {
+        frame.0["schema"]["meta"] = json!({ "notices": [{ "severity": "warning", "text": problem }] });
+    }
+    Ok(frame)
 }
 
 #[derive(serde::Deserialize)]

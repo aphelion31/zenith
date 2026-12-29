@@ -1184,6 +1184,7 @@ mod tests {
         ] {
             expected_flags[name] = false.into();
         }
+        expected_flags["alertingBacktesting"] = true.into();
         assert_eq!(settings["featureToggles"], expected_flags);
         for (key, expected) in fixture["settings"].as_object().unwrap() {
             let actual = settings

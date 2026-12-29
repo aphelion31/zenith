@@ -11,7 +11,7 @@ rules	Create a managed recording rule	done	src/ui/alerting/rule.rs::submit; test
 rules	Edit a recording rule without losing its metric name	done	src/ui/alerting/rule.rs::submit; test ui::alerting::tests::a_recording_rule_is_made_marked_and_kept_on_edit
 rules	Configure a recovery threshold	done	src/ui/alerting/rule.rs::editor; test ui::alerting::tests::a_recovery_threshold_is_shown_and_unknown_condition_fields_stay
 rules	Create a rule from a dashboard panel	done	src/ui/alerting/rule.rs::from_panel; test ui::alerting::tests::a_rule_is_tested_on_past_data_started_from_a_panel_and_filtered
-rules	Backtest a rule against past data	done	src/ui/alerting/rule.rs::look_back; test ui::alerting::tests::a_rule_is_tested_on_past_data_started_from_a_panel_and_filtered
+rules	Backtest a rule against past data	done	src/alerting/ruler.rs::grafana_backtest, flag alertingBacktesting; test alerting::ruler::frontend_tests::the_editor_backtests_a_rule_over_past_times
 rules	Pause and resume an alert rule	done	src/ui/alerting/../alerting.rs::pause; test ui::alerting::tests::rules_are_paused_and_deleted_with_plain_forms
 rules	Delete an alert rule	done	src/ui/alerting/../alerting.rs::delete; test ui::alerting::tests::rules_are_paused_and_deleted_with_plain_forms
 rules	Search rules by name, state and folder	done	src/ui/alerting/../alerting.rs::list; test ui::alerting::tests::the_list_filters_escapes_and_hides_changes_from_viewers

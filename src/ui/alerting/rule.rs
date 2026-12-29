@@ -1127,7 +1127,7 @@ async fn look_back(pool: &PgPool, org_id: i64, rule: &Rule, range: i64, every: i
     let (changes, error) = evaluator::backtest(pool, org_id, rule, Utc::now(), range, every).await;
     let history = changes
         .into_iter()
-        .map(|(at, labels, before, after)| {
+        .map(|(at, labels, before, after, _)| {
             let t = at.timestamp();
             let moment = Moment {
                 t,

@@ -521,7 +521,7 @@ pub async fn history(me: Session, Shared(pool): Shared<PgPool>, Params(params): 
 }
 
 /// Time, line and labels as the columns of a table.
-fn history_table(rows: Vec<(DateTime<Utc>, Value, Value)>) -> Json<Value> {
+pub(super) fn history_table(rows: Vec<(DateTime<Utc>, Value, Value)>) -> Json<Value> {
     let (mut times, mut series, mut lines) = (Vec::new(), Vec::new(), Vec::new());
     for (at, labels, line) in rows {
         times.push(at.timestamp_millis());
