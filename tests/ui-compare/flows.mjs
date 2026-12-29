@@ -165,7 +165,8 @@ const flows = {
         throw new Error(`the link from the ${step} ends at ${page.url()}`);
       });
     };
-    await page.getByTestId('data-testid new share link-button').click();
+    // The release build puts this id on both buttons together, whose middle is the menu's arrow.
+    await page.getByTestId('data-testid new share link-button').getByRole('button', { name: 'Copy link' }).click();
     await follow('toolbar', /\/d\/flow-link\b.*from=2024-01-01/);
     // The drawer "Share internally" of the menu next to the button.
     await page.goto('/d/flow-link?shareView=link');
