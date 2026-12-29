@@ -1188,9 +1188,9 @@ config	snapshots.external_snapshot_name	n/a	External snapshots would send dashbo
 config	snapshots.external_snapshot_token	n/a	External snapshots would send dashboard data to a third-party service
 config	snapshots.external_snapshot_url	n/a	External snapshots would send dashboard data to a third-party service
 config	snapshots.public_mode	done	Snapshots are created and deleted by delete key without signing in
-config	sql_datasources.max_conn_lifetime_default	n/a	Each request and query opens its own connection, there is no pool to size
-config	sql_datasources.max_idle_conns_default	n/a	Each request and query opens its own connection, there is no pool to size
-config	sql_datasources.max_open_conns_default	n/a	Each request and query opens its own connection, there is no pool to size
+config	sql_datasources.max_conn_lifetime_default	done	Starting value of the form of a new SQL source for connection lifetime
+config	sql_datasources.max_idle_conns_default	done	Starting value of the form of a new SQL source for idle connections
+config	sql_datasources.max_open_conns_default	done	Starting value of the form of a new SQL source for open connections, which a query does obey
 config	sso_settings.configurable_providers	n/a	No SSO providers to configure: Orbit is the only sign-in
 config	sso_settings.reload_interval	n/a	No SSO providers to configure: Orbit is the only sign-in
 config	storage.allow_unsanitized_svg_upload	done	Org Admins upload images, PDF, JSON and text up to 1 MiB on /files, kept in PostgreSQL and offered to canvas, text and map panels. ui::files::tests
