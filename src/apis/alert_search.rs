@@ -25,7 +25,8 @@ impl IntoResponse for SearchError {
         match self.1 {
             Some(field) => (StatusCode::UNPROCESSABLE_ENTITY, Json(json!({
                 "kind":"Status", "apiVersion":"v1", "status":"Failure", "reason":"Invalid", "code":422,
-                "message":"Invalid search query", "details":{"causes":[{"reason":"FieldValueInvalid", "field":field, "message":"Invalid value"}]}
+                "message":format!("SearchQuery.search.grafana.app is invalid: {field}: Invalid value"),
+                "details":{"group":"search.grafana.app", "kind":"SearchQuery", "causes":[{"reason":"FieldValueInvalid", "field":field, "message":"Invalid value"}]}
             }))).into_response(),
             None => self.0.into_response(),
         }
