@@ -736,6 +736,24 @@ mod tests {
     }
 
     #[sqlx::test]
+    async fn invalid_search_status_identifies_the_query_kind(pool: PgPool) {
+        let query =
+            json!({"apiVersion":"search.grafana.app/v0alpha1","kind":"SearchQuery", "where":{"text":{"value":"*"}}});
+        let (code, body) = call(
+            &pool,
+            "POST",
+            "/apis/rules.alerting.grafana.app/v0alpha1/namespaces/default/searchAlertRules",
+            Some("superadmin"),
+            Some(query),
+        )
+        .await;
+        assert_eq!(code, 422, "{body}");
+        assert_eq!(body["details"]["group"], "search.grafana.app");
+        assert_eq!(body["details"]["kind"], "SearchQuery");
+        assert!(body["message"].as_str().unwrap().contains("where.text.value"));
+    }
+
+    #[sqlx::test]
     async fn search_reports_specific_validation_paths(pool: PgPool) {
         let path = "/apis/rules.alerting.grafana.app/v0alpha1/namespaces/default/searchAlertRules";
         for (node, field) in [
