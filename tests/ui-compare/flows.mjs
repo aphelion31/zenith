@@ -471,8 +471,13 @@ const flows = {
   },
   async 'split Explore and open the outline'(page) {
     await explore(page, 'low');
-    await page.getByRole('button', { name: 'Content outline' }).first().click();
-    await page.locator('[id^="content-outline-container"]').waitFor();
+    // The browser remembers whether it was open, so it is closed or opened and then put back.
+    const outline = page.getByRole('button', { name: 'Content outline' }).first();
+    for (let turn = 0; turn < 2; turn++) {
+      const wanted = (await outline.getAttribute('aria-expanded')) === 'true' ? 'false' : 'true';
+      await outline.click();
+      await until(async () => (await outline.getAttribute('aria-expanded')) === wanted, `the outline expanded ${wanted}`);
+    }
     await page.getByRole('button', { name: 'Split the pane' }).click();
     await until(async () => (await page.getByRole('button', { name: 'Close split pane' }).count()) === 2, 'two panes');
     const panes = JSON.parse(new URL(page.url()).searchParams.get('panes'));
@@ -488,11 +493,15 @@ const flows = {
     const { pathname, search } = new URL(link);
     await page.goto(pathname + search);
     await page.waitForURL(/\/explore\?.*panes=/);
+    // The redirect names the configured root address, which is not the address of the reference here.
+    const end = new URL(page.url());
+    await page.goto(end.pathname + end.search);
     await button(page, 'low').first().waitFor();
   },
   async 'add an Explore query to a dashboard and open it again'(page) {
     await explore(page, 'low');
-    await page.getByRole('button', { name: 'Add to dashboard' }).click();
+    await button(page, 'Add').click();
+    await page.getByRole('menuitem', { name: 'Add to dashboard' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Open dashboard' }).click();
     await page.waitForURL(/\/dashboard\/new|\/d\//);
     await panels(page).first().hover();
