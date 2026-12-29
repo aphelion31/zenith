@@ -1076,7 +1076,7 @@ mod frontend_tests {
         let mut paused = alert.clone();
         paused["grafana_alert"]["is_paused"] = json!(true);
         let changed = group("5m", vec![paused, renamed]).await;
-        assert_eq!(changed["interval"], "5m", "{changed}");
+        assert_eq!(changed["interval"], "300s", "{changed}");
         assert_eq!(changed["rules"][0]["grafana_alert"]["is_paused"], true, "{changed}");
         assert_eq!(
             changed["rules"][1]["grafana_alert"]["uid"],

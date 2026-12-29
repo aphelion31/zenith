@@ -311,7 +311,7 @@ mod tests {
         assert_eq!(call(&pool, "GET", "/api/user", admin, None).await.0, 200);
         sqlx::query(
             "INSERT INTO notification_history (org_id, at, receiver, integration, status, alerts, error)
-             SELECT 1, now(), CASE WHEN n = 0 THEN 'dba' ELSE 'ops' END, 'hook', 'firing', '[]'::jsonb, ''
+             SELECT 1, now(), CASE WHEN n = 0 THEN 'dba' ELSE 'ops' END, 'hook', 'firing', jsonb_build_array(jsonb_build_object('labels', jsonb_build_object())), ''
              FROM generate_series(0, 10001) n",
         )
         .execute(&pool)
