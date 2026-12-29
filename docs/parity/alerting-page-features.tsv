@@ -31,7 +31,7 @@ rules	Select detect-only rather than enforced field requirements	n/a	Belongs to 
 rules	Assign distinct quality requirements to teams	n/a	Belongs to upstream's enterprise build; the open source server and pages have only its API types and an off-by-default flag
 rules	Preview annotation and label templates with query values	done	src/alerting/ruler.rs::grafana_preview renders them with the queried values; test alerting::ruler::frontend_tests::frontend_previews_rule_without_saving
 rules	Bulk pause or resume all rules in a folder	done	src/alerting/ruler.rs::grafana_pause, skips provisioned rules; test alerting::ruler::tests::a_folder_is_paused_and_resumed_without_its_provisioned_rules
-rules	Save a rule search for later	todo	src/ui/alerting.rs::list filters query parameters; it does not save searches.
+rules	Save a rule search for later	done	The rule list keeps searches in user storage, src/apis.rs; test apis::tests::a_rule_search_is_saved_for_later_by_its_owner
 history	Inspect rule versions and restore a prior version	done	src/ui/alerting/versions.rs::restore_version; test ui::alerting::tests::rules_go_back_to_a_version_and_come_back_after_deletion
 history	Restore a deleted rule	done	src/ui/alerting/versions.rs::restore_deleted; test ui::alerting::tests::rules_go_back_to_a_version_and_come_back_after_deletion
 history	Filter state history by rule and label	done	src/ui/alerting/history.rs::page_of; test ui::alerting::tests::the_history_is_filtered_and_drawn_per_alert
