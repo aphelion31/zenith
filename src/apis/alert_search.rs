@@ -458,9 +458,7 @@ fn valid_selector_value(value: &str) -> bool {
         && (value.is_empty()
             || (value.as_bytes()[0].is_ascii_alphanumeric()
                 && value.as_bytes()[value.len() - 1].is_ascii_alphanumeric()
-                && value
-                    .bytes()
-                    .all(|c| c.is_ascii_alphanumeric() || [b'-', b'_', b'.'].contains(&c))))
+                && value.bytes().all(|c| c.is_ascii_alphanumeric() || b"-_.".contains(&c))))
 }
 
 fn matches_group(selector: &Value, group: &str) -> Result<bool, Error> {
