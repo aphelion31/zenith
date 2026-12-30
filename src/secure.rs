@@ -586,7 +586,12 @@ mod tests {
             status(&pool, "POST", "/api/secure-values", USER, new.clone()).await,
             403
         );
-        root(&pool, "POST", "/api/secure-values", new.clone()).await;
+        let one = "/api/secure-values/db";
+        assert_eq!(status(&pool, "GET", "/api/secure-values", USER, Value::Null).await, 403);
+        assert_eq!(status(&pool, "PUT", one, USER, new.clone()).await, 403);
+        assert_eq!(status(&pool, "DELETE", one, USER, Value::Null).await, 403);
+        let made = root(&pool, "POST", "/api/secure-values", new.clone()).await;
+        assert!(!made.to_string().contains("first"), "{made}");
         assert_eq!(status(&pool, "POST", "/api/secure-values", ROOT, new).await, 409);
         let listed = root(&pool, "GET", "/api/secure-values", Value::Null).await;
         assert_eq!(
@@ -601,7 +606,8 @@ mod tests {
         let found = root(&pool, "GET", "/api/datasources/uid/s", Value::Null).await;
         assert_eq!(found["secureJsonFields"], json!({ "password": true }));
 
-        root(&pool, "PUT", "/api/secure-values/db", json!({ "value": "second" })).await;
+        let changed = root(&pool, "PUT", "/api/secure-values/db", json!({ "value": "second" })).await;
+        assert!(!changed.to_string().contains("second"), "{changed}");
         assert_eq!(password(&pool).await, "second");
         let path = "/api/secure-values/db";
         assert_eq!(status(&pool, "DELETE", path, ROOT, Value::Null).await, 409);
