@@ -1,0 +1,2210 @@
+kind	id	status
+api	DELETE /access-control/roles/{roleUID}	done
+api	DELETE /access-control/teams/{teamId}/roles/{roleUID}	done
+api	DELETE /access-control/users/{userId}/roles/{roleUID}	done
+api	DELETE /admin/users/{user_id}	done
+api	DELETE /annotations/{annotation_id}	done
+api	DELETE /cloudmigration/migration/{uid}	n/a	Zenith has no hosted cloud to migrate to
+api	DELETE /cloudmigration/token/{uid}	n/a	Zenith has no hosted cloud to migrate to
+api	DELETE /convert/api/prom/rules/{NamespaceTitle}	done
+api	DELETE /convert/api/prom/rules/{NamespaceTitle}/{Group}	done
+api	DELETE /convert/prometheus/config/v1/rules/{NamespaceTitle}	done
+api	DELETE /convert/prometheus/config/v1/rules/{NamespaceTitle}/{Group}	done
+api	DELETE /dashboards/uid/{dashboardUid}/public-dashboards/{uid}	done
+api	DELETE /dashboards/uid/{uid}	done
+api	DELETE /datasources/name/{name}	done
+api	DELETE /datasources/proxy/uid/{uid}/{datasource_proxy_route}	done
+api	DELETE /datasources/uid/{uid}	done
+api	DELETE /datasources/uid/{uid}/correlations/{correlationUID}	done
+api	DELETE /folders/{folder_uid}	done
+api	DELETE /library-elements/{library_element_uid}	done
+api	DELETE /licensing/token	n/a	Zenith has no licence or paid tier
+api	DELETE /org/invites/{invitation_code}/revoke	n/a	An invitation is a sign-up link and Zenith has no sign-up: admins add people with /org/users or /admin/users
+api	DELETE /org/users/{user_id}	done
+api	DELETE /orgs/{org_id}	done
+api	DELETE /orgs/{org_id}/users/{user_id}	done
+api	DELETE /playlists/{uid}	done
+api	DELETE /query-history/star/{query_history_uid}	done
+api	DELETE /query-history/{query_history_uid}	done
+api	DELETE /recording-rules/writer	n/a	Recorded queries are deprecated upstream in favour of recording rules, which Zenith has
+api	DELETE /recording-rules/{recordingRuleID}	n/a	Recorded queries are deprecated upstream in favour of recording rules, which Zenith has
+api	DELETE /reports/{id}	done
+api	DELETE /serviceaccounts/{serviceAccountId}	done
+api	DELETE /serviceaccounts/{serviceAccountId}/tokens/{tokenId}	done
+api	DELETE /snapshots/{key}	done
+api	DELETE /teams/{teamId}/groups	n/a	Orbit is the only identity source and its ticket carries no groups to sync teams from
+api	DELETE /teams/{team_id}	done
+api	DELETE /teams/{team_id}/members/{user_id}	done
+api	DELETE /user/stars/dashboard/uid/{dashboard_uid}	done
+api	DELETE /v1/provisioning/alert-rules/{UID}	done
+api	DELETE /v1/provisioning/contact-points/{UID}	done
+api	DELETE /v1/provisioning/folder/{FolderUID}/rule-groups/{Group}	done
+api	DELETE /v1/provisioning/mute-timings/{name}	done
+api	DELETE /v1/provisioning/policies	done
+api	DELETE /v1/provisioning/templates/{name}	done
+api	DELETE /v1/sso-settings/{key}	n/a	No SSO providers to configure: Orbit is the only sign-in
+api	GET /access-control/roles	done
+api	GET /access-control/roles/{roleUID}	done
+api	GET /access-control/roles/{roleUID}/assignments	done
+api	GET /access-control/status	done
+api	GET /access-control/teams/{teamId}/roles	done
+api	GET /access-control/users/{userId}/roles	done
+api	GET /access-control/{resource}/description	done
+api	GET /access-control/{resource}/{resourceID}	done
+api	GET /admin/ldap-sync-status	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+api	GET /admin/ldap/status	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+api	GET /admin/ldap/{user_name}	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+api	GET /admin/settings	done
+api	GET /admin/stats	done
+api	GET /admin/users/{user_id}/auth-tokens	n/a	Zenith holds no sessions: Orbit owns the session and signs every request
+api	GET /admin/users/{user_id}/quotas	done
+api	GET /annotations	done
+api	GET /annotations/tags	done
+api	GET /annotations/{annotation_id}	done
+api	GET /anonymous/devices	n/a	No anonymous or basic access: every request needs an Orbit ticket or a token
+api	GET /anonymous/search	n/a	No anonymous or basic access: every request needs an Orbit ticket or a token
+api	GET /cloudmigration/migration	n/a	Zenith has no hosted cloud to migrate to
+api	GET /cloudmigration/migration/{uid}	n/a	Zenith has no hosted cloud to migrate to
+api	GET /cloudmigration/migration/{uid}/snapshot/{snapshotUid}	n/a	Zenith has no hosted cloud to migrate to
+api	GET /cloudmigration/migration/{uid}/snapshots	n/a	Zenith has no hosted cloud to migrate to
+api	GET /cloudmigration/resources/dependencies	n/a	Zenith has no hosted cloud to migrate to
+api	GET /cloudmigration/token	n/a	Zenith has no hosted cloud to migrate to
+api	GET /convert/api/prom/rules	done
+api	GET /convert/api/prom/rules/{NamespaceTitle}	done
+api	GET /convert/api/prom/rules/{NamespaceTitle}/{Group}	done
+api	GET /convert/prometheus/config/v1/rules	done
+api	GET /convert/prometheus/config/v1/rules/{NamespaceTitle}	done
+api	GET /convert/prometheus/config/v1/rules/{NamespaceTitle}/{Group}	done
+api	GET /dashboard/snapshots	done
+api	GET /dashboards/home	done
+api	GET /dashboards/public-dashboards	done
+api	GET /dashboards/tags	done
+api	GET /dashboards/uid/{dashboardUid}/public-dashboards	done
+api	GET /dashboards/uid/{uid}	done
+api	GET /dashboards/uid/{uid}/permissions	done
+api	GET /dashboards/uid/{uid}/versions	done
+api	GET /dashboards/uid/{uid}/versions/{DashboardVersionID}	done
+api	GET /dashboards/variables/shared-clusters	done
+api	GET /dashboards/variables/shared-clusters/occurrences	done
+api	GET /datasources	done
+api	GET /datasources/correlations	done
+api	GET /datasources/id/{name}	done
+api	GET /datasources/name/{name}	done
+api	GET /datasources/proxy/uid/{uid}/{datasource_proxy_route}	done
+api	GET /datasources/uid/{sourceUID}/correlations	done
+api	GET /datasources/uid/{sourceUID}/correlations/{correlationUID}	done
+api	GET /datasources/uid/{uid}	done
+api	GET /datasources/uid/{uid}/health	done
+api	GET /datasources/uid/{uid}/lbac/teams	done	GET /api/datasources/uid/{uid}/lbac/teams, tested in src/data/lbac_tests.rs
+api	GET /datasources/uid/{uid}/resources/{datasource_proxy_route}	done
+api	GET /datasources/{dataSourceUID}/cache	done
+api	GET /folders	done
+api	GET /folders/{folder_uid}	done
+api	GET /folders/{folder_uid}/counts	done
+api	GET /folders/{folder_uid}/permissions	done
+api	GET /health	done
+api	GET /library-elements	done
+api	GET /library-elements/name/{library_element_name}	done
+api	GET /library-elements/{library_element_uid}	done
+api	GET /library-elements/{library_element_uid}/connections/	done
+api	GET /licensing/check	n/a	Zenith has no licence or paid tier
+api	GET /licensing/custom-permissions	n/a	Zenith has no licence or paid tier
+api	GET /licensing/custom-permissions-csv	n/a	Zenith has no licence or paid tier
+api	GET /licensing/refresh-stats	n/a	Zenith has no licence or paid tier
+api	GET /licensing/token	n/a	Zenith has no licence or paid tier
+api	GET /logout/saml	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+api	GET /org	done
+api	GET /org/invites	n/a	An invitation is a sign-up link and Zenith has no sign-up: admins add people with /org/users or /admin/users
+api	GET /org/preferences	done
+api	GET /org/quotas	done
+api	GET /org/users	done
+api	GET /org/users/lookup	done
+api	GET /orgs	done
+api	GET /orgs/name/{org_name}	done
+api	GET /orgs/{org_id}	done
+api	GET /orgs/{org_id}/quotas	done
+api	GET /orgs/{org_id}/users	done
+api	GET /orgs/{org_id}/users/search	done
+api	GET /playlists	done
+api	GET /playlists/{uid}	done
+api	GET /playlists/{uid}/items	done
+api	GET /public/dashboards/{accessToken}	done
+api	GET /public/dashboards/{accessToken}/annotations	done
+api	GET /query-history	done
+api	GET /recording-rules	n/a	Recorded queries are deprecated upstream in favour of recording rules, which Zenith has
+api	GET /recording-rules/writer	n/a	Recorded queries are deprecated upstream in favour of recording rules, which Zenith has
+api	GET /reports	done
+api	GET /reports/dashboards/{uid}	done
+api	GET /reports/images/:image	done
+api	GET /reports/render/csvs	done
+api	GET /reports/render/pdfs	done
+api	GET /reports/settings	done
+api	GET /reports/{id}	done
+api	GET /saml/metadata	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+api	GET /saml/slo	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+api	GET /search	done
+api	GET /search/sorting	done
+api	GET /serviceaccounts/search	done
+api	GET /serviceaccounts/{serviceAccountId}	done
+api	GET /serviceaccounts/{serviceAccountId}/tokens	done
+api	GET /signing-keys/keys	n/a	Zenith issues no signed identity tokens, so it has no public keys to publish
+api	GET /snapshot/shared-options	done
+api	GET /snapshots-delete/{deleteKey}	done
+api	GET /snapshots/{key}	done
+api	GET /teams/search	done
+api	GET /teams/{teamId}/groups	n/a	Orbit is the only identity source and its ticket carries no groups to sync teams from
+api	GET /teams/{teamId}/groups/search	n/a	Orbit is the only identity source and its ticket carries no groups to sync teams from
+api	GET /teams/{team_id}	done
+api	GET /teams/{team_id}/members	done
+api	GET /teams/{team_id}/preferences	done
+api	GET /user	done
+api	GET /user/auth-tokens	n/a	Zenith holds no sessions: Orbit owns the session and signs every request
+api	GET /user/email/update	n/a	Orbit supplies verified email addresses, so there is no email change to confirm
+api	GET /user/orgs	done
+api	GET /user/preferences	done
+api	GET /user/quotas	done
+api	GET /user/teams	done
+api	GET /users	done
+api	GET /users/lookup	done
+api	GET /users/search	done
+api	GET /users/{user_id}	done
+api	GET /users/{user_id}/orgs	done
+api	GET /users/{user_id}/teams	done
+api	GET /v1/provisioning/alert-rules	done
+api	GET /v1/provisioning/alert-rules/export	done
+api	GET /v1/provisioning/alert-rules/{UID}	done
+api	GET /v1/provisioning/alert-rules/{UID}/export	done
+api	GET /v1/provisioning/contact-points	done
+api	GET /v1/provisioning/contact-points/export	done
+api	GET /v1/provisioning/folder/{FolderUID}/rule-groups/{Group}	done
+api	GET /v1/provisioning/folder/{FolderUID}/rule-groups/{Group}/export	done
+api	GET /v1/provisioning/mute-timings	done
+api	GET /v1/provisioning/mute-timings/export	done
+api	GET /v1/provisioning/mute-timings/{name}	done
+api	GET /v1/provisioning/mute-timings/{name}/export	done
+api	GET /v1/provisioning/policies	done
+api	GET /v1/provisioning/policies/export	done
+api	GET /v1/provisioning/templates	done
+api	GET /v1/provisioning/templates/{name}	done
+api	GET /v1/sso-settings	n/a	No SSO providers to configure: Orbit is the only sign-in
+api	GET /v1/sso-settings/{key}	n/a	No SSO providers to configure: Orbit is the only sign-in
+api	PATCH /annotations/{annotation_id}	done
+api	PATCH /dashboards/uid/{dashboardUid}/public-dashboards/{uid}	done
+api	PATCH /datasources/uid/{sourceUID}/correlations/{correlationUID}	done
+api	PATCH /library-elements/{library_element_uid}	done
+api	PATCH /org/preferences	done
+api	PATCH /org/users/{user_id}	done
+api	PATCH /orgs/{org_id}/users/{user_id}	done
+api	PATCH /query-history/{query_history_uid}	done
+api	PATCH /serviceaccounts/{serviceAccountId}	done
+api	PATCH /user/preferences	done
+api	PATCH /v1/sso-settings/{key}	n/a	No SSO providers to configure: Orbit is the only sign-in
+api	POST /access-control/roles	done
+api	POST /access-control/teams/roles/search	done
+api	POST /access-control/teams/{teamId}/roles	done
+api	POST /access-control/users/roles/search	done
+api	POST /access-control/users/{userId}/roles	done
+api	POST /access-control/{resource}/{resourceID}	done
+api	POST /access-control/{resource}/{resourceID}/builtInRoles/{builtInRole}	done
+api	POST /access-control/{resource}/{resourceID}/teams/{teamID}	done
+api	POST /access-control/{resource}/{resourceID}/users/{userID}	done
+api	POST /admin/ldap/reload	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+api	POST /admin/ldap/sync/{user_id}	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+api	POST /admin/provisioning/access-control/reload	done
+api	POST /admin/provisioning/dashboards/reload	done
+api	POST /admin/provisioning/datasources/reload	done
+api	POST /admin/provisioning/plugins/reload	n/a	No plugin runtime to provision
+api	POST /admin/users	done
+api	POST /admin/users/{user_id}/disable	done
+api	POST /admin/users/{user_id}/enable	done
+api	POST /admin/users/{user_id}/logout	n/a	Zenith holds no sessions: Orbit owns the session and signs every request
+api	POST /admin/users/{user_id}/revoke-auth-token	n/a	Zenith holds no sessions: Orbit owns the session and signs every request
+api	POST /annotations	done
+api	POST /annotations/graphite	done
+api	POST /annotations/mass-delete	done
+api	POST /cloudmigration/migration	n/a	Zenith has no hosted cloud to migrate to
+api	POST /cloudmigration/migration/{uid}/snapshot	n/a	Zenith has no hosted cloud to migrate to
+api	POST /cloudmigration/migration/{uid}/snapshot/{snapshotUid}/cancel	n/a	Zenith has no hosted cloud to migrate to
+api	POST /cloudmigration/migration/{uid}/snapshot/{snapshotUid}/upload	n/a	Zenith has no hosted cloud to migrate to
+api	POST /cloudmigration/token	n/a	Zenith has no hosted cloud to migrate to
+api	POST /convert/api/prom/rules	done
+api	POST /convert/api/prom/rules/{NamespaceTitle}	done
+api	POST /convert/prometheus/config/v1/rules	done
+api	POST /convert/prometheus/config/v1/rules/{NamespaceTitle}	done
+api	POST /dashboards/db	done
+api	POST /dashboards/import	done
+api	POST /dashboards/interpolate	done
+api	POST /dashboards/uid/{dashboardUid}/public-dashboards	done
+api	POST /dashboards/uid/{uid}/permissions	done
+api	POST /dashboards/uid/{uid}/restore	done
+api	POST /dashboards/variables/promote	done
+api	POST /dashboards/variables/shared-clusters/rescan	done
+api	POST /datasources	done
+api	POST /datasources/proxy/uid/{uid}/{datasource_proxy_route}	done
+api	POST /datasources/uid/{sourceUID}/correlations	done
+api	POST /datasources/{dataSourceUID}/cache	done
+api	POST /datasources/{dataSourceUID}/cache/clean	done
+api	POST /datasources/{dataSourceUID}/cache/disable	done
+api	POST /datasources/{dataSourceUID}/cache/enable	done
+api	POST /ds/query	done
+api	POST /folders	done
+api	POST /folders/{folder_uid}/move	done
+api	POST /folders/{folder_uid}/permissions	done
+api	POST /library-elements	done
+api	POST /licensing/token	n/a	Zenith has no licence or paid tier
+api	POST /licensing/token/renew	n/a	Zenith has no licence or paid tier
+api	POST /org/invites	n/a	An invitation is a sign-up link and Zenith has no sign-up: admins add people with /org/users or /admin/users
+api	POST /org/users	done
+api	POST /orgs	done
+api	POST /orgs/{org_id}/users	done
+api	POST /playlists	done
+api	POST /public/dashboards/{accessToken}/panels/{panelId}/query	done
+api	POST /query-history	done
+api	POST /query-history/star/{query_history_uid}	done
+api	POST /recording-rules	n/a	Recorded queries are deprecated upstream in favour of recording rules, which Zenith has
+api	POST /recording-rules/test	n/a	Recorded queries are deprecated upstream in favour of recording rules, which Zenith has
+api	POST /recording-rules/writer	n/a	Recorded queries are deprecated upstream in favour of recording rules, which Zenith has
+api	POST /reports	done
+api	POST /reports/email	done
+api	POST /reports/settings	done
+api	POST /reports/test-email	done
+api	POST /saml/acs	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+api	POST /saml/slo	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+api	POST /serviceaccounts	done
+api	POST /serviceaccounts/{serviceAccountId}/tokens	done
+api	POST /snapshots	done
+api	POST /teams	done
+api	POST /teams/{teamId}/groups	n/a	Orbit is the only identity source and its ticket carries no groups to sync teams from
+api	POST /teams/{team_id}/members	done
+api	POST /user/revoke-auth-token	n/a	Zenith holds no sessions: Orbit owns the session and signs every request
+api	POST /user/stars/dashboard/uid/{dashboard_uid}	done
+api	POST /user/using/{org_id}	done
+api	POST /v1/provisioning/alert-rules	done
+api	POST /v1/provisioning/contact-points	done
+api	POST /v1/provisioning/mute-timings	done
+api	PUT /access-control/roles/{roleUID}	done
+api	PUT /access-control/roles/{roleUID}/assignments	done
+api	PUT /access-control/teams/{teamId}/roles	done
+api	PUT /access-control/users/{userId}/roles	done
+api	PUT /admin/users/{user_id}/password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+api	PUT /admin/users/{user_id}/permissions	n/a	The superadmin flag comes from the Orbit ticket on every request
+api	PUT /admin/users/{user_id}/quotas/{quota_target}	done
+api	PUT /annotations/{annotation_id}	done
+api	PUT /datasources/uid/{uid}	done
+api	PUT /datasources/uid/{uid}/lbac/teams	done	PUT /api/datasources/uid/{uid}/lbac/teams, tested in src/data/lbac_tests.rs
+api	PUT /folders/{folder_uid}	done
+api	PUT /org	done
+api	PUT /org/address	done
+api	PUT /org/preferences	done
+api	PUT /orgs/{org_id}	done
+api	PUT /orgs/{org_id}/address	done
+api	PUT /orgs/{org_id}/quotas/{quota_target}	done
+api	PUT /playlists/{uid}	done
+api	PUT /recording-rules	n/a	Recorded queries are deprecated upstream in favour of recording rules, which Zenith has
+api	PUT /reports/{id}	done
+api	PUT /teams/{team_id}	done
+api	PUT /teams/{team_id}/members	done
+api	PUT /teams/{team_id}/members/{user_id}	done
+api	PUT /teams/{team_id}/preferences	done
+api	PUT /user	n/a	Name and email come from the Orbit ticket on every request; theme is set with /user/preferences
+api	PUT /user/password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+api	PUT /user/preferences	done
+api	PUT /users/{user_id}	n/a	Name and email come from the Orbit ticket on every request; theme is set with /user/preferences
+api	PUT /v1/provisioning/alert-rules/{UID}	done
+api	PUT /v1/provisioning/contact-points/{UID}	done
+api	PUT /v1/provisioning/folder/{FolderUID}/rule-groups/{Group}	done
+api	PUT /v1/provisioning/mute-timings/{name}	done
+api	PUT /v1/provisioning/policies	done
+api	PUT /v1/provisioning/templates/{name}	done
+api	PUT /v1/sso-settings/{key}	n/a	No SSO providers to configure: Orbit is the only sign-in
+app	advisor	done	/admin/advisor and GET /api/advisor/checks
+app	alerting	done	Rule search, sequences, ruler sync and required labels are built. named policy trees are built; enrichment is n/a
+app	annotation	done
+app	collections	done	Stars on dashboards, folders and data sources, /api/stars
+app	coregen	n/a	Upstream build tooling, not a product capability
+app	correlations	done
+app	custom	done
+app	dashboard	done
+app	dashvalidator	done	/dashboards/check and POST /api/dashboards/compatibility
+app	folder	done
+app	iam	done
+app	live	done
+app	logsdrilldown	done	/explore/logs, /explore/logs/settings and /api/logs-drilldown
+app	playlist	done
+app	plugins	n/a	Zenith loads no plugins
+app	preferences	done
+app	provisioning	done
+app	quotas	done
+app	scope	done	/scopes and /api/scopes: label filters, dashboards, links, a heading and a default
+app	secret	done
+app	shorturl	done
+app	userstorage	done	/api/user/storage/{service}
+cli	admin	done
+cli	api-version	n/a	Option of write-openapi: writes the API description of an upstream plugin manifest, and Zenith has no plugin runtime
+cli	benchmark	n/a	Option of consolidating data keys, and Zenith encrypts with one key from the environment, without data keys
+cli	chunk-size	n/a	Option of consolidating data keys, and Zenith encrypts with one key from the environment, without data keys
+cli	config	n/a	Zenith is configured by environment variables only
+cli	configOverrides	n/a	Zenith is configured by environment variables only
+cli	consolidate	n/a	Zenith encrypts with one key from the environment, there are no data keys or older secret stores to consolidate or migrate
+cli	cpu-profile-rate	n/a	Option of consolidating data keys, and Zenith encrypts with one key from the environment, without data keys
+cli	cpuprofile	n/a	Option of consolidating data keys, and Zenith encrypts with one key from the environment, without data keys
+cli	data-migration	n/a	Internal migration of upstream's own database
+cli	db-migrate	done
+cli	encrypt-datasource-passwords	n/a	Internal migration of upstream's own database
+cli	flush-rbac-seed-assignment	n/a	Internal migration of upstream's own database
+cli	homepath	n/a	Zenith is configured by environment variables only
+cli	install	n/a	No plugin runtime to manage
+cli	list-remote	n/a	No plugin runtime to manage
+cli	list-versions	n/a	No plugin runtime to manage
+cli	ls	n/a	No plugin runtime to manage
+cli	memprofile	n/a	Option of consolidating data keys, and Zenith encrypts with one key from the environment, without data keys
+cli	output	n/a	Option of write-openapi: writes the API description of an upstream plugin manifest, and Zenith has no plugin runtime
+cli	password-from-stdin	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+cli	plugins	n/a	No plugin runtime to manage
+cli	re-encrypt	done
+cli	re-encrypt-data-keys	done
+cli	reset-admin-password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+cli	resource-db-migrate	n/a	Internal migration of upstream's own database
+cli	rollback	n/a	Returns secrets to an older encryption of upstream, and Zenith only ever had one; rotate-key changes the key
+cli	secrets-consolidation	n/a	Zenith encrypts with one key from the environment, there are no data keys or older secret stores to consolidate or migrate
+cli	secrets-migration	n/a	Zenith encrypts with one key from the environment, there are no data keys or older secret stores to consolidate or migrate
+cli	threads	n/a	Option of consolidating data keys, and Zenith encrypts with one key from the environment, without data keys
+cli	uninstall	n/a	No plugin runtime to manage
+cli	update	n/a	No plugin runtime to manage
+cli	update-all	n/a	No plugin runtime to manage
+cli	user-id	n/a	Option of the password reset command, and Zenith has no passwords
+cli	write-openapi	n/a	Writes the API description of an upstream plugin manifest, and Zenith has no plugin runtime
+config	.app_mode	n/a	Zenith is one compiled program without a development mode
+config	.instance_name	done
+config	.target	n/a	Zenith is one program, there are no modules to run apart
+config	analytics.application_insights_auto_route_tracking	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.application_insights_connection_string	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.application_insights_endpoint_url	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.browser_console_reporter	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.check_for_plugin_updates	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.check_for_updates	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.feedback_links_enabled	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.google_analytics_4_id	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.google_analytics_4_send_manual_page_views	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.google_analytics_ua_id	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.google_tag_manager_id	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.plugin_import_telemetry_packages	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.posthog_host	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.posthog_token	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.reporting_distributor	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.reporting_enabled	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.reporting_static_context	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.rudderstack_batch_interval	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.rudderstack_config_url	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.rudderstack_data_plane_url	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.rudderstack_integrations_url	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.rudderstack_sdk_url	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.rudderstack_v3_sdk_url	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	analytics.rudderstack_write_key	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+config	annotations.api.max_age	done
+config	annotations.api.max_annotations_to_keep	done
+config	annotations.app_platform.api_migration_phase	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.api_server_url	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.enable_legacy_id	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.enabled	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.folder_cache_enabled	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.folder_cache_ttl	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.grpc_address	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.grpc_tls_ca_file	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.grpc_tls_skip_verify	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.grpc_use_tls	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.max_age	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.max_scope_count	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.postgres_conn_max_lifetime	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.postgres_connection_string	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.postgres_max_connections	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.postgres_max_idle_conns	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.postgres_tag_cache_size	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.postgres_tag_cache_ttl	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.retention_ttl	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.app_platform.store_backend	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	annotations.cleanupjob_batchsize	done
+config	annotations.dashboard.max_age	done
+config	annotations.dashboard.max_annotations_to_keep	done
+config	annotations.tags_length	done
+config	auth.anonymous.device_limit	n/a	No anonymous or basic access: every request needs an Orbit ticket or a token
+config	auth.anonymous.enabled	n/a	No anonymous or basic access: every request needs an Orbit ticket or a token
+config	auth.anonymous.hide_version	n/a	No anonymous or basic access: every request needs an Orbit ticket or a token
+config	auth.anonymous.org_name	n/a	No anonymous or basic access: every request needs an Orbit ticket or a token
+config	auth.anonymous.org_role	n/a	No anonymous or basic access: every request needs an Orbit ticket or a token
+config	auth.api_key_max_seconds_to_live	n/a	No legacy API keys: service_accounts.token_expiration_day_limit bounds tokens
+config	auth.azure_auth_enabled	done	A data source with azureAuth signs its requests with an Entra ID client secret
+config	auth.azuread.allow_assign_grafana_admin	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.allow_sign_up	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.allowed_domains	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.allowed_groups	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.allowed_organizations	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.auth_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.auto_login	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.client_authentication	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.client_id	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.client_secret	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.enabled	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.federated_credential_audience	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.force_use_graph_api	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.icon	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.managed_identity_client_id	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.name	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.org_mapping	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.role_attribute_strict	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.scopes	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.signout_redirect_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.skip_org_role_sync	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.tls_client_ca	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.tls_client_cert	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.tls_client_key	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.tls_skip_verify_insecure	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.token_exchange_timeout	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.token_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.use_pkce	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.use_refresh_token	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.azuread.workload_identity_token_file	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.basic.enabled	n/a	No anonymous or basic access: every request needs an Orbit ticket or a token
+config	auth.basic.password_policy	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+config	auth.disable_login	n/a	No login form, cookie or session of its own: Orbit owns sign-in and sign-out
+config	auth.disable_login_form	n/a	No login form, cookie or session of its own: Orbit owns sign-in and sign-out
+config	auth.disable_signout_menu	n/a	No login form, cookie or session of its own: Orbit owns sign-in and sign-out
+config	auth.generic_oauth.allow_assign_grafana_admin	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.allow_sign_up	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.allowed_domains	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.allowed_groups	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.allowed_organizations	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.api_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.auth_style	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.auth_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.auto_login	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.client_id	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.client_secret	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.email_attribute_name	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.email_attribute_path	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.empty_scopes	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.enabled	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.groups_attribute_path	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.icon	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.id_token_attribute_name	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.jwk_set_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.login_attribute_path	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.name	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.name_attribute_path	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.org_attribute_path	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.org_mapping	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.role_attribute_path	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.role_attribute_strict	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.scopes	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.signout_redirect_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.skip_org_role_sync	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.team_ids	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.team_ids_attribute_path	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.teams_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.tls_client_ca	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.tls_client_cert	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.tls_client_key	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.tls_skip_verify_insecure	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.token_exchange_timeout	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.token_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.use_pkce	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.use_refresh_token	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.generic_oauth.validate_id_token	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.allow_assign_grafana_admin	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.allow_sign_up	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.allowed_domains	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.allowed_organizations	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.api_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.auth_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.auto_login	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.client_id	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.client_secret	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.enabled	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.icon	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.name	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.org_mapping	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.role_attribute_path	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.role_attribute_strict	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.scopes	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.signout_redirect_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.skip_org_role_sync	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.team_ids	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.tls_client_ca	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.tls_client_cert	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.tls_client_key	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.tls_skip_verify_insecure	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.token_exchange_timeout	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.token_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.github.use_refresh_token	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.allow_assign_grafana_admin	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.allow_sign_up	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.allowed_domains	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.allowed_groups	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.api_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.auth_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.auto_login	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.client_id	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.client_secret	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.enabled	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.icon	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.jwk_set_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.name	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.org_mapping	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.role_attribute_path	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.role_attribute_strict	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.scopes	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.signout_redirect_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.skip_org_role_sync	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.tls_client_ca	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.tls_client_cert	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.tls_client_key	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.tls_skip_verify_insecure	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.token_exchange_timeout	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.token_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.use_pkce	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.use_refresh_token	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.gitlab.validate_id_token	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.allow_assign_grafana_admin	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.allow_sign_up	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.allowed_domains	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.allowed_groups	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.api_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.auth_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.auto_login	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.client_id	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.client_secret	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.enabled	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.hosted_domain	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.icon	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.jwk_set_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.name	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.org_mapping	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.role_attribute_path	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.role_attribute_strict	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.scopes	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.signout_redirect_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.skip_org_role_sync	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.tls_client_ca	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.tls_client_cert	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.tls_client_key	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.tls_skip_verify_insecure	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.token_exchange_timeout	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.token_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.use_pkce	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.use_refresh_token	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.validate_hd	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.google.validate_id_token	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafana_com.allow_sign_up	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafana_com.allowed_organizations	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafana_com.auto_login	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafana_com.client_id	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafana_com.client_secret	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafana_com.enabled	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafana_com.icon	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafana_com.name	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafana_com.scopes	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafana_com.skip_org_role_sync	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafana_com.use_refresh_token	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafananet.allow_sign_up	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafananet.allowed_organizations	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafananet.client_id	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafananet.client_secret	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafananet.enabled	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafananet.scopes	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.grafananet.use_refresh_token	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.id_response_header_enabled	n/a	No identity response headers: the caller already knows who it is from Orbit
+config	auth.id_response_header_namespaces	n/a	No identity response headers: the caller already knows who it is from Orbit
+config	auth.id_response_header_prefix	n/a	No identity response headers: the caller already knows who it is from Orbit
+config	auth.jwt.allow_assign_grafana_admin	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.auto_sign_up	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.cache_ttl	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.email_attribute_path	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.email_claim	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.enabled	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.expect_claims	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.groups_attribute_path	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.header_name	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.jwk_set_bearer_token_file	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.jwk_set_file	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.jwk_set_url	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.jwk_set_value	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.key_file	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.key_id	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.key_value	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.org_attribute_path	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.org_mapping	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.role_attribute_path	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.role_attribute_strict	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.skip_org_role_sync	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.tls_client_ca	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.tls_skip_verify_insecure	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.url_login	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.username_attribute_path	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.jwt.username_claim	n/a	No JWT sign-in: the signed Orbit ticket and service account tokens are the only credentials
+config	auth.ldap.active_sync_enabled	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+config	auth.ldap.allow_sign_up	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+config	auth.ldap.config_file	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+config	auth.ldap.enabled	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+config	auth.ldap.skip_org_role_sync	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+config	auth.ldap.sync_cron	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+config	auth.login_cookie_name	n/a	No login form, cookie or session of its own: Orbit owns sign-in and sign-out
+config	auth.login_maximum_inactive_lifetime_duration	n/a	No login form, cookie or session of its own: Orbit owns sign-in and sign-out
+config	auth.login_maximum_lifetime_duration	n/a	No login form, cookie or session of its own: Orbit owns sign-in and sign-out
+config	auth.managed_service_accounts_enabled	n/a	No plugin runtime, so no plugin-managed service accounts
+config	auth.oauth_allow_insecure_email_lookup	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.oauth_auto_login	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.oauth_login_error_message	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.oauth_refresh_token_server_lock_min_wait_ms	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.oauth_refresh_token_server_lock_wait_budget_ms	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.oauth_state_cookie_max_age	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.allow_assign_grafana_admin	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.allow_sign_up	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.allowed_domains	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.allowed_groups	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.api_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.auth_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.auto_login	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.client_id	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.client_secret	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.enabled	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.icon	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.jwk_set_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.name	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.org_attribute_path	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.org_mapping	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.role_attribute_path	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.role_attribute_strict	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.scopes	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.signout_redirect_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.skip_org_role_sync	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.tls_client_ca	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.tls_client_cert	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.tls_client_key	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.tls_skip_verify_insecure	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.token_exchange_timeout	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.token_url	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.use_pkce	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.use_refresh_token	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.okta.validate_id_token	n/a	No OAuth sign-in: Orbit is the only way people sign in
+config	auth.proxy.auto_sign_up	n/a	No proxy header sign-in: identity arrives only in the signed Orbit ticket
+config	auth.proxy.enable_login_token	n/a	No proxy header sign-in: identity arrives only in the signed Orbit ticket
+config	auth.proxy.enabled	n/a	No proxy header sign-in: identity arrives only in the signed Orbit ticket
+config	auth.proxy.header_name	n/a	No proxy header sign-in: identity arrives only in the signed Orbit ticket
+config	auth.proxy.header_property	n/a	No proxy header sign-in: identity arrives only in the signed Orbit ticket
+config	auth.proxy.headers	n/a	No proxy header sign-in: identity arrives only in the signed Orbit ticket
+config	auth.proxy.headers_encoded	n/a	No proxy header sign-in: identity arrives only in the signed Orbit ticket
+config	auth.proxy.sync_ttl	n/a	No proxy header sign-in: identity arrives only in the signed Orbit ticket
+config	auth.proxy.whitelist	n/a	No proxy header sign-in: identity arrives only in the signed Orbit ticket
+config	auth.signout_redirect_url	n/a	No login form, cookie or session of its own: Orbit owns sign-in and sign-out
+config	auth.sigv4_auth_enabled	done
+config	auth.sigv4_verbose_logging	done
+config	auth.token_rotation_interval_minutes	n/a	No login form, cookie or session of its own: Orbit owns sign-in and sign-out
+config	aws.allowed_auth_providers	done
+config	aws.assume_role_enabled	done
+config	aws.external_id	done
+config	aws.forward_settings_to_plugins	n/a	There are no external plugins to forward settings to
+config	aws.list_metrics_page_limit	done
+config	aws.session_duration	done
+config	azure.azure_entra_password_credentials_enabled	n/a	People sign in through Orbit, which passes no Entra ID token on
+config	azure.cloud	done
+config	azure.clouds_config	done
+config	azure.forward_settings_to_plugins	n/a	There are no external plugins to forward settings to
+config	azure.managed_identity_client_id	done
+config	azure.managed_identity_enabled	done
+config	azure.user_identity_client_authentication	n/a	People sign in through Orbit, which passes no Entra ID token on
+config	azure.user_identity_client_id	n/a	People sign in through Orbit, which passes no Entra ID token on
+config	azure.user_identity_client_secret	n/a	People sign in through Orbit, which passes no Entra ID token on
+config	azure.user_identity_enabled	n/a	People sign in through Orbit, which passes no Entra ID token on
+config	azure.user_identity_fallback_credentials_enabled	n/a	People sign in through Orbit, which passes no Entra ID token on
+config	azure.user_identity_federated_credential_audience	n/a	People sign in through Orbit, which passes no Entra ID token on
+config	azure.user_identity_managed_identity_client_id	n/a	People sign in through Orbit, which passes no Entra ID token on
+config	azure.user_identity_token_url	n/a	People sign in through Orbit, which passes no Entra ID token on
+config	azure.username_assertion	n/a	People sign in through Orbit, which passes no Entra ID token on
+config	azure.workload_identity_client_id	done
+config	azure.workload_identity_enabled	done
+config	azure.workload_identity_tenant_id	done
+config	azure.workload_identity_token_file	done
+config	cloud_migration.alert_rules_state	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.create_access_policy_timeout	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.create_upload_url_timeout	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.delete_access_policy_timeout	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.domain	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.enabled	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.fetch_access_policy_timeout	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.fetch_instance_timeout	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.frontend_poll_interval	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.gcom_api_token	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.get_snapshot_status_timeout	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.gms_regional_label	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.is_target	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.report_event_timeout	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.resource_storage_type	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.snapshot_folder	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.start_snapshot_timeout	n/a	Zenith has no hosted cloud to migrate to
+config	cloud_migration.validate_key_timeout	n/a	Zenith has no hosted cloud to migrate to
+config	dashboard_cleanup.batch_size	done
+config	dashboard_cleanup.interval	done
+config	dashboards.dashboard_performance_metrics	n/a	It names dashboards whose drawing in the browser is timed, and Zenith draws them on the server
+config	dashboards.default_home_dashboard_path	done	The dashboard in that file is the home of those who chose none
+config	dashboards.default_preload	n/a	Zenith draws every panel on the server before the page is sent, so there is nothing to preload
+config	dashboards.min_refresh_interval	done
+config	dashboards.panel_series_limit	done
+config	dashboards.versions_to_keep	done
+config	database.ca_cert_path	n/a	TLS options are parameters of the ZENITH_DATABASE_URL connection URL
+config	database.cache_mode	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
+config	database.client_cert_path	n/a	TLS options are parameters of the ZENITH_DATABASE_URL connection URL
+config	database.client_key_path	n/a	TLS options are parameters of the ZENITH_DATABASE_URL connection URL
+config	database.conn_max_lifetime	done
+config	database.delete_auto_gen_ids	n/a	Changes upstream's own migrations
+config	database.ensure_default_org_and_user	n/a	The first migration always creates the Main org, and there is no default user
+config	database.force_dashboard_title_index	n/a	A MySQL query hint, and Zenith stores its data in PostgreSQL only
+config	database.high_availability	n/a	One server or many coordinate through the database, there is no single-server shortcut to switch on
+config	database.host	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
+config	database.instrument_queries	done	Count and time on /metrics, and a span per statement of a traced request
+config	database.isolation_level	n/a	The setting applies to MySQL only and Zenith stores its data in PostgreSQL
+config	database.locking_attempt_timeout_sec	done
+config	database.log_queries	done
+config	database.max_idle_conn	done	Idle connections beyond it are closed every ten seconds
+config	database.max_open_conn	done
+config	database.migration_locking	n/a	Migrations always take a database lock
+config	database.mysql_interpolate_params	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
+config	database.mysql_max_allowed_packet	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
+config	database.name	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
+config	database.password	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
+config	database.path	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
+config	database.query_retries	n/a	The retries are for a locked SQLite file and Zenith stores its data in PostgreSQL
+config	database.server_cert_name	n/a	TLS options are parameters of the ZENITH_DATABASE_URL connection URL
+config	database.skip_migrations	done
+config	database.ssl_mode	n/a	TLS options are parameters of the ZENITH_DATABASE_URL connection URL
+config	database.ssl_sni	n/a	TLS options are parameters of the ZENITH_DATABASE_URL connection URL
+config	database.transaction_retries	n/a	The retries are for a locked SQLite file and Zenith stores its data in PostgreSQL
+config	database.type	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
+config	database.url	done
+config	database.user	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
+config	database.wal	n/a	PostgreSQL only, configured by one URL in ZENITH_DATABASE_URL
+config	dataproxy.dialTimeout	done
+config	dataproxy.expect_continue_timeout_seconds	n/a	Requests never wait for 100 Continue
+config	dataproxy.forward_user_agent	done
+config	dataproxy.idle_conn_timeout_seconds	n/a	Each request and query opens its own connection, there is no pool to size
+config	dataproxy.keep_alive_seconds	done
+config	dataproxy.logging	done
+config	dataproxy.max_conns_per_host	n/a	Each request and query opens its own connection, there is no pool to size
+config	dataproxy.max_idle_connections	n/a	Each request and query opens its own connection, there is no pool to size
+config	dataproxy.response_limit	done
+config	dataproxy.row_limit	done
+config	dataproxy.send_user_header	done
+config	dataproxy.series_limit	done
+config	dataproxy.timeout	done
+config	dataproxy.tls_handshake_timeout_seconds	n/a	Covered by dataproxy.dialTimeout, one limit for connecting including TLS
+config	dataproxy.user_agent	done
+config	datasources.concurrent_query_count	done
+config	datasources.datasource_limit	done
+config	datasources.default_allow_recording_rules_target_alerts_ui_toggle	done	Default of the source switch for recording targets
+config	datasources.default_manage_alerts_ui_toggle	done	Default of the source switch that lists its rules under Alerting
+config	date_formats.default_timezone	done
+config	date_formats.full_date	done	Times and chart axes in the browser follow it
+config	date_formats.interval_day	done	Times and chart axes in the browser follow it
+config	date_formats.interval_hour	done	Times and chart axes in the browser follow it
+config	date_formats.interval_minute	done	Times and chart axes in the browser follow it
+config	date_formats.interval_month	done	Times and chart axes in the browser follow it
+config	date_formats.interval_second	done	Times and chart axes in the browser follow it
+config	date_formats.interval_year	done	Times and chart axes in the browser follow it
+config	date_formats.use_browser_locale	done	Times and chart axes in the browser follow it
+config	emails.content_types	done
+config	emails.templates_pattern	done	ng_alert_notification.html in that folder is the page of alert mails
+config	emails.welcome_email_on_sign_up	n/a	Orbit is the only sign-in, Zenith has no sign-up
+config	enterprise.license_path	n/a	Zenith has no paid licence or marketplace
+config	environment.local_file_system_available	done	false refuses repositories in a folder of the server
+config	explore.defaultTimeOffset	done
+config	explore.enabled	done
+config	explore.hide_logs_download	done	The frontend gets exploreHideLogsDownload from the setting and hides its download. boot::tests::frontend_settings_follow_stored_server_settings
+config	expressions.enabled	done
+config	expressions.math_expression_memory_limit	done
+config	external_image_storage.azure_blob.account_key	done
+config	external_image_storage.azure_blob.account_name	done
+config	external_image_storage.azure_blob.container_name	done
+config	external_image_storage.azure_blob.sas_token_expiration_days	done
+config	external_image_storage.gcs.bucket	done
+config	external_image_storage.gcs.enable_signed_urls	done
+config	external_image_storage.gcs.key_file	done
+config	external_image_storage.gcs.path	done
+config	external_image_storage.gcs.signed_url_expiration	done
+config	external_image_storage.provider	done
+config	external_image_storage.s3.access_key	done
+config	external_image_storage.s3.bucket	done
+config	external_image_storage.s3.bucket_url	done
+config	external_image_storage.s3.enable_presigned_urls	done
+config	external_image_storage.s3.endpoint	done
+config	external_image_storage.s3.path	done
+config	external_image_storage.s3.path_style_access	done
+config	external_image_storage.s3.presigned_url_expiration	done
+config	external_image_storage.s3.region	done
+config	external_image_storage.s3.secret_key	done
+config	external_image_storage.webdav.password	done
+config	external_image_storage.webdav.public_url	done
+config	external_image_storage.webdav.url	done
+config	external_image_storage.webdav.username	done
+config	feature_toggles.enable	n/a	Zenith has no feature toggle system
+config	feature_toggles.openfeature.cache_ttl	n/a	Zenith has no feature toggle system
+config	feature_toggles.openfeature.provider	n/a	Zenith has no feature toggle system
+config	feature_toggles.openfeature.url	n/a	Zenith has no feature toggle system
+config	folder.deleted_resource_cleanup_interval	n/a	Deleting a folder removes what is in it in the same transaction, nothing is left to clean up
+config	folder.pending_deletion_resource_enabled	n/a	Mounts an internal resource of upstream's API server
+config	frontend_dev.fail_tests_on_console	n/a	Upstream frontend test tooling
+config	frontend_dev.server_url	n/a	Upstream frontend test tooling
+config	geomap.default_baselayer_config	done	geomap.default_baselayer_config takes an xyz, osm-standard or protomaps layer as JSON and panels without their own draw it. tiles::tests
+config	geomap.enable_custom_baselayers	done	A panel chooses an xyz, OpenStreetMap, CARTO or ArcGIS base layer in the editor unless geomap.enable_custom_baselayers is false. tiles::tests
+config	grafana_com.api_url	n/a	Zenith has no connection to grafana.com
+config	grafana_com.proxy_token	n/a	Zenith has no connection to grafana.com
+config	grafana_com.sso_api_token	n/a	Zenith has no connection to grafana.com
+config	grafana_com.url	n/a	Zenith has no connection to grafana.com
+config	grafana_net.url	n/a	Zenith has no connection to grafana.com
+config	grpc_server.address	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	grpc_server.cert_file	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	grpc_server.cert_key	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	grpc_server.enable_logging	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	grpc_server.keepalive_min_time	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	grpc_server.keepalive_time	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	grpc_server.keepalive_timeout	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	grpc_server.max_connection_age	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	grpc_server.max_connection_age_grace	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	grpc_server.max_connection_idle	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	grpc_server.max_recv_msg_size	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	grpc_server.max_send_msg_size	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	grpc_server.network	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	grpc_server.use_tls	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	help.enabled	n/a	Zenith has no help section to switch off
+config	live.allowed_origins	n/a	The live socket accepts its own origin through Orbit or a service account token, never a listed foreign origin
+config	live.client_queue_max_size	done	A client with more bytes waiting is disconnected
+config	live.ha_engine	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	live.ha_engine_address	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	live.ha_engine_password	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	live.ha_prefix	n/a	Zenith runs as one process, there is no cluster to coordinate
+config	live.max_connections	done
+config	live.message_size_limit	done
+config	log.console.format	done
+config	log.console.level	done
+config	log.file.daily_rotate	n/a	Logs go to stdout only, the container runtime collects and rotates them
+config	log.file.format	n/a	Logs go to stdout only, the container runtime collects and rotates them
+config	log.file.level	n/a	Logs go to stdout only, the container runtime collects and rotates them
+config	log.file.log_rotate	n/a	Logs go to stdout only, the container runtime collects and rotates them
+config	log.file.max_days	n/a	Logs go to stdout only, the container runtime collects and rotates them
+config	log.file.max_lines	n/a	Logs go to stdout only, the container runtime collects and rotates them
+config	log.file.max_size_shift	n/a	Logs go to stdout only, the container runtime collects and rotates them
+config	log.filters	done
+config	log.frontend.api_key	done	Sent as X-API-Key to a custom_endpoint
+config	log.frontend.bot_filter_enabled	done
+config	log.frontend.custom_endpoint	done
+config	log.frontend.enabled	done
+config	log.frontend.instrumentations_console_enabled	done
+config	log.frontend.instrumentations_csp_enabled	done
+config	log.frontend.instrumentations_performance_enabled	done	Each page reports its load time and requests
+config	log.frontend.instrumentations_tracing_enabled	done	htmx requests carry a W3C trace id that reports name too
+config	log.frontend.internal_logger_level	n/a	Sets how much upstream's browser library says about itself, and Zenith ships no such library
+config	log.frontend.log_endpoint_burst_limit	done
+config	log.frontend.log_endpoint_requests_per_second_limit	done
+config	log.frontend.track_resources	done	Fetch requests by default, true all resources, false none
+config	log.level	done
+config	log.mode	n/a	Logs go to stdout only, the container runtime collects and rotates them
+config	log.syslog.address	n/a	Logs go to stdout only, the container runtime collects and rotates them
+config	log.syslog.facility	n/a	Logs go to stdout only, the container runtime collects and rotates them
+config	log.syslog.format	n/a	Logs go to stdout only, the container runtime collects and rotates them
+config	log.syslog.level	n/a	Logs go to stdout only, the container runtime collects and rotates them
+config	log.syslog.network	n/a	Logs go to stdout only, the container runtime collects and rotates them
+config	log.syslog.tag	n/a	Logs go to stdout only, the container runtime collects and rotates them
+config	log.user_facing_default_error	done
+config	metrics.basic_auth_password	done
+config	metrics.basic_auth_username	done
+config	metrics.classic_http_histogram_enabled	done
+config	metrics.disable_total_stats	done
+config	metrics.enabled	done
+config	metrics.graphite.address	done
+config	metrics.graphite.prefix	done
+config	metrics.interval_seconds	done
+config	metrics.total_stats_collector_interval_seconds	done
+config	nats.advertise_address	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.auth_mode	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.client_listen	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.client_listen_address	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.client_port	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.client_urls	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.cluster_port	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.cluster_tls_ca_path	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.cluster_tls_cert_path	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.cluster_tls_key_path	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.credentials_file	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.discovery_enabled	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.discovery_interval	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.discovery_ttl	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.enabled	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.listen_address	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.mode	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.notification_metadata	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.notifier	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.notifier_shadow	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.notifier_watch_max_age	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.publisher_credentials_file	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.subscriber_credentials_file	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.tls_ca_cert_path	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.tls_cert_path	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.tls_enabled	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.tls_insecure_skip_verify	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.tls_key_path	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.tls_server_name	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.token	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	nats.token_exchange_audiences	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	news.news_feed_enabled	n/a	Zenith has no news feed
+config	panels.disable_sanitize_html	n/a	Zenith always sanitizes the HTML of a text panel, because scripts and forms in it would act for the reader
+config	panels.enable_alpha	n/a	Zenith has no alpha panel types
+config	paths.bundled_plugins	n/a	No plugin runtime: data sources and panels are built into the binary
+config	paths.data	done
+config	paths.logs	done
+config	paths.permitted_provisioning_paths	done
+config	paths.plugins	n/a	No plugin runtime: data sources and panels are built into the binary
+config	paths.provisioning	done
+config	paths.temp_data_lifetime	done
+config	plugin.canvas.as_external	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugin.grafana-image-renderer.grpc_host	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.grpc_port	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_args	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_chrome_bin	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_clustering_max_concurrency	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_clustering_mode	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_clustering_timeout	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_dumpio	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_ignore_https_errors	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_language	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_mode	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_timezone	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_timing_metrics	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_tracing_url	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_verbose_logging	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_viewport_device_scale_factor	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_viewport_max_device_scale_factor	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_viewport_max_height	n/a	Zenith loads no plugins
+config	plugin.grafana-image-renderer.rendering_viewport_max_width	n/a	Zenith loads no plugins
+config	plugins.allow_loading_unsigned_plugins	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.app_tls_skip_verify_insecure	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.arrow_query_data_plugins	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.disable_plugins	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.enable_alpha	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.enable_local_plugin_auth	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.forward_host_env_vars	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.local_api_url	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.log_backend_requests	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.plugin_admin_enabled	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.plugin_admin_external_manage_enabled	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.plugin_catalog_hidden_plugins	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.plugin_catalog_url	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.preinstall	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.preinstall_auto_update	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.preinstall_disabled	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.preinstall_sync	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.public_key_retrieval_disabled	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.public_key_retrieval_on_startup	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.restricted_apis_allowlist.composer	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.restricted_apis_allowlist.dashboardMutationAPI	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.restricted_apis_allowlist.extensionSidebar	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.restricted_apis_allowlist.queryCoauthoring	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins.update_strategy	n/a	No plugin runtime: data sources and panels are built into the binary
+config	plugins_marketplace.license_directory	n/a	Zenith has no paid licence or marketplace
+config	profile.enabled	done
+config	provisioning.allow_image_rendering	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	provisioning.allow_insecure	done
+config	provisioning.allowed_git_urls	done
+config	provisioning.allowed_targets	done
+config	provisioning.bootstrap_path	done
+config	provisioning.connection_types	done
+config	provisioning.enabled	done
+config	provisioning.folder_counts_enabled	n/a	Tells upstream's migration tool whether a separate folder counts service exists, and Zenith is one program with one database
+config	provisioning.max_file_size	done
+config	provisioning.max_incremental_changes	n/a	Zenith compares every file on each read, so there is no incremental sync to fall back from
+config	provisioning.max_job_body_size	done
+config	provisioning.max_repositories	done
+config	provisioning.max_resources_per_repository	done
+config	provisioning.min_sync_interval	done
+config	provisioning.public_root_url	done
+config	provisioning.repository_types	done
+config	provisioning.resource_lister_page_size	n/a	Page size between upstream's separate operator processes and its API, and Zenith is one program that reads its database
+config	provisioning.resources	done
+config	provisioning.router_client	n/a	Routes upstream's separate operator processes, and Zenith is one program
+config	provisioning.sync_resource_timeout	done
+config	provisioning.webhook_rate_limit_rps	done
+config	provisioning.webhook_trusted_ip_header	done
+config	public_dashboards.enabled	done
+config	query.concurrent_query_limit	done
+config	query_history.enabled	done
+config	quota.alerting_rule_evaluation_results	done
+config	quota.alerting_rule_group_rules	done
+config	quota.enabled	n/a	A limit applies only where one is set, so there is nothing to switch on
+config	quota.global_alert_rule	done
+config	quota.global_api_key	done
+config	quota.global_correlations	done
+config	quota.global_dashboard	done
+config	quota.global_file	done	Org Admins upload images, PDF, JSON and text up to 1 MiB on /api/storage/upload, kept in PostgreSQL. ui::files::tests::the_storage_api_stores_checked_files_up_to_the_quota
+config	quota.global_org	done
+config	quota.global_session	n/a	Zenith holds no sessions to count
+config	quota.global_user	done
+config	quota.org_alert_rule	done
+config	quota.org_api_key	done
+config	quota.org_dashboard	done
+config	quota.org_data_source	done
+config	quota.org_user	done
+config	quota.user_org	done
+config	rbac.global_role_seeding_enabled	n/a	Belongs to upstream's enterprise build
+config	rbac.iam_client.enabled	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	rbac.leader_election.enabled	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	rbac.leader_election.identity	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	rbac.leader_election.lease_duration	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	rbac.leader_election.retry_period	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	rbac.permission_cache	n/a	Zenith reads permissions from the database at every check, so there is no cache to switch
+config	rbac.permission_validation_enabled	done	A role names only actions this server knows, scoped to their own kind
+config	rbac.plugins_cleanup	n/a	Zenith loads no plugins
+config	rbac.reset_basic_roles	n/a	The basic roles are fixed, so there is nothing to reset
+config	recording_rules.default_datasource_uid	done
+config	recording_rules.enabled	done
+config	recording_rules.max_tracked_series	n/a	Zenith writes no stale markers, so it remembers no series
+config	recording_rules.max_write_batch_size	done
+config	recording_rules.max_write_concurrency	done
+config	recording_rules.timeout	done
+config	remote.alertmanager.password	done	Read from ZENITH_REMOTE_ALERTMANAGER_PASSWORD, never stored
+config	remote.alertmanager.tenant	done	Sent as the tenant and basic auth user
+config	remote.alertmanager.timeout	done	Timeout of the posts, 30s when unset
+config	remote.alertmanager.url	done	Set, a remote Alertmanager takes the alerts instead of the own policies
+config	remote_cache.connstr	n/a	Zenith runs as one process without a shared cache
+config	remote_cache.encryption	n/a	Zenith runs as one process without a shared cache
+config	remote_cache.prefix	n/a	Zenith runs as one process without a shared cache
+config	remote_cache.type	n/a	Zenith runs as one process without a shared cache
+config	rendering.ca_cert_file_path	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	rendering.callback_url	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	rendering.concurrent_render_request_limit	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	rendering.default_image_height	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	rendering.default_image_scale	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	rendering.default_image_width	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	rendering.render_key_lifetime	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	rendering.renderer_token	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	rendering.server_url	n/a	Zenith draws charts itself and starts no browser or external image renderer
+config	search.dashboard_loading_batch_size	n/a	Zenith searches the database itself, so dashboards are never loaded into an index in batches
+config	search.full_reindex_interval	n/a	Zenith searches the database itself, so there is no search index to rebuild
+config	search.index_update_interval	n/a	Zenith searches the database itself, so a saved dashboard is found at once
+config	secrets_manager.data_keys_cache_cleanup_interval	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	secrets_manager.data_keys_cache_encryption_key	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	secrets_manager.data_keys_cache_ttl	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	secrets_manager.data_keys_cache_use_redis	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	secrets_manager.data_keys_redis_prefix	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	secrets_manager.data_keys_redis_url	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	secrets_manager.encryption.secret_key.v1.secret_key	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	secrets_manager.encryption_provider	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	secrets_manager.register_api_server	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	secrets_manager.run_data_key_migration	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	secrets_manager.run_secrets_db_migrations	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	secretscan.base_url	done	access::leaks::tests::an_exposed_token_is_revoked_and_told
+config	secretscan.enabled	done	access::leaks::tests::an_exposed_token_is_revoked_and_told
+config	secretscan.interval	done	access::leaks::tests::an_exposed_token_is_revoked_and_told
+config	secretscan.oncall_url	done	access::leaks::tests::an_exposed_token_is_revoked_and_told
+config	secretscan.revoke	done	access::leaks::tests::an_exposed_token_is_revoked_and_told
+config	secure_socks_datasource_proxy.allow_insecure	done
+config	secure_socks_datasource_proxy.client_cert	done
+config	secure_socks_datasource_proxy.client_key	done
+config	secure_socks_datasource_proxy.enabled	done	PostgreSQL and MySQL refuse verify-full through the proxy. A cloud identity of the server itself (instance, container, web identity or managed identity) is asked for directly
+config	secure_socks_datasource_proxy.proxy_address	done
+config	secure_socks_datasource_proxy.root_ca_cert	done
+config	secure_socks_datasource_proxy.server_name	done
+config	secure_socks_datasource_proxy.show_ui	done	Hides the proxy switch of the source form
+config	security.actions_allow_post_url	done	Panel actions change only the listed paths of Zenith itself
+config	security.admin_email	n/a	No built-in admin account: the superadmin comes from the Orbit ticket
+config	security.admin_password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+config	security.admin_user	n/a	No built-in admin account: the superadmin comes from the Orbit ticket
+config	security.allow_embedding	done
+config	security.asset_sri_checks_enabled	done
+config	security.available_encryption_providers	n/a	One key from the environment encrypts secrets, there are no providers or data keys
+config	security.brute_force_login_protection_max_attempts	n/a	No login form to protect from guessing
+config	security.content_security_policy	done
+config	security.content_security_policy_report_only	done
+config	security.content_security_policy_report_only_template	done
+config	security.content_security_policy_template	done
+config	security.cookie_samesite	n/a	Zenith sets no cookies
+config	security.cookie_secure	n/a	Zenith sets no cookies
+config	security.csrf_always_check	n/a	Every state change with a ticket is always checked for the same origin
+config	security.data_source_proxy_whitelist	done
+config	security.disable_brute_force_login_protection	n/a	No login form to protect from guessing
+config	security.disable_gravatar	n/a	Zenith fetches no third-party avatars
+config	security.disable_initial_admin_creation	n/a	No built-in admin account: the superadmin comes from the Orbit ticket
+config	security.disable_ip_address_login_protection	n/a	No login form to protect from guessing
+config	security.disable_username_login_protection	n/a	No login form to protect from guessing
+config	security.enable_frontend_sandbox_for_plugins	n/a	Zenith loads no plugins
+config	security.encryption.data_keys_cache_cleanup_interval	n/a	One key from the environment encrypts secrets, there are no providers or data keys
+config	security.encryption.data_keys_cache_ttl	n/a	One key from the environment encrypts secrets, there are no providers or data keys
+config	security.encryption_provider	n/a	One key from the environment encrypts secrets, there are no providers or data keys
+config	security.form_action_additional_hosts	done
+config	security.gravatar_url	n/a	Zenith fetches no third-party avatars
+config	security.secret_key	done
+config	security.smtp.host_allow_list	n/a	Only the operator names the mail server, so there is no host someone else chooses
+config	security.smtp.host_deny_list	n/a	Only the operator names the mail server, so there is no host someone else chooses
+config	security.strict_transport_security	done
+config	security.strict_transport_security_max_age_seconds	done
+config	security.strict_transport_security_preload	done
+config	security.strict_transport_security_subdomains	done
+config	security.x_content_type_options	done
+config	security.x_xss_protection	done
+config	server.cdn_url	done
+config	server.cert_file	n/a	TLS ends at Orbit: Zenith serves plain HTTP on the private network
+config	server.cert_key	n/a	TLS ends at Orbit: Zenith serves plain HTTP on the private network
+config	server.cert_pass	n/a	TLS ends at Orbit: Zenith serves plain HTTP on the private network
+config	server.certs_watch_interval	n/a	TLS ends at Orbit: Zenith serves plain HTTP on the private network
+config	server.domain	n/a	Orbit strips the /tools/zenith/ prefix and owns the public host name
+config	server.enable_gzip	done
+config	server.enforce_domain	n/a	Orbit strips the /tools/zenith/ prefix and owns the public host name
+config	server.http_addr	done	Set together with the port through ZENITH_BIND
+config	server.http_port	done	Set together with the address through ZENITH_BIND
+config	server.min_tls_version	n/a	TLS ends at Orbit: Zenith serves plain HTTP on the private network
+config	server.protocol	n/a	TLS ends at Orbit: Zenith serves plain HTTP on the private network
+config	server.read_timeout	done	Limits how long a request body may take
+config	server.root_url	n/a	Orbit strips the /tools/zenith/ prefix and owns the public host name
+config	server.router_logging	done
+config	server.serve_from_sub_path	n/a	Orbit strips the /tools/zenith/ prefix and owns the public host name
+config	server.serve_on_socket	n/a	Zenith listens on TCP only, set with ZENITH_BIND
+config	server.socket	n/a	Zenith listens on TCP only, set with ZENITH_BIND
+config	server.socket_gid	n/a	Zenith listens on TCP only, set with ZENITH_BIND
+config	server.socket_mode	n/a	Zenith listens on TCP only, set with ZENITH_BIND
+config	server.static_root_path	n/a	The assets are part of the program, there is no directory to point at
+config	service_accounts.token_expiration_day_limit	done
+config	short_links.expire_time	done
+config	smtp.cert_file	done	Shown to the mail server as the client certificate
+config	smtp.ehlo_identity	done
+config	smtp.enable_tracing	done
+config	smtp.enabled	done	Mail is on unless ZENITH_SMTP_ENABLED is false
+config	smtp.from_address	done
+config	smtp.from_name	done
+config	smtp.host	done
+config	smtp.key_file	done	The key of smtp.cert_file
+config	smtp.password	done
+config	smtp.skip_verify	done
+config	smtp.startTLS_policy	done
+config	smtp.user	done
+config	snapshots.enabled	done
+config	snapshots.external_enabled	n/a	External snapshots would send dashboard data to a third-party service
+config	snapshots.external_snapshot_name	n/a	External snapshots would send dashboard data to a third-party service
+config	snapshots.external_snapshot_token	n/a	External snapshots would send dashboard data to a third-party service
+config	snapshots.external_snapshot_url	n/a	External snapshots would send dashboard data to a third-party service
+config	snapshots.public_mode	done	Snapshots are created and deleted by delete key without signing in
+config	sql_datasources.max_conn_lifetime_default	done	Starting value of the form of a new SQL source for connection lifetime
+config	sql_datasources.max_idle_conns_default	done	Starting value of the form of a new SQL source for idle connections
+config	sql_datasources.max_open_conns_default	done	Starting value of the form of a new SQL source for open connections, which a query does obey
+config	sso_settings.configurable_providers	n/a	No SSO providers to configure: Orbit is the only sign-in
+config	sso_settings.reload_interval	n/a	No SSO providers to configure: Orbit is the only sign-in
+config	storage.allow_unsanitized_svg_upload	done	Org Admins upload images, PDF, JSON and text up to 1 MiB on /api/storage/upload, kept in PostgreSQL. ui::files::tests::the_storage_api_stores_checked_files_up_to_the_quota
+config	support_bundles.enabled	done
+config	support_bundles.public_keys	done
+config	support_bundles.server_admin_only	done
+config	time_picker.quick_ranges	done
+config	tracing.jaeger.address	n/a	Traces leave Zenith over OTLP only, which Jaeger accepts
+config	tracing.jaeger.always_included_tag	n/a	Traces leave Zenith over OTLP only, which Jaeger accepts
+config	tracing.jaeger.disable_shared_zipkin_spans	n/a	Traces leave Zenith over OTLP only, which Jaeger accepts
+config	tracing.jaeger.sampler_param	n/a	Traces leave Zenith over OTLP only, which Jaeger accepts
+config	tracing.jaeger.sampler_type	n/a	Traces leave Zenith over OTLP only, which Jaeger accepts
+config	tracing.jaeger.sampling_server_url	n/a	Traces leave Zenith over OTLP only, which Jaeger accepts
+config	tracing.jaeger.zipkin_propagation	n/a	Traces leave Zenith over OTLP only, which Jaeger accepts
+config	tracing.opentelemetry.custom_attributes	done
+config	tracing.opentelemetry.file.capture_duration	done
+config	tracing.opentelemetry.file.max_file_size_bytes	done
+config	tracing.opentelemetry.file.path	done
+config	tracing.opentelemetry.filter_operational_endpoints	done
+config	tracing.opentelemetry.jaeger.address	n/a	Traces leave Zenith over OTLP only, which Jaeger accepts
+config	tracing.opentelemetry.jaeger.propagation	n/a	Traces leave Zenith over OTLP only, which Jaeger accepts
+config	tracing.opentelemetry.otlp.address	done
+config	tracing.opentelemetry.otlp.insecure	n/a	The collector address names http or https itself
+config	tracing.opentelemetry.otlp.propagation	done
+config	tracing.opentelemetry.sampler_param	done
+config	tracing.opentelemetry.sampler_type	done
+config	tracing.opentelemetry.sampling_server_url	done
+config	unified_alerting.admin_config_poll_interval	n/a	Configuration is read from the database each time it is used, nothing is polled
+config	unified_alerting.alertmanager_config_poll_interval	n/a	Configuration is read from the database each time it is used, nothing is polled
+config	unified_alerting.alertmanager_max_silence_size_bytes	done
+config	unified_alerting.alertmanager_max_silences_count	done
+config	unified_alerting.alertmanager_max_template_output_bytes	done
+config	unified_alerting.allowed_integrations	done
+config	unified_alerting.deleted_rule_retention	done
+config	unified_alerting.disable_jitter	done
+config	unified_alerting.disabled_orgs	done
+config	unified_alerting.enabled	done
+config	unified_alerting.evaluation_timeout	done
+config	unified_alerting.execute_alerts	done
+config	unified_alerting.ha_advertise_address	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_gossip_interval	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_label	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_listen_address	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_peer_timeout	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_peers	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_push_pull_interval	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_reconnect_timeout	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_address	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_cluster_mode_enabled	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_db	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_max_conns	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_password	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_peer_name	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_prefix	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_sentinel_master_name	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_sentinel_mode_enabled	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_sentinel_password	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_sentinel_username	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_tls_ca_path	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_tls_cert_path	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_tls_cipher_suites	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_tls_enabled	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_tls_insecure_skip_verify	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_tls_key_path	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_tls_min_version	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_tls_server_name	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_redis_username	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_single_evaluation_alert_broadcast_queue_size	n/a	Servers share state and claim work in PostgreSQL, so there is no gossip or Redis to set up
+config	unified_alerting.ha_single_node_evaluation	done
+config	unified_alerting.initial_retry_delay	done
+config	unified_alerting.initialization_timeout	n/a	Alerting has no startup phase to time out: it reads everything from PostgreSQL on each tick
+config	unified_alerting.limit_email_to_org_members	done
+config	unified_alerting.max_attempts	done
+config	unified_alerting.max_retry_delay	done
+config	unified_alerting.max_state_save_concurrency	n/a	State is written at the end of every evaluation, there is no periodic save
+config	unified_alerting.min_interval	done
+config	unified_alerting.notification_history.enabled	done	Kept in PostgreSQL for 30 days, on unless set to false
+config	unified_alerting.notification_history.loki_basic_auth_password	done
+config	unified_alerting.notification_history.loki_basic_auth_username	done
+config	unified_alerting.notification_history.loki_inject_user	n/a	Sends the stack id of a hosted service as the user name, a self-hosted server has no stacks
+config	unified_alerting.notification_history.loki_remote_url	done
+config	unified_alerting.notification_history.loki_tenant_id	done
+config	unified_alerting.notification_log_retention	n/a	The last message of a group is stored with the group, there is no log that grows
+config	unified_alerting.prometheus_conversion.default_datasource_uid	done
+config	unified_alerting.prometheus_conversion.max_request_body_bytes	done
+config	unified_alerting.prometheus_conversion.rule_query_offset	done
+config	unified_alerting.randomization_factor	done
+config	unified_alerting.reserved_labels.disabled_labels	done
+config	unified_alerting.resolved_alert_retention	done
+config	unified_alerting.rule_version_record_limit	done
+config	unified_alerting.screenshots.capture	done
+config	unified_alerting.screenshots.capture_timeout	done
+config	unified_alerting.screenshots.include_alert_history	done	Notification pictures of line and bar charts mark the state changes of the panel's rules unless turned off. alerting::screenshot::tests
+config	unified_alerting.screenshots.max_concurrent_screenshots	done
+config	unified_alerting.screenshots.upload_external_image_storage	done
+config	unified_alerting.state_history.annotations.max_age	done
+config	unified_alerting.state_history.annotations.max_annotations_to_keep	done
+config	unified_alerting.state_history.backend	done
+config	unified_alerting.state_history.enabled	done
+config	unified_alerting.state_history.loki_basic_auth_password	done
+config	unified_alerting.state_history.loki_basic_auth_username	done
+config	unified_alerting.state_history.loki_max_query_length	done
+config	unified_alerting.state_history.loki_max_query_size	done
+config	unified_alerting.state_history.loki_remote_read_url	done
+config	unified_alerting.state_history.loki_remote_url	done
+config	unified_alerting.state_history.loki_remote_write_url	done
+config	unified_alerting.state_history.loki_tenant_id	done
+config	unified_alerting.state_history.primary	done
+config	unified_alerting.state_history.prometheus_metric_name	done
+config	unified_alerting.state_history.prometheus_target_datasource_uid	done
+config	unified_alerting.state_history.prometheus_write_timeout	done
+config	unified_alerting.state_history.secondaries	done
+config	unified_alerting.state_periodic_save_batch_size	n/a	State is written at the end of every evaluation, there is no periodic save
+config	unified_alerting.state_periodic_save_interval	n/a	State is written at the end of every evaluation, there is no periodic save
+config	unified_alerting.state_periodic_save_jitter_enabled	n/a	State is written at the end of every evaluation, there is no periodic save
+config	unified_alerting.validate_template_external_url	done
+config	unified_storage.blob_garbage_collection_dry_run	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	unified_storage.blob_garbage_collection_enabled	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	unified_storage.index_path	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	unified_storage.key_path_reconciliation_enabled	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	unified_storage.migration_locking	n/a	Upstream platform service: Zenith is one binary with one PostgreSQL database
+config	users.allow_org_create	n/a	Only a superadmin creates orgs
+config	users.allow_sign_up	n/a	No sign-up, invitation or email verification: Orbit supplies verified identities
+config	users.auto_assign_org	done
+config	users.auto_assign_org_id	done
+config	users.auto_assign_org_role	done
+config	users.default_language	done	detect and the 19 languages of the frontend; boot::tests::every_shipped_language_reaches_the_frontend, web/check-locales.mjs in the web build. The classic pages have eight.
+config	users.default_theme	done
+config	users.external_manage_info	n/a	Users are managed in Orbit, Zenith has no invite page to redirect
+config	users.external_manage_link_name	n/a	Users are managed in Orbit, Zenith has no invite page to redirect
+config	users.external_manage_link_url	n/a	Users are managed in Orbit, Zenith has no invite page to redirect
+config	users.hidden_users	done	Left out of member lists and permission pickers for everyone but superadmins and themselves
+config	users.home_page	done
+config	users.last_seen_update_interval	done
+config	users.login_default_org_id	n/a	There is no sign-in step to redirect after: every request carries Orbit's ticket
+config	users.login_hint	n/a	No sign-up, invitation or email verification: Orbit supplies verified identities
+config	users.password_hint	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+config	users.user_invite_max_lifetime_duration	n/a	No sign-up, invitation or email verification: Orbit supplies verified identities
+config	users.verification_email_max_lifetime_duration	n/a	No sign-up, invitation or email verification: Orbit supplies verified identities
+config	users.verify_email_enabled	n/a	No sign-up, invitation or email verification: Orbit supplies verified identities
+config	users.viewers_can_edit	n/a	Viewers never edit in Zenith
+contact-point	configure-alertmanager	done	Alerts to the v2 API with basic auth
+contact-point	configure-amazon-sns	done	Topic, target ARN or phone with SigV4, assumed role and message attributes
+contact-point	configure-discord	done
+contact-point	configure-email	done	SMTP from ZENITH_SMTP_*, several addresses, single message, templated subject and message, HTML with the panel picture
+contact-point	configure-google-chat	done	Incoming webhook card with templated title and message, picture and link
+contact-point	configure-irm	done	OnCall formatted webhook
+contact-point	configure-jira	done	Creates, comments and moves issues with priority, labels, components and custom fields
+contact-point	configure-mqtt	done	MQTT 3.1.1 over TCP or TLS with own CA and client certificate, QoS 0 or 1, retain, json or text
+contact-point	configure-opsgenie	done	Create and close, tags or details, og_priority, responders, autoClose
+contact-point	configure-pushover	done
+contact-point	configure-slack	done
+contact-point	configure-teams	done
+contact-point	configure-telegram	done
+contact-point	configure-victorops	done	REST endpoint with message type and recovery
+contact-point	configure-webex	done	Markdown message to a room
+contact-point	configure-wechat	done	Application message as text or markdown to users, parties or tags
+contact-point	configure-wecom	done	Group robot as markdown, or text with mentions
+contact-point	pager-duty	done	Events API v2 with severity, class, component, group, client, summary and details
+contact-point	webhook-notifier	done	POST or PUT, basic, header or OAuth2 client credentials auth with its own TLS and proxy, custom headers and body template, maxAlerts, HMAC signature, TLS options
+datasource	alertmanager	done
+datasource	aws-cloudwatch	done	Source form and query boxes on the pages
+datasource	azure-monitor	done	Source form and query boxes on the pages
+datasource	dashboard	done	Panel editor chooses the panel to borrow from, with or without its transformations
+datasource	elasticsearch	done	Source form and query boxes on the pages
+datasource	google-cloud-monitoring	done	Source form and query boxes on the pages
+datasource	grafana	done	Panel editor offers the built-in source and its random walk
+datasource	grafana-testdata-datasource	done	Every scenario that needs no plugin or browser code, chosen and set with query boxes; arrow, simulation, grafana_api and query_meta are left out
+datasource	graphite	done	Source form and query boxes on the pages
+datasource	influxdb	done
+datasource	jaeger	done	Source form and query boxes on the pages
+datasource	loki	done	Source form and query boxes on the pages
+datasource	mixed	done	Panel editor choice with a source and its boxes per query
+datasource	mssql	todo	Missing: client, testing it needs the owner to accept the SQL Server container licence
+datasource	mysql	done	Source form and query boxes on the pages
+datasource	opentsdb	done	Source form and query boxes on the pages
+datasource	parca	done	Source form and query boxes on the pages
+datasource	postgres	done	Source form and query boxes on the pages
+datasource	prometheus	done	Source form and query boxes on the pages
+datasource	pyroscope	done	Source form and query boxes on the pages
+datasource	tempo	done	Search streams in Explore with jsonData.streamingEnabled.search, a slice of the range at a time over HTTP
+datasource	testdata	done	Source form and query boxes on the pages
+datasource	zipkin	done	Source form and query boxes on the pages
+panel	alertlist	done
+panel	annolist	done
+panel	barchart	done
+panel	bargauge	done
+panel	candlestick	done
+panel	canvas	done	Elements bound to data, nested frames, connections, pan and zoom, and a visual editor
+panel	dashlist	done
+panel	debug	done
+panel	flamegraph	done
+panel	gauge	done
+panel	geomap	done	Markers, heatmap, route, last point, GeoJSON (plain and by data), night, network and photo layers, server-fetched tiles, map controls; vector basemaps are their own toggle, GeoJSON style rules are not drawn
+panel	heatmap	done	Rows per series or counted value steps, exemplars, colour scale, bucket row heights and tooltip
+panel	histogram	done
+panel	live	done
+panel	logs	done
+panel	logstable	done
+panel	news	done
+panel	nodeGraph	done
+panel	piechart	done
+panel	stat	done
+panel	state-timeline	done
+panel	status-history	done
+panel	table	done
+panel	text	done
+panel	timeseries	done
+panel	traces	done
+panel	trend	done
+panel	xychart	done
+resource	AdhocVariable	done
+resource	Annotation	done
+resource	AnnotationQuery	done
+resource	AuthInfo	n/a	Records which external identity provider a person came from, people sign in only through Orbit
+resource	AutoGridLayout	done
+resource	AutoGridLayoutItem	done
+resource	Cell	done
+resource	Check	done	/admin/advisor and GET /api/advisor/checks
+resource	CheckType	done	/admin/advisor and GET /api/advisor/checks
+resource	Code	done
+resource	ConditionalRenderingData	done
+resource	ConditionalRenderingGroup	done
+resource	ConditionalRenderingTimeRangeSize	done
+resource	ConditionalRenderingVariable	done
+resource	Connection	done
+resource	ConstantVariable	done	Edited in dashboard settings and applied on the dashboard
+resource	Correlation	done
+resource	CustomAPI	done	Declared, changed and removed under /api/custom/apis and on /admin/custom; names stay fixed, a new schema must fit every stored object
+resource	CustomKind	done	Declared, changed and removed under /api/custom/apis and on /admin/custom; names stay fixed, a new schema must fit every stored object
+resource	CustomRoutes	n/a	Routes of their own need code behind them, and Zenith runs none for an org
+resource	CustomVariable	done	Edited in dashboard settings and applied on the dashboard
+resource	DashboardCompatibilityScore	done	/dashboards/check and POST /api/dashboards/compatibility
+resource	DashboardPreferences	done
+resource	DataQuery	done
+resource	DatasourceVariable	done
+resource	ElementReference	n/a	Links a layout item to its element inside the upstream v2 dashboard schema, Zenith keeps the position on the panel
+resource	ExternalGroupMapping	n/a	Orbit is the only identity source and its ticket carries no groups to sync teams from
+resource	Folder	done
+resource	GlobalRole	done
+resource	GlobalRoleBinding	done
+resource	GridLayout	done
+resource	GridLayoutItem	done
+resource	GroupByVariable	done
+resource	HistoricJob	done
+resource	IntervalVariable	done
+resource	Job	done
+resource	Keeper	done
+resource	LibraryPanel	done
+resource	LogsDrilldown	done	/api/logs-drilldown, the look one person chose
+resource	LogsDrilldownDefaultColumns	done	/api/logs-drilldown/defaults, columns by label
+resource	LogsDrilldownDefaultLabels	done	/api/logs-drilldown/defaults, labels and first values
+resource	LogsDrilldownDefaults	done	/api/logs-drilldown/defaults, the look of the org
+resource	Markdown	done
+resource	Meta	n/a	Describes installed plugins, Zenith loads no plugins
+resource	Notebook	done
+resource	NotebookLayout	done
+resource	NotebookLayoutItem	done
+resource	Panel	done
+resource	PanelQuery	done
+resource	PendingFolderDeletion	n/a	Internal record of the upstream background folder deletion, Zenith deletes a folder in one transaction
+resource	Plugin	n/a	Zenith loads no plugins
+resource	QueryGroup	done
+resource	QueryVariable	done
+resource	Repository	done
+resource	ResourcePermission	done
+resource	Role	done
+resource	RoleBinding	done
+resource	RowsLayout	done
+resource	RowsLayoutRow	done
+resource	SecureValue	done
+resource	ServiceAccount	done
+resource	ShortURL	done
+resource	Snapshot	done
+resource	SwitchVariable	done
+resource	TabsLayout	done
+resource	TabsLayoutTab	done
+resource	Team	done
+resource	TeamBinding	done
+resource	TeamLBACRule	done	Label rules per data source and team, on /sources/edit/{uid}
+resource	TextVariable	done	Edited in dashboard settings and applied on the dashboard
+resource	Transformation	done
+resource	User	done
+resource	Variable	done
+resource	VizConfig	done	Panel options and field config, options still missing are tracked by the panel rows
+route	${CONNECTIONS_URL}/:name/edit	done	/sources/edit/{uid}
+route	${CONNECTIONS_URL}/new	done	/sources/new chooses a type, then its form
+route	${CONNECTIONS_URL}/oauth-callback	done	/admin/git-connections/oauth-callback
+route	${CONNECT_URL}/:type	done	/admin/git-sync adds a repository by its https archive address, one way into Zenith
+route	${NOTEBOOKS_BASE_URL}/:uid/:slug?	done	/notebooks/{uid}: markdown and query cells
+route	${path}/*	n/a	Zenith is one binary without plugins
+route	/	done	Home page
+route	/${ROUTE_BASE_ID}/*	done	/sources lists the sources and adds one of each type
+route	/*	done	Unknown addresses get the not found page
+route	/a/:pluginId/*	n/a	Zenith is one binary without plugins
+route	/adaptive-telemetry	n/a	Menu section for hosted products and plugins that Zenith does not have
+route	/admin	done	/admin lists the org pages
+route	/admin/access	done	/admin/roles: custom roles and who holds them
+route	/admin/authentication	n/a	People sign in only through Orbit, there is no sign-in provider to set up
+route	/admin/authentication/:provider	n/a	People sign in only through Orbit, there is no sign-in provider to set up
+route	/admin/authentication/ldap	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+route	/admin/extensions	n/a	Zenith is one binary without plugins
+route	/admin/general	done	/admin lists the server pages
+route	/admin/migrate-to-cloud	n/a	Zenith has no hosted service to move to
+route	/admin/orgs	done	/admin/server/orgs
+route	/admin/orgs/edit/:id	done	/admin/server/orgs/{id}: name, members, limits, delete
+route	/admin/plugins	n/a	Zenith is one binary without plugins
+route	/admin/settings	done	/admin/server/settings, read only
+route	/admin/stats	done	/admin/server/stats
+route	/admin/upgrading	n/a	Zenith has one edition, there is nothing to upgrade to
+route	/admin/users	done	/admin/server/accounts
+route	/admin/users/create	done	Form on /admin/server/accounts
+route	/admin/users/edit/:id/:page?	done	/admin/server/accounts/{id}: orgs, limits, disable, delete
+route	/alerting	done
+route	/alerting/:dataSourceUid/namespaces/:namespaceId/groups/:groupName/edit	done	Mimir and Loki rule groups are edited as YAML, plain Prometheus has no API to change them
+route	/alerting/:dataSourceUid/namespaces/:namespaceId/groups/:groupName/view	done	/alerting/sources lists and shows the rule groups of Prometheus, Mimir and Loki sources
+route	/alerting/:id/edit	done
+route	/alerting/:id/modify-export	done	Download buttons on the rule form, without saving
+route	/alerting/:sourceName/:id/view	done
+route	/alerting/:sourceName/:name/find	done
+route	/alerting/admin	done	/alerting/admin picks where alerts go and which Alertmanager data sources take them
+route	/alerting/admin/alertmanager	done	/alerting/admin picks where alerts go and which Alertmanager data sources take them
+route	/alerting/alerts	done
+route	/alerting/export-new-rule	done	Download buttons on the new rule form, without saving
+route	/alerting/groups/	done
+route	/alerting/history/	done
+route	/alerting/home	done
+route	/alerting/import-datasource-managed-rules	done	/alerting/import reads the rules of a Prometheus or Loki source, or a pasted rule file
+route	/alerting/import-to-gma	done	/alerting/import takes Prometheus rules and an Alertmanager configuration
+route	/alerting/list	done
+route	/alerting/new/:type?	done
+route	/alerting/notifications	done
+route	/alerting/notifications-history	done	Sent tab, /alerting/notifications, with filters by contact point and outcome
+route	/alerting/notifications-history/view/:uuid	done	Each entry of the Sent tab unfolds to its alerts
+route	/alerting/notifications/global-config	done	The global settings of a Mimir or Cortex Alertmanager are edited from the Alertmanagers page
+route	/alerting/notifications/receivers/:name/edit	done
+route	/alerting/notifications/receivers/new	done
+route	/alerting/notifications/templates	done
+route	/alerting/notifications/templates/*	done
+route	/alerting/recently-deleted/	done	/alerting/deleted, with restore
+route	/alerting/routes	done
+route	/alerting/routes/mute-timing	done
+route	/alerting/routes/mute-timing/:name/edit	done
+route	/alerting/routes/mute-timing/edit	done
+route	/alerting/routes/mute-timing/new	done
+route	/alerting/routes/policy/:name/edit	done
+route	/alerting/rules/alert	done
+route	/alerting/rules/alert/deleted	done	/alerting/deleted lists alert and recording rules
+route	/alerting/rules/alert/legacy-groups	done
+route	/alerting/rules/recording	done
+route	/alerting/rules/recording/deleted	done	/alerting/deleted lists alert and recording rules
+route	/alerting/silence/:id/edit	done
+route	/alerting/silence/:id/view	done
+route	/alerting/silence/new	done
+route	/alerting/silences	done
+route	/alerts-and-incidents	n/a	Menu section for hosted products and plugins that Zenith does not have
+route	/apps	n/a	Zenith is one binary without plugins
+route	/bookmarks	done	/bookmarks chooses the pages that are linked at the top of every page
+route	/d-solo/:uid/:slug?	done	One panel without the page around it, /d-solo/{uid}?panelId=
+route	/d/:uid/:slug?	done
+route	/dashboard-solo/:type/:slug	n/a	Old address form of upstream that no Zenith link ever had
+route	/dashboard/:type/:slug	n/a	Old address form of upstream that no Zenith link ever had
+route	/dashboard/assistant-preview/*	n/a	Preview screen of an upstream hosted assistant product
+route	/dashboard/import	done	/dashboard/import with data source placeholders
+route	/dashboard/new	done	Creates an empty dashboard, then panels are added in the editor
+route	/dashboard/new-with-ds/:datasourceUid	done	Creates a dashboard and opens its first panel on that source
+route	/dashboard/recently-deleted	done	Kept 30 days: restore or delete for good
+route	/dashboard/snapshots	done	/dashboard/snapshots lists, opens the stored copy and deletes
+route	/dashboards	done	List with title search, tags, folders and stars
+route	/dashboards/embedding-test	n/a	A page for upstream developers to try their own interface code
+route	/dashboards/f/:uid	done	Folder listing
+route	/dashboards/f/:uid/:slug	done	Same listing as without the slug
+route	/dashboards/f/:uid/:slug/alerting	done
+route	/dashboards/f/:uid/:slug/library-panels	done	/library-panels?folder={uid} lists the panels of one folder
+route	/dashboards/f/:uid/:slug/variables	done	/dashboards/variables?folder={uid} lists those of one folder
+route	/dashboards/f/:uid/variables	done	/dashboards/variables?folder={uid} lists those of one folder
+route	/dashboards/variables	done	/dashboards/variables lists the shared variables
+route	/dashboards/variables/edit/:name	done	/dashboards/variables/edit/{uid} changes and deletes
+route	/dashboards/variables/new	done	/dashboards/variables/new
+route	/datasources/correlations	done	/sources/correlations lists, adds, changes and removes
+route	/drilldown	n/a	Menu section for hosted products and plugins that Zenith does not have
+route	/explore	done	One query at a time: chart, table or log lines, history with stars, add to a dashboard
+route	/explore/metrics/*	done	/explore/metrics lists the metric names of a Prometheus source and opens one in Explore
+route	/femt	n/a	A page for upstream developers to try their own interface code
+route	/frontend	n/a	Menu section for hosted products and plugins that Zenith does not have
+route	/goto/*	done	/goto/{uid} follows a short link
+route	/infrastructure	n/a	Menu section for hosted products and plugins that Zenith does not have
+route	/invite/:code	n/a	People sign in only through Orbit, Zenith sends no invitations
+route	/library-panels	done	/library-panels lists, renames and deletes
+route	/login	n/a	People sign in only through Orbit
+route	/monitoring	n/a	Menu section for hosted products and plugins that Zenith does not have
+route	/notifications	n/a	Upstream lists the pop-up messages of its browser app there, Zenith shows the outcome on the page itself
+route	/observability	n/a	Menu section for hosted products and plugins that Zenith does not have
+route	/org	done	/admin/org: name, address and preferences
+route	/org/dashboards	done	/admin/org sets the home dashboard and defaults
+route	/org/new	done	Form on /admin/server/orgs
+route	/org/serviceaccounts	done	/admin/service-accounts
+route	/org/serviceaccounts/:id	done	/admin/service-accounts/{id} with tokens
+route	/org/serviceaccounts/create	done	Form on /admin/service-accounts
+route	/org/teams	done	/admin/teams
+route	/org/teams/edit/:uid/:page?	done	/admin/teams/{id}
+route	/org/teams/new	done	Form on /admin/teams
+route	/org/users	done	/admin/users
+route	/org/users/invite	n/a	People sign in only through Orbit: Zenith sends no invitations, add them on /admin/users
+route	/playlists	done	/playlists
+route	/playlists/edit/:uid	done	/playlists/{uid}
+route	/playlists/new	done	Form on /playlists
+route	/playlists/play/:uid	done	/playlists/{uid}/play
+route	/plugins	n/a	Zenith is one binary without plugins
+route	/plugins/:pluginId/	n/a	Zenith is one binary without plugins
+route	/plugins/browse	n/a	Zenith is one binary without plugins
+route	/profile	done	/profile: orgs, teams, preferences, limits
+route	/profile/notifications	done
+route	/profile/password	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+route	/profile/select-org	done	Switch on /profile
+route	/sandbox/benchmarks	n/a	A page for upstream developers to try their own interface code
+route	/sandbox/test	n/a	A page for upstream developers to try their own interface code
+route	/signup	n/a	People sign in only through Orbit, which creates the account on first visit
+route	/support-bundles	done	/admin/server/support-bundle downloads version, statistics and settings
+route	/support-bundles/create	done	Made on request, nothing is stored
+route	/testing-and-synthetics	n/a	Menu section for hosted products and plugins that Zenith does not have
+route	/theme-playground	n/a	A page for upstream developers to try their own interface code
+route	/user/password/reset	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+route	/user/password/send-reset-email	n/a	People sign in only through Orbit: Zenith has no password, LDAP or SAML sign-in
+route	/verify	n/a	People sign in only through Orbit, Zenith sends no email verification
+table	alert	n/a	Tables of the retired legacy alerting, alert_rule and its companions hold the same in Zenith
+table	alert_configuration	done	Kept as the contact_point, notification_policy, mute_timing and template rows
+table	alert_configuration_history	done	Every change of the notification settings is kept, listed and can be restored
+table	alert_definition	n/a	Tables of the retired legacy alerting, alert_rule and its companions hold the same in Zenith
+table	alert_definition_version	n/a	Tables of the retired legacy alerting, alert_rule and its companions hold the same in Zenith
+table	alert_heartbeat	n/a	Servers claim work with conditional updates, there are no peers to track
+table	alert_image	n/a	Pictures are drawn when a message is sent and uploaded to the image storage, no record of them is needed
+table	alert_instance	done
+table	alert_notification	n/a	Tables of the retired legacy alerting, alert_rule and its companions hold the same in Zenith
+table	alert_notification_journal	n/a	Tables of the retired legacy alerting, alert_rule and its companions hold the same in Zenith
+table	alert_notification_state	n/a	Tables of the retired legacy alerting, alert_rule and its companions hold the same in Zenith
+table	alert_rule	done
+table	alert_rule_state	done
+table	alert_rule_tag	n/a	Tables of the retired legacy alerting, alert_rule and its companions hold the same in Zenith
+table	alert_rule_version	done
+table	annotation	done
+table	annotation_tag	done
+table	anon_device	n/a	Orbit is the only sign-in, so Zenith keeps no logins, sessions, invites or signing keys
+table	api_key	n/a	API keys are service account tokens (service_token) in Zenith
+table	builtin_role	n/a	The basic roles are fixed and stored in org_member.role
+table	cache_data	n/a	Zenith runs as one process without a shared cache
+table	cloud_migration	n/a	Zenith has no hosted cloud to migrate to
+table	cloud_migration_resource	n/a	Zenith has no hosted cloud to migrate to
+table	cloud_migration_run	n/a	Zenith has no hosted cloud to migrate to
+table	cloud_migration_session	n/a	Zenith has no hosted cloud to migrate to
+table	cloud_migration_snapshot	n/a	Zenith has no hosted cloud to migrate to
+table	cloud_migration_snapshot_partition	n/a	Zenith has no hosted cloud to migrate to
+table	correlation	done
+table	dashboard	done
+table	dashboard_acl	done
+table	dashboard_provisioning	done
+table	dashboard_public_config	done
+table	dashboard_snapshot	done
+table	dashboard_tag	done
+table	dashboard_version	done
+table	data_keys	n/a	One key from the environment encrypts secrets, rotate-key replaces it
+table	data_source	done
+table	embedding_collections	n/a	Zenith has no vector search
+table	file	done	Org Admins upload images, PDF, JSON and text up to 1 MiB on /api/storage/upload, kept in PostgreSQL. ui::files::tests::the_storage_api_stores_checked_files_up_to_the_quota
+table	file_meta	done	Org Admins upload images, PDF, JSON and text up to 1 MiB on /api/storage/upload, kept in PostgreSQL. ui::files::tests::the_storage_api_stores_checked_files_up_to_the_quota
+table	folder	done
+table	kv_leases	n/a	Zenith runs as one process with typed tables, without cluster locks or a key value store
+table	kv_store	n/a	Zenith runs as one process with typed tables, without cluster locks or a key value store
+table	library_element	done
+table	login_attempt	n/a	Orbit is the only sign-in, so Zenith keeps no logins, sessions, invites or signing keys
+table	nats_discovery_peers	n/a	Zenith runs as one process with typed tables, without cluster locks or a key value store
+table	ngalert_configuration	done
+table	org	done
+table	org_user	done
+table	pending_tenant_deletions	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
+table	permission	done
+table	playlist	done
+table	playlist_item	done
+table	plugin_setting	n/a	Zenith loads no plugins
+table	preferences	done
+table	provenance_type	done
+table	query_history	done
+table	query_history_details	done
+table	query_history_star	done
+table	quota	done
+table	resource	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
+table	resource_blob	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
+table	resource_blob_upload_chunk	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
+table	resource_events	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
+table	resource_history	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
+table	resource_label_set	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
+table	resource_last_import_time	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
+table	resource_stats_aggregates	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
+table	resource_stats_daily	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
+table	resource_version	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
+table	resource_version_policy	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
+table	role	done
+table	search_snapshot_data	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
+table	search_snapshot_manifest	n/a	Internal storage of the upstream API server, Zenith keeps typed tables
+table	secrets	n/a	Secrets are stored encrypted in the row they belong to
+table	seed_assignment	n/a	Orbit is the only sign-in, so Zenith keeps no logins, sessions, invites or signing keys
+table	server_lock	n/a	Zenith runs as one process with typed tables, without cluster locks or a key value store
+table	session	n/a	Orbit is the only sign-in, so Zenith keeps no logins, sessions, invites or signing keys
+table	short_url	done
+table	signing_key	n/a	Orbit is the only sign-in, so Zenith keeps no logins, sessions, invites or signing keys
+table	sso_setting	n/a	Orbit is the only sign-in, so Zenith keeps no logins, sessions, invites or signing keys
+table	star	done
+table	stat	n/a	Upstream never creates it, its migration is commented out
+table	stat_value	n/a	Upstream never creates it, its migration is commented out
+table	tag	n/a	Tags are stored as lists on what carries them
+table	team	done
+table	team_member	done
+table	team_role	done
+table	temp_user	n/a	Orbit is the only sign-in, so Zenith keeps no logins, sessions, invites or signing keys
+table	test_data	n/a	Test data is generated on request and never stored
+table	user	done
+table	user_auth	n/a	Orbit is the only sign-in, so Zenith keeps no logins, sessions, invites or signing keys
+table	user_auth_token	n/a	Orbit is the only sign-in, so Zenith keeps no logins, sessions, invites or signing keys
+table	user_external_session	n/a	Orbit is the only sign-in, so Zenith keeps no logins, sessions, invites or signing keys
+table	user_role	done
+table	vector_backfill_jobs	n/a	Zenith has no vector search
+table	vector_latest_rv	n/a	Zenith has no vector search
+table	vector_promoted	n/a	Zenith has no vector search
+table	vector_search_rate_buckets	n/a	Zenith has no vector search
+toggle	adaptivelogs.enableTimeMachine	n/a	Adaptive Logs is a hosted upstream product
+toggle	alertEnrichment	n/a	Alert enrichment belongs to the hosted upstream product, the open source tree has no code that enriches alerts
+toggle	alertEnrichmentConditional	n/a	Alert enrichment belongs to the hosted upstream product, the open source tree has no code that enriches alerts
+toggle	alertEnrichmentMultiStep	n/a	Alert enrichment belongs to the hosted upstream product, the open source tree has no code that enriches alerts
+toggle	alertEnrichmentPreview	n/a	Alert enrichment belongs to the hosted upstream product, the open source tree has no code that enriches alerts
+toggle	alertRuleRestore	done
+toggle	alerting.dataSourceManagedRouteProxy	n/a	Hands the pages of data source alerting to an upstream app plugin, Zenith loads no plugins
+toggle	alerting.folderHasRulesLabel	n/a	Labels folder objects for the upstream Kubernetes-style search, Zenith reads rules of a folder from PostgreSQL
+toggle	alerting.gmaOnlyListView	done	The rule list filters by alert or recording rules
+toggle	alerting.hybridSearch	n/a	Semantic search over the upstream unified storage with an embedding model, Zenith searches rules in PostgreSQL by title and label
+toggle	alerting.legacyGroupsMigration	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
+toggle	alerting.manualAssistantInvestigation	n/a	Depends on the hosted upstream assistant service
+toggle	alerting.notificationsAPIV1Beta1	n/a	Switches which upstream API serves a request, Zenith has one API
+toggle	alerting.optimizer	n/a	The alert quality page is not in the open source tree, it belongs to the hosted upstream product
+toggle	alerting.prometheusConversionRuleSequences	done	Rules of an imported group are evaluated one after another
+toggle	alerting.remoteSmtpDisabled	n/a	Configures the upstream remote Alertmanager service, Zenith sends its own notifications
+toggle	alerting.ruleQuality	n/a	The alert quality page is not in the open source tree, it belongs to the hosted upstream product
+toggle	alerting.ruleQualityBackendChecks	n/a	The alert quality page is not in the open source tree, it belongs to the hosted upstream product
+toggle	alerting.ruleQualityFix	n/a	Depends on the hosted upstream assistant service
+toggle	alerting.ruleQualityFixAll	n/a	Depends on the hosted upstream assistant service
+toggle	alerting.ruleReviews	n/a	Depends on the hosted upstream assistant service
+toggle	alerting.ruleStatusSync	n/a	Copies rule status onto the upstream Kubernetes-style rule objects, Zenith has one HTTP API over PostgreSQL
+toggle	alerting.rulesAPIV2	n/a	Switches which upstream API serves a request, Zenith has one API
+toggle	alerting.stateManagerRequireWarm	n/a	Protects an upstream multi tenant ruler that warms its state cache late, Zenith keeps alert state in PostgreSQL
+toggle	alerting.syncExternalAlertmanager	done	Settings of a Mimir or Cortex Alertmanager can be kept imported
+toggle	alertingAIAnalyzeCentralStateHistory	n/a	Depends on the hosted upstream assistant service
+toggle	alertingAIGenTemplates	n/a	Depends on the hosted upstream assistant service
+toggle	alertingAlertListPanelEnhancements	done	The single number of an alert list panel links to the alert list with its filters
+toggle	alertingBacktesting	done	The rule editor tests a rule against past data
+toggle	alertingDisableSendAlertsExternal	done	Each org picks where alerts go on /alerting/admin
+toggle	alertingEnrichmentAssistantInvestigations	n/a	Depends on the hosted upstream assistant service
+toggle	alertingEnrichmentPerRule	n/a	Alert enrichment belongs to the hosted upstream product, the open source tree has no code that enriches alerts
+toggle	alertingIgnorePendingForNoDataAndError	done	unified_alerting.ignore_pending_for_no_data_and_error
+toggle	alertingImportAlertmanagerAPI	done	An Alertmanager configuration is also imported through the conversion API
+toggle	alertingJiraIntegration	done	A Jira receiver can be set up in a Mimir or Cortex Alertmanager
+toggle	alertingListViewV2	n/a	Chooses between two designs of the upstream rule list
+toggle	alertingListViewV2PreviewToggle	n/a	Chooses between two designs of the upstream rule list
+toggle	alertingMigrationWizardUI	done	Import page takes rules from files and data sources and an Alertmanager configuration from a file
+toggle	alertingNotificationHistory	done	Always on, unified_alerting.notification_history.enabled turns it off
+toggle	alertingPolicyRoutingSettings	n/a	Chooses whether the upstream editor stores a named policy in a field or in labels
+toggle	alertingPrometheusRulesPrimary	n/a	Chooses which upstream source the data source rule list is assembled from
+toggle	alertingProvenanceLockWrites	n/a	Works around write locking of an upstream MySQL table, Zenith uses PostgreSQL only
+toggle	alertingQueryOptimization	n/a	Rewrites some range queries into instant ones to save load, the results are the same
+toggle	alertingRuleGroupSortByFolderFullpath	done	The rules API orders groups by the full folder path
+toggle	alertingRuleRecoverDeleted	done
+toggle	alertingSaveStatePeriodic	n/a	Changes when the upstream ruler writes its state, not what anyone sees
+toggle	alertingSyncDispatchTimer	n/a	Lines up timers of upstream Alertmanager replicas, Zenith replicas claim work in PostgreSQL
+toggle	alertingSyncNotifiersApiMigration	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
+toggle	alertingTriage	done	The alert history groups firing and pending alerts by chosen labels over time
+toggle	alertingUIUseBackendFilters	n/a	Chooses whether the upstream page or its backend filters the rule list, Zenith filters on the server
+toggle	alertingUIUseFullyCompatBackendFilters	n/a	Chooses whether the upstream page or its backend filters the rule list, Zenith filters on the server
+toggle	alertingUseNewSimplifiedRoutingHashAlgorithm	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
+toggle	alertmanagerRemotePrimary	n/a	Configures the upstream remote Alertmanager service, Zenith sends its own notifications
+toggle	analyticsFramework	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+toggle	annotationPermissionUpdate	done	Edit rights on a dashboard or its folder are enough to annotate it, whatever the org role
+toggle	appPlatform.sdkNatsInformers	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	appPlatformGrpcClientAuth	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	appplugins.handleProxyRequests	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	appplugins.loadAppManifest	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	appplugins.registerAPIServer	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	appplugins.rewriteLegacyAPIs	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	assistant.dashboard.artifacts	n/a	Depends on the hosted upstream assistant service
+toggle	assistant.dashboardPlanBuildingScreen	n/a	Depends on the hosted upstream assistant service
+toggle	assistant.dashboardPlanEditing	n/a	Depends on the hosted upstream assistant service
+toggle	assistant.dashboardPlanning	n/a	Depends on the hosted upstream assistant service
+toggle	assistant.frontend.tools.dashboardTemplates	n/a	Depends on the hosted upstream assistant service
+toggle	assistant.fullscreenWorkspace	n/a	Depends on the hosted upstream assistant service
+toggle	auditLoggingAppPlatform	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	auth.tokenRotationGracePeriod	n/a	Upstream sign-in internals: Orbit signs people in
+toggle	authZGRPCServer	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	authz.legacyUserPermissions	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	authz.legacyUserPermissionsRemote	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	authz.legacyUserPermissionsSearch	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	authz.legacyUserPermissionsSearchShadow	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	authz.legacyUserPermissionsShadow	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	authz.listFoldersViaSearch	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	authz.useLegacyCheck	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	authz.useLegacyCheckShadow	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	authz.userPermissions	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	authzDelegationChecks	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	awsAssumeRolePerDatasourceExternalId	done
+toggle	awsAsyncQueryCaching	n/a	Caches queries of upstream plugins that Zenith does not have
+toggle	awsDatasourcesHttpProxy	done	CloudWatch and SigV4 sources connect through the server's or a named HTTP proxy
+toggle	awsDatasourcesTempCredentials	n/a	Signs in through the hosted upstream service, Zenith assumes roles directly
+toggle	azureMonitorDisableLogLimit	done	Azure log answers are never cut off by a row limit of Zenith
+toggle	azureMonitorEnableUserAuth	n/a	People sign in through Orbit, which passes no Entra ID token on
+toggle	azureMonitorLogsBuilderEditor	done	Table, columns, conditions, count-by and limit boxes write the KQL
+toggle	azureMonitorPrometheusExemplars	done	Prometheus targets with exemplar show points with trace links on time series panels
+toggle	azureResourcePickerUpdates	n/a	Switches between upstream page designs, Zenith has its own interface
+toggle	cacheConfigUnifiedStorageMigration	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	canvasPanelNesting	done	Frames hold nested elements
+toggle	canvasPanelPanZoom	done	The canvas is panned and zoomed with script
+toggle	cdnPluginsLoadFirst	n/a	No plugin runtime to switch
+toggle	clickHouseConfigValidation	n/a	ClickHouse is a plugin that is not among the data sources of Zenith
+toggle	cloudRBACRoles	n/a	Only meaningful in the hosted upstream cloud
+toggle	cloudWatchBatchQueries	done
+toggle	cloudWatchCrossAccountQuerying	done
+toggle	cloudWatchNewLabelParsing	done
+toggle	cloudWatchRoundUpEndTime	done
+toggle	configurableSchedulerTick	done	unified_alerting.scheduler_tick_interval is honoured without a toggle
+toggle	connectionsFilterSidebar	done	The add source page has a box that narrows the list
+toggle	crashDetection	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+toggle	createAlertRuleFromPanel	done	A panel shown on its own starts a rule from its first query
+toggle	cujTracking	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+toggle	dashboard.notebookAnnotations	done
+toggle	dashboard.notebookComments	done
+toggle	dashboard.notebookCreatePage	n/a	Depends on the hosted upstream assistant service
+toggle	dashboard.notebookFolders	done
+toggle	dashboard.notebooks	done
+toggle	dashboard.vectorSearch	n/a	Semantic ranking by the upstream unified storage and its embedding model, Zenith searches dashboards in PostgreSQL
+toggle	dashboardLevelTimeMacros	done	__from and __to always follow the dashboard time range
+toggle	dashboardLibrary	done
+toggle	dashboardNewLayouts	done
+toggle	dashboardTemplates	done
+toggle	dashboardTemplatesAssistantButton	n/a	Depends on the hosted upstream assistant service
+toggle	dashboardValidatorApp	done	/dashboards/check
+toggle	dashboards.disableLiveSaveNotices	done
+toggle	dashboards.disablePublicDashboards	done	ZENITH_PUBLIC_DASHBOARDS_ENABLED=false
+toggle	datasource.useNewCRUDAPIs	n/a	Switches which upstream API serves a request, Zenith has one API
+toggle	datasourceConnectionsTab	n/a	Switches between upstream page designs, Zenith has its own interface
+toggle	datasourceLegacyIdApi	n/a	Brings back numeric id routes that upstream deprecated and switched off by default, Zenith addresses data sources by uid
+toggle	datasources.apiServerConnectToHostedGrafanaDatabases	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	datasources.azureMonitorBatchAPI	done
+toggle	datasources.chunkedQueries	n/a	Protocol between the upstream server and its backend plugins, Zenith loads no plugins
+toggle	datasources.chunkedQueryStreaming	done	Text/jsonl lines, sent once every query has answered
+toggle	datasources.config.ui.useNewDatasourceCRUDAPIs	n/a	Switches which upstream API serves a request, Zenith has one API
+toggle	datasources.gatewayAuditPolicy	n/a	Depends on the hosted upstream query gateway
+toggle	datasources.gatewayGuardrails	n/a	Depends on the hosted upstream query gateway
+toggle	datasources.gatewayQueryUsage	n/a	Depends on the hosted upstream query gateway
+toggle	datasources.gatewayRateLimits	n/a	Depends on the hosted upstream query gateway
+toggle	datasources.jsonQueryDataFormat	done
+toggle	datasources.loadOpenAPI	n/a	Switches which upstream API serves a request, Zenith has one API
+toggle	datasources.querier.newName	n/a	Switches which upstream API serves a request, Zenith has one API
+toggle	datasources.queryGateway	n/a	Depends on the hosted upstream query gateway
+toggle	datasources.queryTypes	n/a	Loads query type files of upstream plugins, Zenith loads no plugins
+toggle	datasources.rejectProvisionedLBACRules	done	Always on: provisioning files cannot set jsonData.teamHttpHeaders
+toggle	datasources.teamHttpHeadersFromAppPlatformMT	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	datasources.teamHttpHeadersFromAppPlatformST	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	datasources.teamHttpHeadersWriteGuard	done	Always on: the data source API refuses jsonData.teamHttpHeaders
+toggle	datasourcesApiServerEnableHealthEndpoint	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	datasourcesApiServerEnableHealthEndpointRedirect	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	datasourcesApiServerEnableProxyEndpoint	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	datasourcesApiServerEnableResourceEndpoint	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	datasourcesApiserverEnableResourceEndpointRedirect	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	datasourcesRerouteLegacyCRUDAPIs	n/a	Switches which upstream API serves a request, Zenith has one API
+toggle	dataviz.colorByValue	done	Palettes assign colours by series, name or value
+toggle	dataviz.experimentalColorSchemes	done	The categorical palettes are offered
+toggle	dataviz.reverseColorScheme	done	By value schemes can be reversed
+toggle	dataviz.statRefresh	n/a	Swaps in the rewritten upstream stat panel, the options of the stat panel are tracked by its panel row
+toggle	dataviz.tabularNums	done	Legends, tables and axes use tabular numerals
+toggle	deletedFolderResourceCleanup	n/a	Cleans up after the separate upstream folder service, Zenith foreign keys keep a folder from leaving rules or library panels behind
+toggle	disableNumericMetricsSortingInExpressions	n/a	Opts out of an upstream re-sorting step inside expressions
+toggle	disableSSEDataplane	n/a	Opts out of an upstream internal data format step inside expressions
+toggle	disableScriptedDashboards	n/a	Scripted dashboards run user JavaScript, upstream is removing them and the content security policy of Zenith forbids it
+toggle	elasticsearchImprovedParsing	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
+toggle	enableColorblindSafePanelOptions	done	Colourblind safe palette, line patterns per series and bar outlines
+toggle	enableExtensionsAdminPage	n/a	Zenith loads no plugins
+toggle	enableSCIM	n/a	Identity provider sync: Orbit is the only identity source
+toggle	enableScopesInMetricsExplore	done	Metric names in Explore can be narrowed by a scope
+toggle	excludeRedundantManagedPermissions	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
+toggle	exploreLogsAggregatedMetrics	done
+toggle	exploreLogsShardSplitting	n/a	Replaced upstream by lokiShardSplitting, which has its own row
+toggle	externalServiceAccounts	n/a	Zenith loads no plugins
+toggle	externalSnapshotsK8SAPIPush	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	externalSnapshotsSupportLegacyAPI	n/a	External snapshots would send dashboard data to a third-party service
+toggle	faroDatasourceSelector	n/a	Frontend Observability is a hosted upstream product
+toggle	faroSessionReplay	n/a	Frontend Observability is a hosted upstream product
+toggle	favoriteDatasources	done	Star on /sources, starred ones come first
+toggle	features.legacyOverrideLookupBypass	n/a	Internal to the upstream feature flag system
+toggle	feedbackButton	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+toggle	fetchRulesInCompactMode	n/a	Changes only the request the upstream page sends to list rules
+toggle	fetchRulesUsingPost	n/a	Changes only the request the upstream page sends to list rules
+toggle	flameGraph.tableNg	n/a	Swaps the table component inside the upstream flame graph
+toggle	folder.asyncCascadeDeleteThroughController	n/a	Tunes the upstream multi tenant control plane, Zenith is one server with its own orgs
+toggle	folder.pendingDeletionWrites	n/a	Tunes the upstream multi tenant control plane, Zenith is one server with its own orgs
+toggle	folderPickerCreatePermission	n/a	Splits a create-only permission from edit in the folder search; Zenith grants view, edit or admin on a folder and creating needs edit
+toggle	folders.parallelDashboardDeleteConcurrency	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
+toggle	frontend.disableGrafanaLive	done	ZENITH_LIVE_MAX_CONNECTIONS=0 switches live updates off
+toggle	frontendService.reducedBootDataAPI	n/a	Switches which upstream API serves a request, Zenith has one API
+toggle	globalDashboardVariables	done
+toggle	grafana.annotationsProxyAPIVersion	n/a	Switches which upstream API serves a request, Zenith has one API
+toggle	grafana.announcementBannerDismissible	done
+toggle	grafana.assistantPageCanvas	n/a	Depends on the hosted upstream assistant service
+toggle	grafana.bootdataAnalytics	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+toggle	grafana.browseResourcesRedirect	n/a	Redirects to an upstream app plugin, Zenith loads no plugins
+toggle	grafana.cmdkDashboardTags	done	/find, opened with Ctrl K, lists dashboards with their tags and finds them by tag
+toggle	grafana.cmdkHybridSearch	n/a	Semantic ranking by the upstream unified storage and its embedding model, Zenith searches dashboards in PostgreSQL
+toggle	grafana.cmdkHybridSearchSkipRerank	n/a	Semantic ranking by the upstream unified storage and its embedding model, Zenith searches dashboards in PostgreSQL
+toggle	grafana.configFromQueryDynamicName	done
+toggle	grafana.correlationsSkipLegacy	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
+toggle	grafana.cujTracking	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+toggle	grafana.customDashboardTemplates	done
+toggle	grafana.customizableMegaMenu	done	Entries of the header are left out per person on /bookmarks
+toggle	grafana.dashboardAutoGridDefault	done
+toggle	grafana.dashboardComposer	n/a	Depends on the hosted upstream assistant service
+toggle	grafana.dashboardGlobalVariables	done
+toggle	grafana.dashboardPreferences	done
+toggle	grafana.dashboardPreviewMode	done	Viewing and editing are separate pages
+toggle	grafana.dashboardQuestions	n/a	Only plugins answer the saved questions, Zenith loads no plugins
+toggle	grafana.dashboardSettingsRedesign	n/a	Rearranges the upstream dashboard settings and editor sidebar, Zenith has its own pages
+toggle	grafana.dashboardSidebarExplicitOpen	n/a	Rearranges the upstream dashboard settings and editor sidebar, Zenith has its own pages
+toggle	grafana.dashboardVariablesMigration	done	/dashboards/variables lists variables repeated across dashboards and shares them
+toggle	grafana.dashboardsAutoHeightPanels	done
+toggle	grafana.dedicatedGrafanaComProxyAPIToken	n/a	Switches which upstream API serves a request, Zenith has one API
+toggle	grafana.deprecationsV14	n/a	Switches parts of the upstream plugin catalogue and extension system, Zenith loads no plugins
+toggle	grafana.draftDashboards	done
+toggle	grafana.dynamicTraceToLogs	done
+toggle	grafana.enableScopesFirstMode	done	While an org has a default scope, one always applies
+toggle	grafana.exploreMetricsSidebar	done
+toggle	grafana.extensionSidebarFloating	n/a	Depends on the hosted upstream assistant service
+toggle	grafana.extensionSidebarPlacements	n/a	Depends on the hosted upstream assistant service
+toggle	grafana.filterablePanels	done
+toggle	grafana.folderPickerFolderEditAccess	done
+toggle	grafana.folderPickerSearchFullPath	done
+toggle	grafana.frontendLegacyAPIHandling	n/a	Switches which upstream API serves a request, Zenith has one API
+toggle	grafana.frontendLegacyFeatureToggleHandling	n/a	Internal to the upstream browser code, nothing for a person to use
+toggle	grafana.geomapProtomapsBasemap	done	A PMTiles version 3 archive at geomap.pmtiles_url is read by byte ranges and drawn as SVG in the theme colours: land, water, green areas, buildings, roads and borders, without labels. vector::tests and geomap::tests
+toggle	grafana.kubernetesAnnotationsClient	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	grafana.logLevelInference	done	Words in a log line mark errors and warnings
+toggle	grafana.logsInfiniteScrollTop	done
+toggle	grafana.megaMenuPeekAndDock	n/a	Rearranges the upstream navigation menu and top bar, Zenith has its own layout
+toggle	grafana.megaMenuResizable	n/a	Rearranges the upstream navigation menu and top bar, Zenith has its own layout
+toggle	grafana.meticulousAIMode	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+toggle	grafana.mtFallback	n/a	Tunes the upstream multi tenant control plane, Zenith is one server with its own orgs
+toggle	grafana.multiTenantHomepage	n/a	Tunes the upstream multi tenant control plane, Zenith is one server with its own orgs
+toggle	grafana.multiTenantNavTree	n/a	Tunes the upstream multi tenant control plane, Zenith is one server with its own orgs
+toggle	grafana.multiTenantUserPermissions	n/a	Tunes the upstream multi tenant control plane, Zenith is one server with its own orgs
+toggle	grafana.navigationAdminSubNav	n/a	Rearranges the upstream navigation menu and top bar, Zenith has its own layout
+toggle	grafana.navigationInfoArchRefresh	n/a	Rearranges the upstream navigation menu and top bar, Zenith has its own layout
+toggle	grafana.newPanelQueryErrorsUI	n/a	Restyles upstream controls and pages, Zenith has its own interface
+toggle	grafana.newTextPanel	n/a	Swaps in the rewritten upstream text panel, markdown and HTML are tracked by the text panel row
+toggle	grafana.onDemandDiagnostics	done
+toggle	grafana.otelLogDetails	done	Line details group OpenTelemetry attributes
+toggle	grafana.panelActionsPopover	n/a	Restyles upstream controls and pages, Zenith has its own interface
+toggle	grafana.panelEditNextFeedbackEvent	n/a	Zenith sends no telemetry, checks no updates and loads no third-party scripts
+toggle	grafana.panelOptionInterpolation	done
+toggle	grafana.panelPluginTransformations	n/a	Switches parts of the upstream plugin catalogue and extension system, Zenith loads no plugins
+toggle	grafana.panelQuickEdits	n/a	A shortcut in the upstream edit popover to options that the panel editor of Zenith edits
+toggle	grafana.pluginCatalogDocs	n/a	Switches parts of the upstream plugin catalogue and extension system, Zenith loads no plugins
+toggle	grafana.pluginExtensionReactElementProps	n/a	Switches parts of the upstream plugin catalogue and extension system, Zenith loads no plugins
+toggle	grafana.pluginPathNesting	n/a	Switches parts of the upstream plugin catalogue and extension system, Zenith loads no plugins
+toggle	grafana.preserveDashboardLoginTabTitle	n/a	Keeps the tab title across the upstream login page, sign-in belongs to Orbit
+toggle	grafana.preserveLoginTabTitle	n/a	Keeps the tab title across the upstream login page, sign-in belongs to Orbit
+toggle	grafana.publishLegacySQLEvents	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
+toggle	grafana.recordedQueriesDisableCreate	n/a	Recorded queries are deprecated upstream in favour of recording rules, which Zenith has
+toggle	grafana.responsiveTimePickerTabs	n/a	Restyles upstream controls and pages, Zenith has its own interface
+toggle	grafana.restrictWatchToServiceIdentities	n/a	Tunes the upstream multi tenant control plane, Zenith is one server with its own orgs
+toggle	grafana.savedDashboardViews	done
+toggle	grafana.savedQueriesPage	done	/explore/saved, kept for oneself or shared with the org
+toggle	grafana.savedQueriesSearch	done	/explore/saved, kept for oneself or shared with the org
+toggle	grafana.scenesFlickeringFix	n/a	Internal to the upstream browser code, nothing for a person to use
+toggle	grafana.scopesDashboardsMegaMenu	done	Dashboards of a scope are listed on its own page, reached from Dashboards
+toggle	grafana.secretsReferenceValueUI	done
+toggle	grafana.smtpSettingsPage	n/a	Edits the mail settings of a hosted stack through its settings service, Zenith reads them from ZENITH_SMTP_*
+toggle	grafana.ssoSettingsToMTSettings	n/a	Tunes the upstream multi tenant control plane, Zenith is one server with its own orgs
+toggle	grafana.thresholdsInterpolation	done
+toggle	grafana.useDefaultScopesEndpoint	done	The default scope applies where nobody chose one
+toggle	grafana.useRouterMiddleware	n/a	Switches which upstream API serves a request, Zenith has one API
+toggle	grafana.viewPanelPane	done
+toggle	grafana.visualDesignRefresh	n/a	Restyles upstream controls and pages, Zenith has its own interface
+toggle	grafanaAPIServerWithExperimentalAPIs	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	grafanaAssistantInProfilesDrilldown	n/a	Depends on the hosted upstream assistant service
+toggle	grafanaManagedRecordingRules	done
+toggle	graphiteBackendMode	done
+toggle	groupAttributeSync	n/a	Identity provider sync: Orbit is the only identity source
+toggle	heatmapNegativeLogBuckets	done	Logarithmic steps mirror negative values around a zero step
+toggle	iam.onlyStoreDatasourceActionSets	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	iam.useKubernetesUsersReadApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	idTokenCacheDisabled	n/a	Upstream sign-in internals: Orbit signs people in
+toggle	infinityRunQueriesInParallel	n/a	Infinity is a plugin that is not among the data sources of Zenith
+toggle	influxDBConfigValidation	done	A new InfluxDB source and a changed one need the fields of their query language
+toggle	influxdbRunQueriesInParallel	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
+toggle	influxqlStreamingParser	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
+toggle	inlineLogDetailsNoScrolls	n/a	Restyles upstream controls and pages, Zenith has its own interface
+toggle	interactiveLearning	n/a	Belongs to the upstream interactive learning app plugin
+toggle	jaegerEnableGrpcEndpoint	n/a	Chooses which Jaeger API the upstream plugin calls, Zenith asks Jaeger over its HTTP query API
+toggle	kubernetesAuthInfoApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesAuthInfoRedirect	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesAuthZResourcePermissionsRedirect	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesAuthzDatasourceResourcePermissions	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesAuthzGlobalRolesApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesAuthzResourcePermissionApis	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesAuthzRoleBindingsApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesAuthzRolesAndRoleBindingsRedirect	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesAuthzRolesApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesAuthzServiceAccountResourcePermissions	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesAuthzTeamLBACRuleApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesAuthzZanzanaSync	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesCorrelations	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesExternalGroupMappingsApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesExternalGroupMappingsRedirect	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesFolderCascadeDelete	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesLogsDrilldown	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesQueryCaching	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesReporting	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesServiceAccountTokensApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesServiceAccountsApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesSsoSettingsApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesTeamSync	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesTeamsApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesTeamsRedirect	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesUsersApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesUsersDeterministicUID	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesUsersReadApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesUsersRedirect	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	kubernetesUsersRedirectNoFallback	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	libraryElementFolderUIDRepair	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
+toggle	libraryElements.folderTreeViaSearch	n/a	Changes how the upstream server builds its library folder tree, not what it returns
+toggle	libraryelements.kubernetesLibraryPanels	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	live.keepHAPrefixInCloud	n/a	Only meaningful in the hosted upstream cloud
+toggle	live.runAPIServer	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	live.useAPIServerWebsocket	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	logQLScope	done	Scopes are written into Loki queries
+toggle	logsTablePanelNG	n/a	Swaps in a rewritten upstream table component
+toggle	lokiAlignedQuerySplitting	n/a	Tunes the requests of the upstream Loki plugin without changing results
+toggle	lokiExperimentalStreaming	n/a	Prototype that needs a special Loki build
+toggle	lokiLabelNamesQueryApi	n/a	Tunes the requests of the upstream Loki plugin without changing results
+toggle	lokiLogsDataplane	done	The query API answers so for sources with jsonData.logsDataplane, the pages read logs as before
+toggle	lokiQueryLimitsContext	n/a	Tunes the requests of the upstream Loki plugin without changing results
+toggle	lokiQuerySplitting	done
+toggle	lokiRunQueriesInParallel	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
+toggle	lokiShardSplitting	done	Per source with jsonData.shardSplitting
+toggle	managedPluginsV2	n/a	No plugin runtime to switch
+toggle	metricsFromProfiles	done
+toggle	mlExpressions	n/a	Needs the hosted upstream Machine Learning app
+toggle	multiTenantTempCredentials	n/a	Signs in through the hosted upstream service, Zenith assumes roles directly
+toggle	newClickhouseConfigPageDesign	n/a	ClickHouse is a plugin that is not among the data sources of Zenith
+toggle	newDashboardWithFiltersAndGroupBy	done
+toggle	newInfluxDSConfigPageDesign	n/a	Switches between upstream page designs, Zenith has its own interface
+toggle	newShareReportDrawer	done
+toggle	oauthRequireSubClaim	n/a	Upstream sign-in internals: Orbit signs people in
+toggle	onlyStoreActionSets	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	onlyStoreServiceAccountActionSets	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	otelLogsFormatting	done	OpenTelemetry records are laid out by a template when the panel asks
+toggle	panelTitleSearch	done
+toggle	paneledit.buttonLabels	n/a	Restyles upstream controls and pages, Zenith has its own interface
+toggle	pdfTables	done
+toggle	perPanelNonApplicableDrilldowns	done
+toggle	pieChartGradientColorScheme	done	The gradient colour mode and fading slices
+toggle	playlistsRBAC	done	The permission playlists:write of a custom role, for all playlists or one
+toggle	pluginInsights	n/a	No plugin runtime to switch
+toggle	pluginInstallAPISync	n/a	No plugin runtime to switch
+toggle	pluginProxyPreserveTrailingSlash	n/a	No plugin runtime to switch
+toggle	pluginStoreServiceLoading	n/a	No plugin runtime to switch
+toggle	plugins.disableMTPluginsFallback	n/a	No plugin runtime to switch
+toggle	plugins.initDataSourcesAsync	n/a	No plugin runtime to switch
+toggle	plugins.marketplaceLicensing	n/a	No plugin runtime to switch
+toggle	plugins.useMTPluginInstall	n/a	No plugin runtime to switch
+toggle	plugins.useMTPluginSettings	n/a	No plugin runtime to switch
+toggle	plugins.useMTPlugins	n/a	No plugin runtime to switch
+toggle	pluginsAutoUpdate	n/a	No plugin runtime to switch
+toggle	pluginsForceTls13	n/a	No plugin runtime to switch
+toggle	preferLibraryPanelTitle	done
+toggle	preserveDashboardStateWhenNavigating	done	The menu, the list and the search carry the time range and variables of a dashboard to the next one
+toggle	profilesHeatmap	done	A Pyroscope query of type heatmap asks SelectHeatmap for profiles or span profiles and the heatmap panel draws up to 20 rows of values with their counts. data::pyroscope::tests and data::tests::pyroscope_heatmap
+toggle	prometheusAzureOverrideAudience	done	The Prometheus form signs in to Azure and takes an audience
+toggle	prometheusSpecialCharsInLabelValues	done	Ad hoc filters escape quotes and backslashes in values
+toggle	prometheusTypeMigration	n/a	Switches a step of an upstream data migration, Zenith has no old data to move
+toggle	provisioning.performance	n/a	Load testing job of the upstream provisioning queue
+toggle	provisioningExport	done
+toggle	publicDashboardsEmailSharing	done
+toggle	pyroscopeUTF8LabelNames	n/a	Lets the upstream selector builder offer UTF-8 label names, Zenith sends the typed selector to Pyroscope unchanged
+toggle	queryEditorNext	n/a	Switches between upstream page designs, Zenith has its own interface
+toggle	queryHistory.localOnly	n/a	Chooses where the upstream page stores query history, Zenith keeps it in PostgreSQL
+toggle	queryHistory.recentQueriesUI	n/a	Restyles upstream controls and pages, Zenith has its own interface
+toggle	queryService	n/a	Switches which upstream API serves a request, Zenith has one API
+toggle	queryServiceRewrite	n/a	Switches which upstream API serves a request, Zenith has one API
+toggle	queryServiceWithConnections	n/a	Switches which upstream API serves a request, Zenith has one API
+toggle	queryWithAssistant	n/a	Depends on the hosted upstream assistant service
+toggle	querycaching.enableConnectionsClient	n/a	Switches which upstream API serves a request, Zenith has one API
+toggle	querycaching.redirectToK8SApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	querycaching.useInQueryService	n/a	Switches which upstream API serves a request, Zenith has one API
+toggle	queryeditor.coauthoringUi	n/a	Depends on the hosted upstream assistant service
+toggle	rawPrometheus.tableNg	n/a	Swaps in a rewritten upstream table component
+toggle	recentlyViewedDashboards	done
+toggle	refreshTokenRequired	n/a	Upstream sign-in internals: Orbit signs people in
+toggle	reloadDashboardsOnParamsChange	n/a	Refreshes dashboards that upstream plugins generate per scope, Zenith reads the dashboard again on every change already
+toggle	rememberUserOrgForSso	n/a	Upstream sign-in internals: Orbit signs people in
+toggle	renderAuthJWT	n/a	Upstream sign-in internals: Orbit signs people in
+toggle	reportRenderBinding	n/a	Zenith draws report charts itself and binds no external renderer
+toggle	reporting.anyPageReporting	done
+toggle	reporting.legacyServiceUsesK8SClient	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	reporting.legacySettingServiceUsesK8SClient	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	reporting.pdfTablesFrontend	done
+toggle	reporting.redirectReportSettingsToK8SApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	reporting.redirectReportsToK8SApi	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	reporting.removeLogoUrlField	done
+toggle	reportingFooterSettings	done
+toggle	reportingHeaderSettings	done
+toggle	reportingV2Layouts	done
+toggle	resourcePermissionsBulkUserValidation	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
+toggle	resourcePermissionsBulkUserWrites	n/a	Picks between upstream implementations of the same work, Zenith has one and always runs queries concurrently
+toggle	rolePickerDrawer	n/a	Restyles upstream controls and pages, Zenith has its own interface
+toggle	router.registerCoreAPIs	n/a	Switches which upstream API serves a request, Zenith has one API
+toggle	saml.gosaml2Provider	n/a	Upstream sign-in internals: Orbit signs people in
+toggle	scopeApi	done	/api/scopes
+toggle	scopeFilters	done	Scopes on dashboards and in Explore
+toggle	scopeSearchAllLevels	done	Find on /scopes looks at the heading and the title
+toggle	search.elasticsearchPilot	n/a	Changes the search backend of the upstream unified storage
+toggle	search.perResourceFolderTree	n/a	Changes the search backend of the upstream unified storage
+toggle	secretsKeeperUI	done
+toggle	secretsManagementAppPlatformAwsKeeper	done
+toggle	secretsManagementAppPlatformUI	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	smoothingTransformation	done
+toggle	snapshots.kubernetesSnapshots	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	splashScreen	n/a	Restyles upstream controls and pages, Zenith has its own interface
+toggle	splunk.useLegacyResultsApi	n/a	Splunk is a plugin that is not among the data sources of Zenith
+toggle	sqlExpressions	done
+toggle	sqlExpressionsCodeMirror	done
+toggle	sqlExpressionsColumnAutoComplete	done
+toggle	sseExpressionErrorIsolation	done
+toggle	sseGroupByDatasource	n/a	Queries of one request already run side by side
+toggle	stateTimeline.nameAboveBars	done	Series names can sit above the bars
+toggle	streamingForwardTeamHeadersTempo	done	Always on: the Explore trace stream sends the team rules
+toggle	suggestedDashboards	done
+toggle	suggestedDashboardsAssistantButton	n/a	Depends on the hosted upstream assistant service
+toggle	table.inspectDataTableNG	n/a	Swaps in a rewritten upstream table component
+toggle	table.refresh	n/a	Restyles upstream controls and pages, Zenith has its own interface
+toggle	tableSharedCrosshair	done
+toggle	teamHttpHeadersFromAppPlatform	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	teamHttpHeadersTempo	done	Always on: Tempo sources take label rules
+toggle	teamlbac.apiNoFallback	done	Always on: the API reads only its own rules and returns its errors
+toggle	teamlbac.usageFromAppPlatform	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	tempoAlerting	done
+toggle	text.newFeatures	n/a	Deprecated upstream and has no effect
+toggle	tracesDrilldownTimeSeeker	n/a	Traces Drilldown is a separate upstream app plugin, Zenith loads no plugins
+toggle	ttlPluginInstanceManager	n/a	Switches parts of the upstream plugin catalogue and extension system, Zenith loads no plugins
+toggle	unifiedNavbars	n/a	Rearranges the upstream navigation menu and top bar, Zenith has its own layout
+toggle	useKubernetesShortURLsAPI	n/a	Upstream move to Kubernetes-style APIs: Zenith has one HTTP API over PostgreSQL
+toggle	useNewAPIsForDatasourceCRUD	n/a	Switches which upstream API serves a request, Zenith has one API
+toggle	useSessionStorageForRedirection	n/a	Keeps the tab title across the upstream login page, sign-in belongs to Orbit
+toggle	vizActionsAuth	done	An action can be sent with the credentials of a data source
+toggle	zanzana	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	zanzanaMergeUserPermissions	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+toggle	zanzanaNoLegacyClient	n/a	Upstream authorisation engine internals: Zenith checks org roles and custom roles directly
+transformer	calculateField	done
+transformer	concat	done
+transformer	convertFieldType	done
+transformer	convertFrameType	done
+transformer	ensureColumns	done
+transformer	filter	done
+transformer	filterByName	done
+transformer	filterByRefId	done
+transformer	filterByValue	done
+transformer	formatString	done
+transformer	formatTime	done
+transformer	groupBy	done
+transformer	groupToNestedTable	done
+transformer	groupingToMatrix	done
+transformer	histogram	done
+transformer	ids	n/a	Not a transformation: a helper source file of the upstream package
+transformer	joinByField	done
+transformer	joinDataFrames	done
+transformer	joinShared	n/a	Not a transformation: a helper source file of the upstream package
+transformer	labelsToFields	done
+transformer	limit	done
+transformer	merge	done
+transformer	noop	done
+transformer	order	done
+transformer	organize	done
+transformer	reduce	done
+transformer	rename	done
+transformer	renameByRegex	done
+transformer	seriesToRows	done
+transformer	sortBy	done
+transformer	transpose	done
+transformer	utils	n/a	Not a transformation: a helper source file of the upstream package
+route	/admin/provisioning	done
+route	/admin/provisioning/:name	done
+route	/admin/provisioning/:name/edit	done
+route	/admin/provisioning/:name/file/*	done
+route	/admin/provisioning/:name/history/*	done
+route	/admin/provisioning/getting-started	done
+route	/alerting/admin/import	done
+route	/connections/add-new-connection	done
+route	/connections/connect-data	n/a	Upstream only redirects this old address
+route	/connections/datasources/:id	n/a	Describes one installable upstream plugin, Zenith loads no plugins
+route	/connections/datasources/edit/:uid/cache	done
+route	/connections/datasources/edit/:uid/insights	n/a	Usage insights of the hosted or licensed upstream product
+route	/connections/datasources/edit/:uid/permissions	done
+route	/connections/your-connections	n/a	Upstream only redirects this old address
+route	/dashboard/provisioning/:slug/dashboard/preview/*	done
+route	/dashboard/provisioning/:slug/preview/*	done
+route	/dashboard/public	done
+route	/dashboard/template	done
+route	/datasources	done
+route	/datasources/edit/:uid	done
+route	/datasources/edit/:uid/dashboards	n/a	The tab installs dashboards shipped inside upstream plugins, Zenith loads no plugins
+route	/datasources/new	done
+route	/notebooks	done
+route	/notebooks/:uid/render	done
+route	/notebooks/new	done
+route	/public-dashboards/:accessToken	done

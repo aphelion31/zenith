@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Settings history | Zenith{% endblock %}
+{% block content %}
+{% let tab = "policies" %}{% include "alerting_tabs.html" %}
+<h1>Notification settings history</h1>
+<p class="muted">Contact points, policy trees, mute timings and templates as they were after each change. The last 100 are kept.</p>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if saved.is_empty() %}<div class="nodata"><p>Nothing was changed yet.</p></div>{% else %}
+<div class="table-scroll">
+  <table>
+    <thead><tr><th scope="col">Saved</th><th scope="col">Contact points</th><th scope="col">Named trees</th><th scope="col">Mute timings</th><th scope="col">Templates</th><th scope="col"><span class="sr-only">Restore</span></th></tr></thead>
+    <tbody>
+      {% for s in saved %}
+      <tr>
+        <td><time data-t="{{ s.saved_at.timestamp() }}" data-full>{{ s.saved_at.format("%Y-%m-%d %H:%M UTC") }}</time></td>
+        <td>{{ s.contact_points }}</td><td>{{ s.trees }}</td><td>{{ s.mute_timings }}</td><td>{{ s.templates }}</td>
+        <td>{% if loop.first %}<span class="muted">Current</span>{% else %}
+          <details class="confirm"><summary class="btn" data-variant="ghost">Restore</summary>
+            <form method="post" action="{{ shell.base.url("/alerting/config-history") }}">
+              <input type="hidden" name="id" value="{{ s.id }}">
+              <button class="btn" data-variant="destructive" type="submit">Yes, replace the current settings</button>
+            </form>
+          </details>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,86 @@
+{
+ "uid": "time-overrides",
+ "title": "time-overrides",
+ "schemaVersion": 39,
+ "time": {
+  "from": "now-6h",
+  "to": "now"
+ },
+ "panels": [
+  {
+   "id": 1,
+   "type": "table",
+   "title": "Recent",
+   "gridPos": {
+    "x": 0,
+    "y": 8,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "predictable_pulse",
+     "pulseWave": {
+      "timeStep": 600,
+      "onCount": 1,
+      "offCount": 0,
+      "onValue": 1,
+      "offValue": 0
+     }
+    }
+   ],
+   "timeFrom": "1h"
+  },
+  {
+   "id": 2,
+   "type": "table",
+   "title": "Whole",
+   "gridPos": {
+    "x": 0,
+    "y": 16,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "predictable_pulse",
+     "pulseWave": {
+      "timeStep": 3600,
+      "onCount": 1,
+      "offCount": 0,
+      "onValue": 1,
+      "offValue": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "type": "table",
+   "title": "Shifted",
+   "gridPos": {
+    "x": 0,
+    "y": 24,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "predictable_pulse",
+     "pulseWave": {
+      "timeStep": 1800,
+      "onCount": 1,
+      "offCount": 0,
+      "onValue": 1,
+      "offValue": 0
+     }
+    }
+   ],
+   "timeFrom": "2h",
+   "timeShift": "1d"
+  }
+ ]
+}

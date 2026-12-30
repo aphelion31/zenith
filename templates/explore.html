@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Explore | Zenith{% endblock %}
+{% block content %}
+<h1>Explore</h1>
+<nav class="board-links" aria-label="More ways to explore"><a class="link" href="{{ shell.base.url("/explore/metrics") }}">Browse metric names</a> <a class="link" href="{{ shell.base.url("/explore/logs") }}">Browse logs</a> <a class="link" href="{{ shell.base.url("/explore/saved") }}">Saved queries</a> <a class="link" href="{{ shell.base.url("/notebooks") }}">Notebooks</a></nav>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if let Some(link) = short %}<p role="status">Short link: <a class="link" id="short-link" href="{{ link }}">{{ link }}</a> <button class="btn" data-variant="ghost" type="button" data-copy="short-link" hidden><span>Copy link</span><span hidden>Copied</span></button></p>{% endif %}
+{% if empty %}
+<div class="nodata"><p>No source to ask yet. An editor adds one first, on the Sources page or through the data source API.</p></div>
+{% else %}
+{% if let Some((address, every)) = refresh %}<div hx-get="{{ address }}" hx-trigger="every {{ every }}" hx-swap="none" hx-select-oob="#result0,#result1"></div>{% endif %}
+<div class="panes">
+{% for p in panes %}
+<section class="pane" aria-label="{% if p.at == 1 %}Right pane{% else %}Left pane{% endif %}"{% if let Some(zone) = p.zone %} data-tz="{{ zone }}"{% endif %}>
+  {% if p.bad_time %}<p class="failure" role="alert">That time range is not valid, showing the last 6 hours.</p>{% endif %}
+  {% if p.names.len() > 1 || p.result.is_some() %}
+  <nav class="board-links" aria-label="On this page">{% for name in p.names %}<a class="link" href="#{% if p.at == 1 %}right-{% endif %}query{{ loop.index0 }}">Query <span translate="no">{{ name }}</span></a> {% endfor %}<a class="link" href="#result{{ p.at }}">Result</a></nav>
+  {% endif %}
+  {{ p.form|safe }}
+  {% if p.silent %}<p class="muted">Type a query to see its result here.</p>{% endif %}
+  {% if p.result.is_some() || p.stream.is_some() %}
+  <nav class="ranges" aria-label="Time range">
+    {% for (label, address, current) in p.quick %}<a href="{{ address }}"{% if *current %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+  </nav>
+  {% endif %}
+  <div id="result{{ p.at }}">
+  {% if let Some(first) = p.stream %}
+  <section class="panel preview" aria-label="Result">
+    <table class="table">
+      <thead><tr><th>Trace</th><th>Name</th><th>Started</th><th>Duration</th></tr></thead>
+      <tbody hx-get="{{ first }}" hx-trigger="load" hx-swap="outerHTML"><tr><td colspan="4" class="muted" role="status">Searching</td></tr></tbody>
+    </table>
+  </section>
+  {% endif %}
+  {% if let Some(r) = p.result %}
+  <section class="panel preview" aria-label="Result">
+    {% if let Some(heading) = r.heading %}<h2 translate="no">{{ heading }}</h2>{% endif %}
+    {% for e in r.errors %}<p class="failure">{{ e }}</p>{% endfor %}
+    {% for n in r.notes %}<p class="note">{{ n }}</p>{% endfor %}
+    {% if !p.downloads.is_empty() %}<p>Download the lines:{% for (label, address) in p.downloads %} <a class="link" href="{{ address }}" download>{{ label }}</a>{% endfor %}</p>{% endif %}
+    {{ r.html|safe }}
+  </section>
+  {% endif %}
+  </div>
+  {% if let Some(address) = p.inspect %}<p><a class="link" href="{{ address }}">Inspect this run</a></p>{% endif %}
+  {{ p.keep|safe }}
+</section>
+{% endfor %}
+</div>
+<div class="heading">
+  <h2>Your earlier queries</h2>
+  {% if only_starred %}<a class="link" href="{{ shell.base.url("/explore") }}?starred=0">Show all</a>
+  {% else %}<a class="link" href="{{ shell.base.url("/explore") }}?starred=1">Starred only</a>{% endif %}
+  <a class="link" href="{{ shell.base.url("/explore/history") }}">Query history</a>
+</div>
+{% if history.is_empty() %}
+<p class="muted">{% if only_starred %}Nothing starred yet. Star a query to keep it at hand.{% else %}Queries you run appear here.{% endif %}</p>
+{% else %}
+<ul class="boards">
+  {% for h in history %}
+  <li class="wrap">
+    <div>
+      <a class="board mono" href="{{ h.address }}">{% if h.query.is_empty() %}(empty query){% else %}{{ h.query }}{% endif %}</a>
+      <p class="muted">{{ h.source }}</p>
+    </div>
+    <form class="row" method="post">
+      <input type="hidden" name="uid" value="{{ h.uid }}">
+      {% if h.starred %}<button class="btn" data-variant="secondary" type="submit" name="action" value="unstar">Starred<span class="sr-only">, remove star</span></button>
+      {% else %}<button class="btn" data-variant="ghost" type="submit" name="action" value="star">Star</button>{% endif %}
+      <button class="btn" data-variant="ghost" type="submit" name="action" value="forget">Forget</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endif %}
+{% endblock %}

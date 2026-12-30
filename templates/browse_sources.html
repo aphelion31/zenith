@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Data source use | Zenith{% endblock %}
+{% block content %}
+<h1>Data source use</h1>
+<p class="muted">Queries run and queries that failed, counted per data source.</p>
+{% if rows.is_empty() %}<div class="nodata"><p>No data source yet.</p></div>{% else %}
+<div class="scroll" role="region" aria-label="Data source use" tabindex="0">
+  <table class="table"><thead><tr><th scope="col">Data source</th><th scope="col">Queries, 30 days</th><th scope="col">Errors, 30 days</th><th scope="col">Queries today</th><th scope="col">Errors today</th></tr></thead>
+    <tbody>{% for (name, queries, errors, today, failed) in rows %}<tr><th scope="row" translate="no">{{ name }}</th><td>{{ queries }}</td><td>{{ errors }}</td><td>{{ today }}</td><td>{{ failed }}</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,105 @@
+name: UI comparison
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: zenith
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+      reference:
+        image: grafana/grafana:13.4.1
+        env:
+          GF_SECURITY_ADMIN_PASSWORD: compare-only-password
+          # The same person as the one the preview proxy signs in to Zenith.
+          GF_SECURITY_ADMIN_USER: superadmin@preview.test
+          GF_SECURITY_ADMIN_EMAIL: superadmin@preview.test
+          GF_ANALYTICS_REPORTING_ENABLED: 'false'
+          GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+          # Zenith installs no app plugins (Drilldown, Assistant), so the reference gets none either.
+          GF_PLUGINS_PREINSTALL_DISABLED: 'true'
+          # Zenith keeps notification history itself. Grafana only offers it with a Loki named,
+          # and only logs when nothing answers there.
+          GF_UNIFIED_ALERTING_NOTIFICATION_HISTORY_ENABLED: 'true'
+          GF_UNIFIED_ALERTING_NOTIFICATION_HISTORY_LOKI_REMOTE_URL: http://127.0.0.1:3100
+        ports: ['3001:3000']
+      prometheus:
+        image: prom/prometheus:v3.9.1
+        ports: ['9090:9090']
+    env:
+      GRAFANA_ADMIN_PASSWORD: compare-only-password
+      GRAFANA_ADMIN_USER: superadmin@preview.test
+      ZENITH_DATABASE_URL: postgres://postgres:zenith@127.0.0.1:5432/postgres
+      ZENITH_SSO_SECRET: ui-start-only-sso-secret-0000000000000000
+      ZENITH_SECRET_KEY: ui-start-only-secret-key-00000000000000000
+      ZENITH_UI: grafana
+      ZENITH_BIND: 127.0.0.1:3000
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.13.0'
+      - name: Build Zenith
+        run: cargo build --locked
+      - name: Build the frontend
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends librsvg2-bin
+          web/build.sh "$RUNNER_TEMP/web"
+      - name: Install comparison tools
+        run: npm install --no-save --no-package-lock playwright@1.57.0 pngjs@7.0.0 pixelmatch@7.1.0
+      - name: Start servers and seed through public APIs
+        run: |
+          mkdir -p ui-comparison
+          ZENITH_FRONTEND="$RUNNER_TEMP/web/frontend" ./target/debug/zenith > ui-comparison/server.log 2>&1 &
+          PREVIEW_SEED=0 python3 scripts/preview-proxy.py 3300 3000 superadmin > ui-comparison/proxy.log 2>&1 &
+          for url in http://127.0.0.1:3000/health http://127.0.0.1:3001/api/health; do
+            ready=0
+            for attempt in $(seq 1 60); do
+              if curl -fsS "$url" >/dev/null; then ready=1; break; fi
+              sleep 1
+            done
+            test "$ready" = 1
+          done
+          sleep 15
+          python3 tests/ui-compare/seed.py http://127.0.0.1:3001 > ui-comparison/seed-reference.log 2>&1 || true
+          PROMETHEUS_URL=http://127.0.0.1:9090 python3 tests/ui-compare/seed.py http://127.0.0.1:3300 > ui-comparison/seed-zenith.log 2>&1 || true
+      - name: Compare routes
+        run: node tests/ui-compare/compare.mjs
+      # After the pictures, so the seeded deliveries stay off the contact point pages.
+      - name: Seed Zenith notification history in the temporary CI database
+        run: |
+          psql "$ZENITH_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          INSERT INTO notification_history (org_id, at, receiver, integration, status, alerts, error, group_labels, group_key, duration_ns, retry, integration_index, integration_kind)
+          SELECT org_id, now(), 'History match', 'compare-contact', 'firing', '[{"status":"firing","labels":{"alertname":"Comparison alert"},"url":"/alerting/rules/compare-alert"}]'::jsonb, '', '{"team":"ops"}'::jsonb, 'matching', 0, false, 0, 'email'
+          FROM alert_rule WHERE uid = 'compare-alert';
+          INSERT INTO notification_history (org_id, at, receiver, integration, status, alerts, error, group_labels, group_key, duration_ns, retry, integration_index, integration_kind)
+          SELECT org_id, now(), 'History other', 'compare-contact', 'firing', '[{"status":"firing","labels":{"alertname":"Other alert"},"url":"/alerting/rules/other-rule"}]'::jsonb, '', '{}'::jsonb, 'other', 0, false, 0, 'email'
+          FROM alert_rule WHERE uid = 'compare-alert';
+          SQL
+      - name: Test notification history in Zenith
+        run: node tests/ui-compare/notification-history.mjs
+      # After the pictures, because the flows change the seeded data.
+      - name: Run user flows
+        if: always()
+        run: node tests/ui-compare/flows.mjs
+      - name: Upload comparison report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-comparison
+          path: ui-comparison/
+          if-no-files-found: warn
+          retention-days: 7

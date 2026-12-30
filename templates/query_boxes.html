@@ -1,0 +1,35 @@
+      {% for q in queries %}
+      {% if q.new && !loop.first %}<details class="query-box"><summary>Another query</summary>{% else %}<div class="query-box">{% endif %}
+      {% if q.grafana.is_empty() %}
+      <label for="query{{ loop.index0 }}">{% if q.sql %}SQL expression {{ loop.index }}{% elif q.new %}Another query{% else %}Query {{ loop.index }}{% endif %}</label>
+      <textarea class="textarea mono" id="query{{ loop.index0 }}" name="query{{ loop.index0 }}" rows="3"{% if q.sql %} data-sql="{{ query_url }}" data-queries="{{ columns }}"{% else %} aria-describedby="query-help" placeholder="{{ q.hint }}"{% endif %} spellcheck="false">{{ q.text }}</textarea>
+      {% else %}
+      <input type="hidden" name="query{{ loop.index0 }}" value="">
+      <label for="q{{ loop.index0 }}.queryType">{% if q.new %}Another query{% else %}Query {{ loop.index }}{% endif %}</label>
+      <select class="select" id="q{{ loop.index0 }}.queryType" name="q{{ loop.index0 }}.queryType">{% for (value, label) in q.grafana %}<option value="{{ value }}"{% if *value == q.query_type %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      {% endif %}
+      {% if mixed && !q.expression %}
+      <label for="ds{{ loop.index0 }}">Source of query {{ loop.index }}</label>
+      <select class="select" id="ds{{ loop.index0 }}" name="ds{{ loop.index0 }}" {% if explore %}data-submit="edit"{% else %}hx-post="{{ action }}" hx-trigger="change consume" hx-target="#editor" hx-select="#editor"{% endif %}>{% for (uid, name) in self.per_query(&q.source) %}<option value="{{ uid }}"{% if *uid == q.source %} selected{% endif %} translate="no">{{ name }}</option>{% endfor %}</select>
+      {% endif %}
+      {% if !q.new %}
+      <input type="hidden" name="base{{ loop.index0 }}" value="{{ q.base }}">
+      <div class="query-tools">
+        <label for="ref{{ loop.index0 }}">Name<input class="input" id="ref{{ loop.index0 }}" name="ref{{ loop.index0 }}" value="{{ q.refid }}" maxlength="40"></label>
+        <label for="order{{ loop.index0 }}">Position<input class="input" id="order{{ loop.index0 }}" name="order{{ loop.index0 }}" type="number" min="1" value="{{ loop.index }}"></label>
+        <input type="hidden" name="has_hide{{ loop.index0 }}" value="1">
+        <label class="check"><input type="checkbox" name="hide{{ loop.index0 }}" value="on"{% if q.hidden %} checked{% endif %}> Hidden</label>
+        <label class="check"><input type="checkbox" name="copy{{ loop.index0 }}" value="on"> Add a copy</label>
+        <label class="check"><input type="checkbox" name="remove{{ loop.index0 }}" value="on"> Remove</label>
+      </div>
+      {% endif %}
+      {% if !q.inputs.is_empty() %}
+      <details class="custom"{% if q.open %} open{% endif %}>
+        <summary>More of this query<span class="sr-only">, {{ loop.index }}</span></summary>
+        <div class="stack">
+          {% let inputs = &q.inputs %}{% include "query_fields.html" %}
+        </div>
+      </details>
+      {% endif %}
+      {% if q.new && !loop.first %}</details>{% else %}</div>{% endif %}
+      {% endfor %}

@@ -1,0 +1,42 @@
+# Every matcher of the public contract, on a field or a whole frame. `picks` is what it takes of
+# fields time, cpu (1, 3) and host (empty) of query A, or of frames web (A) and db (B).
+# Checked by src/data/matchers.rs; value matchers by src/data/transform_tests.rs.
+# matcher	on	state	try	picks
+byName	field	done	{"id":"byName","options":"cpu"}	cpu
+byNames	field	done	{"id":"byNames","options":{"names":["cpu","host"]}}	cpu,host
+byRegexp	field	done	{"id":"byRegexp","options":"/^C/i"}	cpu
+byRegexpOrNames	field	done	{"id":"byRegexpOrNames","options":{"pattern":"/^ho/","names":["time"]}}	time,host
+byType	field	done	{"id":"byType","options":"number"}	cpu
+byTypes	field	done	{"id":"byTypes","options":["time","string"]}	time,host
+numeric	field	done	{"id":"numeric","options":null}	cpu
+time	field	done	{"id":"time","options":null}	time
+first	field	done	{"id":"first","options":null}	time
+firstTimeField	field	done	{"id":"firstTimeField","options":null}	time
+byFrameRefID	field	done	{"id":"byFrameRefID","options":"A"}	time,cpu,host
+byValue	field	done	{"id":"byValue","options":{"reducer":"max","op":"gte","value":3}}	time,cpu
+alwaysMatch	field	done	{"id":"alwaysMatch","options":null}	time,cpu,host
+neverMatch	field	done	{"id":"neverMatch","options":null}	
+invertMatch	field	done	{"id":"invertMatch","options":{"id":"byName","options":"cpu"}}	time,host
+allMatch	field	done	{"id":"allMatch","options":[{"id":"byType","options":"number"},{"id":"byName","options":"cpu"}]}	cpu
+anyMatch	field	done	{"id":"anyMatch","options":[{"id":"byName","options":"time"},{"id":"byName","options":"host"}]}	time,host
+byName	frame	done	{"id":"byName","options":"/^we/"}	web
+byRefId	frame	done	{"id":"byRefId","options":"B|C"}	db
+byIndex	frame	done	{"id":"byIndex","options":1}	db
+alwaysMatch	frame	done	{"id":"alwaysMatch","options":null}	web,db
+neverMatch	frame	done	{"id":"neverMatch","options":null}	
+invertMatch	frame	done	{"id":"invertMatch","options":{"id":"byRefId","options":"A"}}	db
+allMatch	frame	done	{"id":"allMatch","options":[{"id":"byRefId","options":"/A|B/"},{"id":"byIndex","options":0}]}	web
+anyMatch	frame	done	{"id":"anyMatch","options":[{"id":"byIndex","options":0},{"id":"byIndex","options":1}]}	web,db
+isNull	value	done	{"id":"isNull","options":{}}	null
+isNotNull	value	done	{"id":"isNotNull","options":{}}	1,5,9
+greater	value	done	{"id":"greater","options":{"value":1}}	5,9
+greaterOrEqual	value	done	{"id":"greaterOrEqual","options":{"value":5}}	5,9
+lower	value	done	{"id":"lower","options":{"value":5}}	1
+lowerOrEqual	value	done	{"id":"lowerOrEqual","options":{"value":5}}	1,5
+equal	value	done	{"id":"equal","options":{"value":5}}	5
+notEqual	value	done	{"id":"notEqual","options":{"value":5}}	1,9,null
+between	value	done	{"id":"between","options":{"from":1,"to":9}}	5
+regex	value	done	{"id":"regex","options":{"value":"^[19]$"}}	1,9
+substring	value	done	{"id":"substring","options":{"value":"5"}}	5
+notSubstring	value	done	{"id":"notSubstring","options":{"value":"5"}}	1,9,null
+inSet	value	done	{"id":"inSet","options":{"values":[1,9]}}	1,9

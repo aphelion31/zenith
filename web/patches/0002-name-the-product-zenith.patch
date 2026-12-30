@@ -1,0 +1,37 @@
+--- a/public/app/core/components/Branding/Branding.tsx
++++ b/public/app/core/components/Branding/Branding.tsx
+@@ -15,7 +15,7 @@
+ }
+ 
+ const LoginLogo: FC<BrandComponentProps & { logo?: string }> = ({ className, logo }) => {
+-  return <img className={className} src={`${logo ? logo : grafanaIconSvg}`} alt="Grafana" />;
++  return <img className={className} src={`${logo ? logo : grafanaIconSvg}`} alt="Zenith" />;
+ };
+ 
+ const LoginBackground: FC<BrandComponentProps> = ({ className, children }) => {
+@@ -51,7 +51,7 @@
+ };
+ 
+ const MenuLogo: FC<BrandComponentProps> = ({ className }) => {
+-  return <img className={className} src={grafanaIconSvg} alt="Grafana" />;
++  return <img className={className} src={grafanaIconSvg} alt="Zenith" />;
+ };
+ 
+ export function HomeLogo({ homeNav, onClick }: { homeNav?: NavModelItem; onClick?: () => void }) {
+@@ -142,13 +142,14 @@
+   });
+ };
+ 
++// Changed by Zenith: the product's own name.
+ export class Branding {
+   static LoginLogo = LoginLogo;
+   static LoginBackground = LoginBackground;
+   static MenuLogo = MenuLogo;
+   static LoginBoxBackground = LoginBoxBackground;
+-  static AppTitle = 'Grafana';
+-  static LoginTitle = 'Welcome to Grafana';
++  static AppTitle = 'Zenith';
++  static LoginTitle = 'Welcome to Zenith';
+   static HideEdition = false;
+   static GetLoginSubTitle = (): null | string => {
+     return null;

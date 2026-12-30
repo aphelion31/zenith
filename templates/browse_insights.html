@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Use of this dashboard | Zenith{% endblock %}
+{% block content %}
+<h1>Use of this dashboard</h1>
+<p translate="no">{{ title }}</p>
+<p><a class="link" href="{{ shell.base.url("/d/") }}{{ uid }}">Back to the dashboard</a></p>
+<h2>Last 30 days</h2>
+{% if days.is_empty() %}<div class="nodata"><p>Nothing was counted yet.</p></div>{% else %}
+<div class="scroll" role="region" aria-label="Use per day" tabindex="0">
+  <table class="table"><thead><tr><th scope="col">Day</th><th scope="col">Views</th><th scope="col">Queries</th><th scope="col">Panels with errors</th></tr></thead>
+    <tbody>{% for d in days %}<tr><th scope="row">{{ d.day }}</th><td>{{ d.views }}</td><td>{{ d.queries }}</td><td>{{ d.errors }}</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+{% endif %}
+{% if can_edit %}
+<h2>Who looked lately</h2>
+{% if people.is_empty() %}<p class="muted">Nobody has opened it yet.</p>{% else %}
+<ul class="boards">{% for (name, at, now) in people %}<li><div><strong translate="no">{{ name }}</strong><p class="muted">{{ at }}</p></div>{% if *now %}<span class="tag">Looking now</span>{% endif %}</li>{% endfor %}</ul>
+{% endif %}
+{% endif %}
+{% endblock %}

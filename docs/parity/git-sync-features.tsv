@@ -1,0 +1,64 @@
+# Covers: references/grafana/docs/sources/as-code/git-sync (setup, access, use, provisioning and migration pages).
+# Not covered yet: multi-region and high-availability deployment scenarios, Terraform provider compatibility, individual API fields.
+# area	feature	state	note
+setup	Add a repository using a personal access token	done	src/git_sync/provisioning.rs::create; test git_sync::provisioning::tests::a_repository_is_added_pulled_and_removed
+setup	Choose a repository path	done	src/git_sync.rs::files; test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request
+setup	Choose the destination dashboard folder	done	src/git_sync.rs::apply; test git_sync::provisioning::tests::a_repository_is_added_pulled_and_removed
+setup	Change the synchronization interval	done	src/git_sync/provisioning.rs::replace; test git_sync::provisioning::tests::later_pulls_follow_the_files_and_settings_can_change
+setup	Authorize a Git OAuth connection	done	src/git_sync/connections.rs::authorized; test git_sync::tests::an_oauth_connection_is_authorized_by_the_callback
+setup	Refresh an expired OAuth token	done	src/git_sync/connections.rs::resolve; test git_sync::tests::an_oauth_connection_is_authorized_by_the_callback
+setup	Limit a saved connection token to its repository address	done	src/git_sync/connections.rs::resolve; test git_sync::tests::a_connection_token_stays_below_its_address
+setup	Connect a local provisioning folder	done	src/git_sync/hosts.rs::folder; test git_sync::tests::a_local_folder_is_read_and_written_and_a_signed_push_makes_it_due
+setup	Connect a GitHub or GitHub Enterprise repository	done	src/git_sync/hosts.rs::slug; test git_sync::tests::a_github_repository_is_read_and_written_with_a_pull_request
+setup	Connect a generic Git repository over smart HTTP	done	src/git_sync/smart.rs::files; test git_sync::tests::any_git_host_is_read_and_written_over_smart_http
+setup	Connect using a GitHub App installation	done	src/git_sync/provisioning/tests.rs::a_github_app_connection_lists_its_repositories.
+setup	Connect GitLab with provider-specific merge request integration	done	test git_sync::tests::gitlab_and_bitbucket_open_their_own_requests; upstream wizard over /apis
+setup	Connect Bitbucket with provider-specific pull request integration	done	test git_sync::tests::gitlab_and_bitbucket_open_their_own_requests; upstream wizard over /apis; Bitbucket Cloud only
+setup	Sign Git commits	done	test git_sync::tests::a_commit_signed_with_an_ssh_key_is_verified_by_git; upstream commit signing fields; SSH ed25519 keys only, no GPG or S/MIME
+setup	Choose the Git commit author	done	spec.commit author name and email; the plain git test in src/git_sync.rs.
+setup	Select a repository-level read-only, direct or pull request write mode	done	spec.workflows, enforced by src/git_sync/provisioning/files.rs; a_repository_is_added_pulled_and_removed.
+sync	Pull dashboard files on demand	done	src/git_sync.rs::sync_now; test git_sync::provisioning::tests::a_repository_is_added_pulled_and_removed
+sync	Avoid creating a version for an unchanged dashboard	done	src/git_sync.rs::apply; test git_sync::provisioning::tests::later_pulls_follow_the_files_and_settings_can_change
+sync	Delete a dashboard when its managed file is removed	done	src/git_sync.rs::prune; test git_sync::provisioning::tests::later_pulls_follow_the_files_and_settings_can_change
+sync	Preserve existing dashboards when a source file is invalid	done	src/git_sync.rs::apply; test git_sync::provisioning::tests::later_pulls_follow_the_files_and_settings_can_change
+sync	Commit a dashboard directly to its Git branch	done	src/git_sync/smart.rs::push; test git_sync::tests::any_git_host_is_read_and_written_over_smart_http
+sync	Commit a dashboard to a separate Git branch	done	src/git_sync/smart.rs::push; test git_sync::tests::any_git_host_is_read_and_written_over_smart_http
+sync	Open a GitHub pull request for a dashboard change	done	src/git_sync/hosts.rs::put; test git_sync::tests::a_github_repository_is_read_and_written_with_a_pull_request
+sync	Schedule a pull after a signed push webhook	done	src/git_sync.rs::hook; test git_sync::tests::a_local_folder_is_read_and_written_and_a_signed_push_makes_it_due
+sync	Run a pull job	done	src/git_sync/jobs.rs::create; test git_sync::tests::a_local_folder_is_read_and_written_and_a_signed_push_makes_it_due
+sync	Run a dashboard push job	done	src/git_sync/jobs.rs::create; test git_sync::tests::a_local_folder_is_read_and_written_and_a_signed_push_makes_it_due
+sync	Synchronize folder metadata from Git	done	src/git_sync/tree.rs; directories_become_folders_and_a_saved_file_shows_at_once.
+sync	Synchronize non-dashboard resource types	done	Grafana v13.4.1 provisions folders and dashboards only (pkg/registry/apis/provisioning/resources/client.go::SupportedProvisioningResources); folders: test git_sync::provisioning::tests::directories_become_folders_and_a_saved_file_shows_at_once
+sync	Configure provider webhooks automatically	done	GitHub only, when the server has an https root URL; src/git_sync/hosts.rs::hook_tests.
+preview	Preview a repository dashboard without saving	done	src/git_sync/provisioning/files.rs; test git_sync::provisioning::tests::later_pulls_follow_the_files_and_settings_can_change
+preview	Preview a dashboard from a named Git branch	done	test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request; upstream preview page over files?ref=
+preview	Post rendered dashboard images to a pull request	done	src/git_sync/preview.rs, test git_sync::preview::tests::a_pull_request_gets_pictures_of_its_dashboards; GitHub only, needs external image storage, spec.github.generateDashboardPreviews, forks are never drawn
+manage	List repository files and synchronization jobs	done	src/git_sync/provisioning.rs, files.rs; test git_sync::provisioning::tests::a_repository_is_added_pulled_and_removed
+manage	Read dashboard source from the repository page	done	src/git_sync/provisioning/files.rs; test git_sync::provisioning::tests::a_repository_is_added_pulled_and_removed
+manage	Edit a repository dashboard file	done	src/git_sync/provisioning/files.rs; test git_sync::provisioning::tests::a_file_of_a_local_repository_is_edited
+manage	Update repository settings	done	src/git_sync/provisioning.rs::replace; test git_sync::provisioning::tests::later_pulls_follow_the_files_and_settings_can_change
+manage	Remove a repository connection	done	src/git_sync/provisioning.rs::remove; test git_sync::provisioning::tests::a_repository_is_added_pulled_and_removed
+manage	View commit history of a GitHub file	done	test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request
+manage	Document a folder with README Markdown	done	test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request; upstream FolderReadmePanel over files API
+manage	Navigate between linked Git-managed Markdown documents	done	test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request; upstream FolderReadmePanel rewrites the links
+manage	Render Mermaid diagrams from repository documentation	done	test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request; upstream useMermaidDiagrams renders the served Markdown
+manage	Check branch protection and required reviewers	done	test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request; upstream repository test; GitHub only
+migrate	Copy an existing dashboard into a Git-managed folder	done	test git_sync::tests::a_github_repository_is_read_and_written_with_a_pull_request, git_sync::provisioning::tests::directories_become_folders_and_a_saved_file_shows_at_once; upstream save drawer over files API
+migrate	Migrate existing folders while preserving their UIDs and links	done	test git_sync::provisioning::tests::a_migration_keeps_the_folders_and_their_uids; upstream migrate job over /apis
+security	Reject repository redirects to another address	done	src/git_sync.rs::download; test git_sync::provisioning::tests::a_redirect_of_an_archive_is_not_followed
+security	Grant a team access to one Git repository	done	test git_sync::provisioning::tests::folder_permissions_say_who_reads_and_writes_repository_files; folder permissions of the repository folder
+security	Grant editors permission to edit a provisioned repository	done	test git_sync::provisioning::tests::folder_permissions_say_who_reads_and_writes_repository_files; folder permissions of the repository folder
+sync	Create a managed dashboard from the dashboard page	done	test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request; upstream save drawer over files API; also test git_sync::provisioning::tests::directories_become_folders_and_a_saved_file_shows_at_once
+sync	Choose a file name when saving a managed dashboard	done	test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request; upstream save drawer sends the path; also test git_sync::provisioning::tests::directories_become_folders_and_a_saved_file_shows_at_once
+sync	Delete a managed dashboard through a pull request	done	test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request; upstream delete form over files DELETE?ref=
+sync	Show a branch preview banner for an unsynced dashboard	done	test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request; upstream banner over files?ref=
+manage	Keep managed dashboards when deleting the repository connection	done	test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request
+manage	Delete managed dashboards with the repository connection	done	finalizer remove-orphan-resources; a_repository_is_added_pulled_and_removed.
+manage	Warn when a folder has no stable metadata file	done	test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request; upstream tree compares files and resources
+manage	Edit a repository README using a Git host link	done	test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request; upstream link from the repository url and branch
+security	Allow a dashboard viewer to read its Git source	done	test git_sync::provisioning::tests::folder_permissions_say_who_reads_and_writes_repository_files; folder permissions of the repository folder
+security	Allow a dashboard editor to update its Git source	done	test git_sync::provisioning::tests::folder_permissions_say_who_reads_and_writes_repository_files; folder permissions of the repository folder
+security	Limit Git source edits using folder permissions	done	test git_sync::provisioning::tests::folder_permissions_say_who_reads_and_writes_repository_files; folder permissions of the repository folder
+sync	Import a dashboard JSON file into a Git-managed folder	done	test git_sync::tests::a_github_repository_is_read_and_written_with_a_pull_request, git_sync::provisioning::tests::directories_become_folders_and_a_saved_file_shows_at_once; upstream import page over files API
+sync	Promote a sandbox branch from the Zenith page	done	test git_sync::tests::a_github_repository_is_read_and_written_with_a_pull_request, git_sync::provisioning::tests::directories_become_folders_and_a_saved_file_shows_at_once; upstream save drawer with a branch gets newPullRequestURL
+setup	Connect several repositories in one organization	done	test git_sync::provisioning::tests::a_github_repository_shows_documents_branches_history_and_deletes_by_pull_request

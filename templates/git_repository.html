@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Repository | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/admin/git-sync") }}">All repositories</a></p>
+<h1 translate="no">{{ r.url }}</h1>
+<p class="muted"><span>Every {{ r.interval_minutes }} minutes</span>{% if !r.branch.is_empty() %} <span>Branch <span translate="no">{{ r.branch }}</span></span>{% endif %}{% if !r.path.is_empty() %} <span>Path <span translate="no">{{ r.path }}</span></span>{% endif %}{% if !r.folder.is_empty() %} <span>Into <span translate="no">{{ r.folder }}</span></span>{% endif %}</p>
+{% if let Some(when) = &r.last_run %}<p>Read <span translate="no">{{ when }}: {{ r.last_result }}</span></p>{% else %}<p>Not read yet.</p>{% endif %}
+<div class="actions">
+  <form method="post" action="{{ shell.base.url("/admin/git-sync") }}">
+    <input type="hidden" name="id" value="{{ r.id }}">
+    <button class="btn" type="submit" name="action" value="sync">Read now</button>
+  </form>
+  <a class="btn" data-variant="outline" href="{{ shell.base.url("/admin/git-sync/") }}{{ r.id }}/edit">Change settings</a>
+</div>
+<h2>Dashboard files</h2>
+{% if !unread.is_empty() %}<p class="failure" role="alert">{{ unread }}</p>
+{% elif files.is_empty() %}<div class="nodata"><p>The repository has no dashboard files.</p></div>
+{% else %}
+<ul class="boards">
+  {% for (path, address) in files %}
+  <li class="wrap">
+    <a class="board mono" translate="no" href="{{ shell.base.url("/admin/git-sync/") }}{{ r.id }}/file?path={{ address }}">{{ path }}</a>
+    <span class="row">
+      <a class="link" href="{{ shell.base.url("/admin/git-sync/") }}{{ r.id }}/preview?path={{ address }}">Preview<span class="sr-only" translate="no"> {{ path }}</span></a>
+      <a class="link" href="{{ shell.base.url("/admin/git-sync/") }}{{ r.id }}/history?path={{ address }}">History<span class="sr-only" translate="no"> {{ path }}</span></a>
+    </span>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+<h2>What was done</h2>
+{% if jobs.is_empty() %}<p class="muted">Nothing yet.</p>
+{% else %}
+<ul class="boards">
+  {% for j in jobs %}
+  <li><div translate="no"><strong>{{ j.action }}</strong> {{ j.state }}<p class="muted">{{ j.started }} {{ j.message }}</p></div></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

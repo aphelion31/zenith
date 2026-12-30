@@ -1,0 +1,55 @@
+<div class="explore-logs">
+<form class="row" method="get" action="{{ action }}" role="search">
+  {% for (name, value) in hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  {% for c in choices %}<label>{{ c.label }} <select class="select short" name="{{ prefix }}{{ c.name }}">{% for (value, label) in c.options %}<option value="{{ value }}"{% if *value == c.value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>{% endfor %}
+  <label>Search in these lines <input class="input" type="search" name="{{ prefix }}find" value="{{ find }}"></label>
+  <button class="btn" data-variant="outline" type="submit">Apply</button>
+</form>
+<p>{% if let Some((address, on)) = unescape %}<a class="link" href="{{ address }}">{% if *on %}Remove the line breaks again{% else %}Turn escaped line breaks into lines{% endif %}</a> {% endif %}{% if live.is_none() %}<a class="link" href="{{ live_address }}">Live tail</a>{% endif %}</p>
+{% if let Some(v) = volume %}
+<figure class="log-volume">
+  <figcaption>{% if v.counted %}Volume of the listed lines{% else %}Log volume{% endif %}</figcaption>
+  <svg viewBox="0 0 400 100" preserveAspectRatio="none" role="img" aria-label="Log volume">{% for b in v.bars %}{% for (y, height, class, count) in b.parts %}<rect class="{{ class }}" x="{{ b.x }}" y="{{ y }}" width="9" height="{{ height }}" fill="currentColor"><title>{{ b.from }}: {{ count }}</title></rect>{% endfor %}{% endfor %}</svg>
+  <ul class="row">{% for (word, class, count) in v.levels %}<li><span class="lv-bar {{ class }}" aria-hidden="true"></span> {{ word }} {{ count }}</li>{% endfor %}</ul>
+  <details><summary>Data table</summary>
+    <div class="scroll tall"><table class="table"><thead><tr><th scope="col">From</th>{% for (word, _, _) in v.levels %}<th scope="col">{{ word }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for b in v.bars %}<tr><td>{{ b.from }}</td>{% for count in b.counts %}<td>{{ count }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+  </details>
+</figure>
+{% endif %}
+{% if let Some((back, alone, windows)) = context %}
+<p><strong>Lines around the chosen one</strong> <a class="link" href="{{ back }}">Back to all lines</a> <a class="link" href="{{ alone }}">Open as a query</a></p>
+<nav class="ranges" aria-label="Context time window">{% for (label, address, current) in windows %}<a href="{{ address }}"{% if *current %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+{% endif %}
+{% if live.is_none() %}<p class="muted">{{ received }} lines received{% if let Some(size) = read %}, {{ size }} read{% endif %}</p>{% endif %}
+{% if !common.is_empty() %}<p class="muted">Common labels: {% for (k, v) in common %}<code>{{ k }}={{ v }}</code> {% endfor %}</p>{% endif %}
+{% if let Some((fields, all)) = chosen %}<p>Fields shown: <code>{{ fields }}</code> <a class="link" href="{{ all }}">Show whole lines</a></p>{% endif %}
+{% if let Some((key, total, values, close)) = stats %}
+<section class="panel" aria-label="Statistics">
+  <h3><span translate="no">{{ key }}</span></h3>
+  <p class="muted">{{ total }} of the listed lines have it.</p>
+  <table class="table"><tbody>{% for s in values %}<tr><td translate="no">{{ s.value }}</td><td>{{ s.count }}</td><td>{{ s.share }}</td></tr>{% endfor %}</tbody></table>
+  <a class="link" href="{{ close }}">Close</a>
+</section>
+{% endif %}
+<figure>
+{% if let Some((first, stop)) = live %}
+<div data-tail>
+  <p><button type="button" class="btn" data-variant="outline" data-tail-pause aria-pressed="false">Pause</button> <button type="button" class="btn" data-variant="outline" data-tail-clear>Clear</button> <a class="btn" data-variant="outline" href="{{ stop }}">Stop</a></p>
+  <div class="scroll tall" role="log" aria-label="Lines" tabindex="0">
+    <ol class="logs{% if !wrap %} nowrap{% endif %}{% if !large %} small{% endif %}"><li class="muted" hx-get="{{ first }}" hx-trigger="load delay:200ms, every 2s" hx-swap="outerHTML">Waiting for new lines</li></ol>
+  </div>
+</div>
+{% else %}
+{% if let Some((older, newer)) = more %}<p><a class="link" data-more="start" href="{% if ascending %}{{ older }}{% else %}{{ newer }}{% endif %}">{% if ascending %}Older lines{% else %}Newer lines{% endif %}</a></p>{% endif %}
+{% if rows.is_empty() %}<p class="nodata">{% if find.is_empty() %}No data for this period{% else %}No line contains that{% endif %}</p>{% else %}
+<div class="scroll tall" role="region" aria-label="Lines" tabindex="0">
+  <ol class="logs{% if !wrap %} nowrap{% endif %}{% if !large %} small{% endif %}{% if side %} sidebar{% endif %}" data-infinite>
+    {% for r in rows %}{% include "explore_log_line.html" %}{% endfor %}
+  </ol>
+</div>
+{% endif %}
+{% if let Some((older, newer)) = more %}<p><a class="link" data-more="end" href="{% if ascending %}{{ newer }}{% else %}{{ older }}{% endif %}">{% if ascending %}Newer lines{% else %}Older lines{% endif %}</a></p>{% endif %}
+{% endif %}
+</figure>
+</div>

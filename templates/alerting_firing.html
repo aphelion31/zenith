@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Firing alerts | Zenith{% endblock %}
+{% block content %}
+{% let tab = "firing" %}{% include "alerting_tabs.html" %}
+<h1>Firing alerts</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+<form class="filter" method="get" action="{{ shell.base.url("/alerting/firing") }}" role="search">
+  <label for="filter">Label matcher</label>
+  <input class="input mono" id="filter" name="filter" type="search" value="{{ filter }}" placeholder='team="db"'>
+  <label><input type="checkbox" name="hide" value="1"{% if hide %} checked{% endif %}> Hide silenced</label>
+  <button class="btn" data-variant="outline" type="submit">Filter</button>
+</form>
+{% if groups.is_empty() %}
+<div class="nodata">
+  {% if !filter.is_empty() || hide %}<p>No firing alert matches. <a class="link" href="{{ shell.base.url("/alerting/firing") }}">Show all</a></p>
+  {% else %}<p>Nothing fires right now. Alerts show up here when a rule's condition holds for its waiting time.</p>{% endif %}
+</div>
+{% endif %}
+{% include "alerting_alerts.html" %}
+{% endblock %}

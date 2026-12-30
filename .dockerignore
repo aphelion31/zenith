@@ -1,0 +1,7 @@
+target
+.git
+.github
+.githooks
+docs
+scripts
+*.md

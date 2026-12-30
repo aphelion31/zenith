@@ -1,0 +1,78 @@
+<label for="name">Name</label>
+<input class="input" id="name" name="name" value="{{ f.name }}" maxlength="200" required>
+<fieldset>
+  <legend>Dashboards, 1 to 10</legend>
+  <p class="muted">Variables and tables of a ticked dashboard can be set here after the first save.</p>
+  {% if f.boards.is_empty() %}<p class="muted">There is no dashboard to report yet.</p>{% endif %}
+  {% for b in f.boards %}
+  <label class="check"><input type="checkbox" name="dashboard" value="{{ b.uid }}" {% if b.chosen %}checked{% endif %}> {{ b.title }}</label>
+  {% if b.chosen %}
+  <label for="vars-{{ b.uid }}">Variables of {{ b.title }}</label>
+  <input class="input" id="vars-{{ b.uid }}" name="vars-{{ b.uid }}" value="{{ b.variables }}" placeholder="name=value&amp;name=other, empty keeps the dashboard's own">
+  {% if !b.panels.is_empty() %}
+  <fieldset>
+    <legend>Tables of {{ b.title }} in the PDF</legend>
+    <input type="hidden" name="tables-{{ b.uid }}" value="{% for p in b.panels %}{% if !loop.first %},{% endif %}{{ p.0 }}{% endfor %}">
+    {% for (id, title, shown) in b.panels %}
+    <label class="check"><input type="checkbox" name="table-{{ b.uid }}" value="{{ id }}" {% if *shown %}checked{% endif %}> {{ title }}</label>
+    {% endfor %}
+  </fieldset>
+  {% endif %}
+  {% endif %}
+  {% endfor %}
+</fieldset>
+<label for="from">Data from, such as now-24h, empty for the range of each dashboard</label>
+<input class="input" id="from" name="from" value="{{ f.from }}" placeholder="now-24h">
+<label for="to">Data to, empty for now</label>
+<input class="input" id="to" name="to" value="{{ f.to }}" placeholder="now">
+<label for="recipients">Send to</label>
+<textarea class="textarea" id="recipients" name="recipients" rows="2" placeholder="Mail addresses, separated by commas">{{ f.recipients }}</textarea>
+<label for="replyTo">Replies go to</label>
+<input class="input" id="replyTo" name="replyTo" value="{{ f.reply_to }}">
+<label for="subject">Subject</label>
+<input class="input" id="subject" name="subject" value="{{ f.subject }}" placeholder="The name of the report">
+<label for="message">Message</label>
+<textarea class="textarea" id="message" name="message" rows="3">{{ f.message }}</textarea>
+<fieldset>
+  <legend>Attach</legend>
+  <label class="check"><input type="checkbox" name="format" value="pdf" {% if f.pdf %}checked{% endif %}> PDF</label>
+  <label class="check"><input type="checkbox" name="format" value="csv" {% if f.csv %}checked{% endif %}> CSV</label>
+  <label class="check"><input type="checkbox" name="format" value="image" {% if f.image %}checked{% endif %}> A picture of each dashboard, PNG</label>
+  <label class="check"><input type="checkbox" name="link" {% if f.link %}checked{% endif %}> A link to each dashboard</label>
+</fieldset>
+<label for="orientation">PDF page</label>
+<select class="select" id="orientation" name="orientation">
+  <option value="portrait">Upright</option>
+  <option value="landscape" {% if f.landscape %}selected{% endif %}>Wide</option>
+</select>
+<label for="layout">Panels in the PDF</label>
+<select class="select" id="layout" name="layout">
+  <option value="grid">Placed as on the dashboard</option>
+  <option value="simple" {% if f.simple %}selected{% endif %}>One below the other, full width</option>
+</select>
+<label class="check"><input type="checkbox" name="combine" {% if f.combine %}checked{% endif %}> All dashboards in one PDF</label>
+<label class="check"><input type="checkbox" name="variables" {% if f.variables %}checked{% endif %}> Print the variable values in the PDF</label>
+<label for="csvEncoding">CSV text encoding</label>
+<select class="select" id="csvEncoding" name="csvEncoding">
+  <option value="utf-8">UTF-8</option>
+  <option value="utf-16le" {% if f.utf16 %}selected{% endif %}>UTF-16, for spreadsheets that misread UTF-8</option>
+</select>
+<label for="frequency">Send by itself</label>
+<select class="select" id="frequency" name="frequency">
+  {% for (value, label) in frequencies %}<option value="{{ value }}" {% if f.frequency == *value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+</select>
+<label for="amount">For "Every so often": how many</label>
+<input class="input" id="amount" name="amount" type="number" min="1" max="1000" value="{{ f.amount }}">
+<label for="unit">For "Every so often": unit</label>
+<select class="select" id="unit" name="unit">
+  {% for u in units %}<option {% if f.unit == *u %}selected{% endif %}>{{ u }}</option>{% endfor %}
+</select>
+<label for="start">First send</label>
+<input class="input" id="start" name="start" type="datetime-local" value="{{ f.start }}">
+<label for="end">Stop after</label>
+<input class="input" id="end" name="end" type="datetime-local" value="{{ f.end }}">
+<label for="time_zone">Time zone of these times</label>
+<input class="input" id="time_zone" name="time_zone" value="{{ f.time_zone }}" placeholder="UTC, or for example Asia/Jakarta">
+<label class="check"><input type="checkbox" name="workdays" {% if f.workdays %}checked{% endif %}> Skip Saturdays and Sundays</label>
+<label class="check"><input type="checkbox" name="last_day" {% if f.last_day %}checked{% endif %}> A monthly report goes out on the last day of the month</label>
+<label class="check"><input type="checkbox" name="paused" {% if f.paused %}checked{% endif %}> Paused</label>

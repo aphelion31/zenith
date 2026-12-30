@@ -1,0 +1,27 @@
+diff --git a/package.json b/package.json
+index e2b3fb33..64467976 100644
+--- a/package.json
++++ b/package.json
+@@ -381,7 +381,7 @@
+     "react-moveable": "0.56.0",
+     "react-redux": "9.3.1",
+     "react-resizable": "4.0.2",
+-    "react-router": "5.3.4",
++    "react-router": "8.5.5",
+     "react-router-dom": "5.3.4",
+     "react-router-dom-v5-compat": "^6.26.1",
+     "react-select": "5.10.2",
+diff --git a/scripts/rspack/rspack.common.ts b/scripts/rspack/rspack.common.ts
+index f660d826..298a5010 100644
+--- a/scripts/rspack/rspack.common.ts
++++ b/scripts/rspack/rspack.common.ts
+@@ -120,6 +120,9 @@ export default (env: Env = {}, { hmr = false }: CommonOptions = {}): Configurati
+         // some of data source plugins use global Prism object to add the language definition
+         // we want to have same Prism object in core and in grafana/ui
+         prismjs: require.resolve('prismjs'),
++        // Changed by Zenith: one router, react-router 8, behind both of the old names.
++        'react-router-dom$': path.resolve(grafanaRoot, 'public/app/zenith/router.tsx'),
++        'react-router-dom-v5-compat$': path.resolve(grafanaRoot, 'public/app/zenith/router.tsx'),
+         // due to our bundler configuration not understanding package.json `exports`
+         // correctly we must alias this package to the correct file
+         // the alternative to this alias is to copy-paste the file into our

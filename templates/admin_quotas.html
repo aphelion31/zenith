@@ -1,0 +1,15 @@
+<h2>Limits</h2>
+<p class="muted">-1 means no limit.</p>
+<ul class="boards">
+  {% for q in quotas %}
+  <li class="wrap">
+    <div><strong>{{ q.target }}</strong><p class="muted">Used: {{ q.used }}</p></div>
+    <form class="row" method="post">
+      <input type="hidden" name="target" value="{{ q.target }}">
+      <label class="sr-only" for="limit-{{ q.target }}">Limit of {{ q.target }}</label>
+      <input class="input limit" id="limit-{{ q.target }}" name="limit" type="number" min="-1" value="{{ q.limit }}" required>
+      <button class="btn" data-variant="outline" type="submit" name="action" value="quota">Set<span class="sr-only"> {{ q.target }}</span></button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>

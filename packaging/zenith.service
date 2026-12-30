@@ -1,0 +1,18 @@
+[Unit]
+Description=Zenith monitoring and dashboard server
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+EnvironmentFile=/etc/zenith/zenith.env
+ExecStart=/usr/bin/zenith
+DynamicUser=yes
+StateDirectory=zenith
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }} | Zenith{% endblock %}
+{% block content %}
+<div class="heading">
+  <h1{% if heading != "Dashboards" %} translate="no"{% endif %}>{{ heading }}</h1>
+  {% if can_edit %}
+  <span class="actions">
+    {% if folder.is_empty() %}<a class="btn" data-variant="outline" href="{{ shell.base.url("/dashboard/folder/new") }}">New folder</a>
+    {% else %}<a class="btn" data-variant="outline" href="{{ shell.base.url("/dashboard/folder/") }}{{ folder }}">Manage folder</a>{% endif %}
+    <a class="btn" href="{{ shell.base.url("/dashboard/new") }}">New dashboard</a>
+  </span>
+  {% endif %}
+</div>
+<nav class="row" aria-label="More about dashboards">
+  <a class="link" href="{{ shell.base.url("/playlists") }}">Playlists</a>
+  <a class="link" href="{{ shell.base.url("/library-panels") }}">Library panels</a>
+  <a class="link" href="{{ shell.base.url("/dashboard/snapshots") }}">Snapshots</a>
+  <a class="link" href="{{ shell.base.url("/dashboards/shared") }}">Shared</a>
+  <a class="link" href="{{ shell.base.url("/scopes") }}">Scopes</a>
+  <a class="link" href="{{ shell.base.url("/dashboards/check") }}">Check</a>
+  {% if can_edit %}<a class="link" href="{{ shell.base.url("/dashboard/import") }}">Import</a>
+  <a class="link" href="{{ shell.base.url("/dashboard/recently-deleted") }}">Recently deleted</a>{% endif %}
+</nav>
+{% if can_edit %}<p><a class="link" href="{{ shell.base.url("/datasource-usage") }}">Data source use</a></p>{% endif %}
+<form class="filter" method="get" role="search">
+  <label for="query">Find by title or panel</label>
+  <input class="input" id="query" name="query" type="search" value="{{ query }}">
+  {% for (key, value) in shell.carry %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+  {% if !tag.is_empty() %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
+  <button class="btn" data-variant="outline" type="submit">Find</button>
+</form>
+{% if !folder.is_empty() %}<p>{% if folder_starred %}<button class="btn" data-variant="secondary" type="button" hx-delete="{{ shell.base.url("/api/stars/folder/") }}{{ folder }}" hx-swap="none" data-reload>Starred<span class="sr-only">, remove star from this folder</span></button>
+{% else %}<button class="btn" data-variant="ghost" type="button" hx-put="{{ shell.base.url("/api/stars/folder/") }}{{ folder }}" hx-swap="none" data-reload>Star<span class="sr-only"> this folder</span></button>{% endif %}
+<a class="link" href="{{ shell.base.url("/dashboards/variables") }}?folder={{ folder }}">Shared variables of this folder</a>
+<a class="link" href="{{ shell.base.url("/alerting") }}?folder={{ folder }}">Alert rules of this folder</a>
+<a class="link" href="{{ shell.base.url("/library-panels") }}?folder={{ folder }}">Library panels of this folder</a></p>{% endif %}
+{% if !tag.is_empty() %}<p>Tagged <strong translate="no">{{ tag }}</strong>. <a class="link" href="{{ shell.base.url("/dashboards") }}{{ shell.carried("?") }}">Show all</a></p>{% endif %}
+{% if !shared.boards.is_empty() %}
+<h2>Shared with me</h2>
+<ul class="folders">
+  {% for (title, url) in shared.boards %}<li><a class="link" href="{{ shell.base.url("") }}{{ url }}" translate="no">{{ title }}</a></li>{% endfor %}
+</ul>
+{% endif %}
+{% if !shared.folders.is_empty() %}
+<h2>Folders of my teams</h2>
+<ul class="folders">
+  {% for (title, url) in shared.folders %}<li><a class="link" href="{{ shell.base.url("") }}{{ url }}" translate="no">{{ title }}</a></li>{% endfor %}
+</ul>
+{% endif %}
+{% if !folders.is_empty() %}
+<h2>Folders</h2>
+<ul class="folders">
+  {% for f in folders %}<li>{% if can_edit %}<input type="checkbox" form="bulk" name="folder" value="{{ f.uid }}/{{ f.title }}" aria-label="Choose {{ f.title }}"> {% endif %}<a class="link" href="{{ shell.base.url("") }}{{ f.url }}" translate="no">{{ f.title }}</a></li>{% endfor %}
+</ul>
+{% endif %}
+{% if !recent.is_empty() %}
+<h2>Recently viewed</h2>
+<ul class="folders">
+  {% for r in recent %}<li><a class="link" href="{{ shell.base.url("") }}{{ r.url }}" translate="no">{{ r.title }}</a></li>{% endfor %}
+</ul>
+<h2>All dashboards</h2>
+{% endif %}
+{% if boards.is_empty() %}
+<div class="nodata">
+  {% if !query.is_empty() || !tag.is_empty() %}<p>No dashboard matches.</p>
+  {% else %}<p>No dashboards here yet.{% if !can_edit %} An editor of this org can add one.{% endif %}</p>{% endif %}
+</div>
+{% else %}
+<ul class="boards">
+  {% for b in boards %}
+  <li>
+    {% if can_edit %}<input type="checkbox" form="bulk" name="board" value="{{ b.uid }}/{{ b.title }}" aria-label="Choose {{ b.title }}">{% endif %}
+    <div>
+      <a class="board" href="{{ shell.base.url("") }}{{ b.url }}" translate="no">{{ b.title }}</a>
+      <p class="muted">
+        {% if !b.folder.is_empty() %}In <a class="link" href="{{ shell.base.url("") }}{{ b.folder_url }}" translate="no">{{ b.folder }}</a>{% endif %}
+        {% for t in b.tags %}<a class="tag" href="{{ shell.base.url("/dashboards") }}?tag={{ t|urlencode_strict }}{{ shell.carried("&") }}" translate="no">{{ t }}</a>{% endfor %}
+      </p>
+      {% if !b.panels.is_empty() %}<p class="muted">With the panel{% if b.panels.len() > 1 %}s{% endif %} {{ b.panels|join(", ") }}</p>{% endif %}
+    </div>
+    {% if b.starred %}
+    <button class="btn" data-variant="secondary" type="button" hx-delete="{{ shell.base.url("/api/user/stars/dashboard/uid/") }}{{ b.uid }}" hx-swap="none" data-reload>Starred<span class="sr-only">, remove star from {{ b.title }}</span></button>
+    {% else %}
+    <button class="btn" data-variant="ghost" type="button" hx-post="{{ shell.base.url("/api/user/stars/dashboard/uid/") }}{{ b.uid }}" hx-swap="none" data-reload>Star<span class="sr-only" translate="no"> {{ b.title }}</span></button>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% if cut %}<p class="muted">Only the first 200 are listed. Find by title to narrow them down.</p>{% endif %}
+{% endif %}
+{% if can_edit && (!boards.is_empty() || !folders.is_empty()) %}
+<form class="filter" id="bulk" method="post" action="{{ shell.base.url("/dashboards/bulk") }}">
+  <label for="to">Move the ticked ones to</label>
+  <select class="select" id="to" name="to"><option value="">Top level</option>{% for c in places %}{% if c.editable %}<option value="{{ c.uid }}" translate="no">{{ c.path }}</option>{% endif %}{% endfor %}</select>
+  <button class="btn" data-variant="outline" type="submit" name="action" value="move">Move</button>
+  <label class="check"><input type="checkbox" name="confirm" value="yes"> Confirm deleting the ticked ones</label>
+  <button class="btn" data-variant="destructive" type="submit" name="action" value="delete">Delete</button>
+</form>
+{% endif %}
+{% endblock %}

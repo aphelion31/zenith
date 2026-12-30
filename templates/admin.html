@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Admin | Zenith{% endblock %}
+{% block content %}
+<h1>Admin</h1>
+{% if let Some(user) = shell.user %}<h2 translate="no">{{ user.org_name }}</h2>{% endif %}
+<ul class="boards">
+  <li><div><a class="board" href="{{ shell.base.url("/admin/users") }}">People</a><p class="muted">Who can open this org, and their roles.</p></div></li>
+  <li><div><a class="board" href="{{ shell.base.url("/admin/teams") }}">Teams</a><p class="muted">Groups of people that share access.</p></div></li>
+  <li><div><a class="board" href="{{ shell.base.url("/admin/service-accounts") }}">Service accounts</a><p class="muted">Tokens for scripts and other programs.</p></div></li>
+  <li><div><a class="board" href="{{ shell.base.url("/files") }}">Files</a><p class="muted">Pictures and other files that panels can show.</p></div></li>
+  <li><div><a class="board" href="{{ shell.base.url("/admin/org") }}">Org settings</a><p class="muted">Name, address and what people see by default.</p></div></li>
+  <li><div><a class="board" href="{{ shell.base.url("/admin/roles") }}">Custom roles</a><p class="muted">Extra permissions for chosen people and teams.</p></div></li>
+  <li><div><a class="board" href="{{ shell.base.url("/admin/banner") }}">Banner</a><p class="muted">A message above every page of this org.</p></div></li>
+  <li><div><a class="board" href="{{ shell.base.url("/reports") }}">Reports</a><p class="muted">Dashboard data sent by mail, on a schedule.</p></div></li>
+  <li><div><a class="board" href="{{ shell.base.url("/admin/git-sync") }}">Repositories</a><p class="muted">Dashboards read from Git on a schedule.</p></div></li>
+  <li><div><a class="board" href="{{ shell.base.url("/admin/advisor") }}">Advisor</a><p class="muted">Finds what is broken or forgotten in this org.</p></div></li>
+  <li><div><a class="board" href="{{ shell.base.url("/admin/custom") }}">Custom APIs</a><p class="muted">Kinds of objects this org declares for itself.</p></div></li>
+  <li><div><a class="board" href="{{ shell.base.url("/admin/secrets") }}">Secrets</a><p class="muted">Secure values and the Vault they may live in.</p></div></li>
+</ul>
+{% if server %}
+<h2>This server</h2>
+<ul class="boards">
+  <li><div><a class="board" href="{{ shell.base.url("/admin/server/accounts") }}">Accounts</a><p class="muted">Everyone who can sign in, their orgs and limits.</p></div></li>
+  <li><div><a class="board" href="{{ shell.base.url("/admin/server/orgs") }}">Orgs</a><p class="muted">Create, rename, fill and delete orgs.</p></div></li>
+  <li><div><a class="board" href="{{ shell.base.url("/admin/server/stats") }}">Statistics</a><p class="muted">How much is stored and who was here.</p></div></li>
+  <li><div><a class="board" href="{{ shell.base.url("/admin/server/settings") }}">Settings</a><p class="muted">What the environment set at start.</p></div></li>
+  <li><div><a class="board" href="{{ shell.base.url("/admin/server/support-bundle") }}">Support bundle</a><p class="muted">A file with the version, statistics and settings, to attach to a fault report. No passwords or tokens.</p></div></li>
+</ul>
+{% endif %}
+{% endblock %}

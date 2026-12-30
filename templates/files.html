@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Files | Zenith{% endblock %}
+{% block content %}
+<h1>Files</h1>
+<p class="muted">Pictures and other files of this org. A panel takes a picture by its address, such as /files/ and its id.</p>
+{% if can_write %}
+<form class="row" method="post" enctype="multipart/form-data" action="{{ shell.base.url("/files") }}">
+  <label for="file">File, at most 1 MiB</label>
+  <input class="input" id="file" name="file" type="file" required>
+  <button class="btn" type="submit">Upload</button>
+</form>
+{% endif %}
+{% if files.is_empty() %}
+<div class="nodata"><p>No files yet.</p></div>
+{% else %}
+<ul class="boards">
+  {% for f in files %}
+  <li>
+    <div>
+      <a class="board" href="{{ shell.base.url("/files/") }}{{ f.uid }}">{{ f.name }}</a>
+      <p class="muted"><span>{{ f.kind }}</span><span>{{ f.size }} bytes</span><span><code>/files/{{ f.uid }}</code></span></p>
+    </div>
+    {% if can_write %}<form method="post" action="{{ shell.base.url("/files/") }}{{ f.uid }}/delete"><button class="btn" data-variant="ghost" type="submit">Delete<span class="sr-only"> {{ f.name }}</span></button></form>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

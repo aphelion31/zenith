@@ -1,0 +1,21 @@
+<div class="trace-head">
+  <p><strong translate="no">{{ name }}</strong> <span class="muted">Started {{ started }}, took {{ total }} ms, {{ spans }} spans</span></p>
+  <ul class="listing" translate="no">{% for (style, service, count) in services %}<li><span class="s{{ style }}">●</span> {{ service }} ({{ count }})</li>{% endfor %}</ul>
+  <svg class="track-bar overview" viewBox="0 0 100 {{ height }}" preserveAspectRatio="none" role="img" aria-label="Overview of the trace">
+    {% if let Some((x, width)) = window %}<rect class="chosen" x="{{ x }}" y="0" width="{{ width }}" height="{{ height }}" />{% endif %}
+    {% for b in bars %}<rect class="bar s{{ b.style }}" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.width }}" height="1" />{% endfor %}
+  </svg>
+  <form class="row wrap" method="get">
+    {% for (name, value) in hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+    <label>Service <input name="span_service{{ pane }}" value="{{ self.said("span_service") }}" list="{{ id }}-services"></label>
+    <datalist id="{{ id }}-services">{% for (_, service, _) in services %}<option value="{{ service }}"></option>{% endfor %}</datalist>
+    <label>Span name <input name="span_name{{ pane }}" value="{{ self.said("span_name") }}"></label>
+    <label>Text <input name="span_text{{ pane }}" value="{{ self.said("span_text") }}"></label>
+    <label>From, ms <input name="span_from{{ pane }}" value="{{ self.said("span_from") }}" type="number" step="any" min="0" max="{{ length }}"></label>
+    <label>To, ms <input name="span_to{{ pane }}" value="{{ self.said("span_to") }}" type="number" step="any" min="0"></label>
+    <label><input type="checkbox" name="span_only{{ pane }}" value="1"{% if self.said("span_only") == "1" %} checked{% endif %}> Only matches</label>
+    <button class="btn" data-variant="secondary" type="submit">Filter spans</button>
+  </form>
+  <details><summary>Node graph of the trace</summary>{{ graph|safe }}</details>
+  <details><summary>Service graph</summary>{{ map|safe }}</details>
+</div>

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Scopes | Zenith{% endblock %}
+{% block content %}
+<h1>Scopes</h1>
+<p>A scope names a part of what you watch, such as a region or a service. Choose one on a dashboard or in Explore, and every Prometheus and Loki query keeps to it.</p>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if scopes.len() > 9 || !find.is_empty() %}
+<form class="filter" method="get" role="search">
+  <label for="find">Find</label>
+  <input class="input" id="find" name="find" type="search" value="{{ find }}">
+  <button class="btn" data-variant="outline" type="submit">Find</button>
+</form>
+{% endif %}
+{% if scopes.is_empty() %}
+<div class="nodata"><p>{% if find.is_empty() %}No scopes yet.{% if !can_edit %} An editor of this org can add one.{% endif %}{% else %}No scope matches.{% endif %}</p></div>
+{% else %}
+<ul class="boards">
+  {% for s in scopes %}<li><div><a class="board" href="{{ shell.base.url("/scopes/") }}{{ s.uid }}">{{ s.name() }}</a>{% if s.is_default %} <span class="badge">Default</span>{% endif %}<p class="muted mono">{{ s.filters|join(", ") }}</p></div></li>{% endfor %}
+</ul>
+{% endif %}
+{% if can_edit %}
+<details class="custom"{% if !error.is_empty() %} open{% endif %}>
+  <summary>New scope</summary>
+  <form class="stack" method="post" action="{{ shell.base.url("/scopes") }}">
+    {% include "scope_fields.html" %}
+    <div class="actions"><button class="btn" type="submit">Create scope</button></div>
+  </form>
+</details>
+{% endif %}
+{% endblock %}

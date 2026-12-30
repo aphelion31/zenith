@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}File of a repository | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/admin/git-sync/") }}{{ id }}">Back to the repository</a></p>
+<h1 class="mono" translate="no">{{ path }}</h1>
+<p class="board-links"><a class="link" href="{{ shell.base.url("/admin/git-sync/") }}{{ id }}/preview?path={{ address }}">Preview</a> <a class="link" href="{{ shell.base.url("/admin/git-sync/") }}{{ id }}/history?path={{ address }}">History</a></p>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+{% if writable %}
+<form class="stack wide" method="post">
+  <label for="content">Content</label>
+  <textarea class="textarea mono" id="content" name="content" rows="24" spellcheck="false" required>{{ content }}</textarea>
+  <label for="message">Commit message</label>
+  <input class="input" id="message" name="message" maxlength="200">
+  <p class="muted">Writes into the repository. The dashboard changes at the next read.</p>
+  <div class="actions"><button class="btn" type="submit">Save file</button></div>
+</form>
+{% else %}
+<p class="note">An archive address can only be read.</p>
+<pre class="scroll" tabindex="0"><code translate="no">{{ content }}</code></pre>
+{% endif %}
+{% endblock %}

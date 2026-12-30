@@ -1,0 +1,23 @@
+<details class="group-box" open>
+  <summary>Options of this kind</summary>
+  <div class="stack">
+  <input type="hidden" name="o-kind" value="{{ kind }}">
+  {% for f in fields %}
+  {% if f.control == "flag" %}
+  <label class="check"><input type="checkbox" name="{{ f.name }}"{% if f.checked %} checked{% endif %}> {{ f.label }}</label>
+  {% elif f.control == "choice" %}
+  <label for="{{ f.name }}">{{ f.label }}</label>
+  <select class="select" id="{{ f.name }}" name="{{ f.name }}">
+    {% for (value, label) in f.choices %}<option value="{{ value }}"{% if *value == f.value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  {% elif f.control == "json" %}
+  <label for="{{ f.name }}">{{ f.label }}</label>
+  <textarea class="textarea mono" id="{{ f.name }}" name="{{ f.name }}" rows="8" maxlength="20000" spellcheck="false">{{ f.value }}</textarea>
+  {% else %}
+  <label for="{{ f.name }}">{{ f.label }}</label>
+  <input class="input" type="{{ f.control }}" id="{{ f.name }}" name="{{ f.name }}" value="{{ f.value }}" maxlength="500">
+  {% if f.name.ends_with(".config.style.symbol.fixed") %}<!--picker:{{ f.name }}-->{% endif %}
+  {% endif %}
+  {% endfor %}
+</div>
+</details>

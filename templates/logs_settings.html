@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Logs settings | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/explore/logs") }}">Logs</a></p>
+<h1>Logs settings</h1>
+{% if !error.is_empty() %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+<h2>For you</h2>
+<form class="stack" method="post">
+  <label for="fields">Labels shown as columns</label>
+  <input class="input mono" id="fields" name="fields" value="{{ look.default_fields|join(", ") }}" placeholder="level, trace_id">
+  <label class="check"><input type="checkbox" name="wrap"{% if look.wrap_log_message %} checked{% endif %}> Wrap long lines</label>
+  <label class="check"><input type="checkbox" name="prettify"{% if look.prettify_json %} checked{% endif %}> Lay out JSON lines</label>
+  <div class="actions"><button class="btn" type="submit">Save for me</button></div>
+</form>
+{% if is_admin %}
+<h2>For this org</h2>
+<form class="stack" method="post">
+  <input type="hidden" name="of" value="org">
+  <label for="labels">Labels to start with, one per line, and the values to list first</label>
+  <textarea class="textarea mono" id="labels" name="labels" rows="3" spellcheck="false" placeholder="service_name: api, web">{{ self.labels() }}</textarea>
+  <label for="columns">Columns for lines with these labels, one set per line</label>
+  <textarea class="textarea mono" id="columns" name="columns" rows="3" spellcheck="false" placeholder="service_name=api: level, trace_id">{{ self.columns() }}</textarea>
+  <label for="org-fields">Columns for all other lines</label>
+  <input class="input mono" id="org-fields" name="fields" value="{{ defaults.look.default_fields|join(", ") }}">
+  <label class="check"><input type="checkbox" name="wrap"{% if defaults.look.wrap_log_message %} checked{% endif %}> Wrap long lines</label>
+  <label class="check"><input type="checkbox" name="prettify"{% if defaults.look.prettify_json %} checked{% endif %}> Lay out JSON lines</label>
+  <div class="actions"><button class="btn" type="submit">Save for everyone</button></div>
+</form>
+{% endif %}
+{% endblock %}

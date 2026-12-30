@@ -1,0 +1,152 @@
+{
+ "uid": "variables",
+ "title": "variables",
+ "schemaVersion": 39,
+ "time": {
+  "from": "now-6h",
+  "to": "now"
+ },
+ "templating": {
+  "list": [
+   {
+    "name": "env",
+    "type": "custom",
+    "query": "prod,dev",
+    "current": {
+     "text": "prod",
+     "value": "prod"
+    },
+    "options": [
+     {
+      "text": "prod",
+      "value": "prod",
+      "selected": true
+     },
+     {
+      "text": "dev",
+      "value": "dev"
+     }
+    ]
+   },
+   {
+    "name": "nodes",
+    "type": "custom",
+    "query": "n1,n2,n3",
+    "multi": true,
+    "current": {
+     "text": [
+      "n1",
+      "n3"
+     ],
+     "value": [
+      "n1",
+      "n3"
+     ]
+    }
+   },
+   {
+    "name": "src",
+    "type": "datasource",
+    "query": "testdata",
+    "current": {
+     "text": "Test data",
+     "value": "test"
+    }
+   },
+   {
+    "name": "site",
+    "type": "constant",
+    "query": "jkt"
+   },
+   {
+    "name": "limit",
+    "type": "textbox",
+    "query": "75",
+    "current": {
+     "text": "75",
+     "value": "75"
+    }
+   }
+  ]
+ },
+ "panels": [
+  {
+   "id": 1,
+   "type": "stat",
+   "title": "Load of $env at ${site}",
+   "gridPos": {
+    "x": 0,
+    "y": 8,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "$limit",
+     "alias": "$env-[[site]]"
+    }
+   ],
+   "datasource": {
+    "type": "testdata",
+    "uid": "${src}"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "displayName": "${env} node",
+     "links": [
+      {
+       "title": "Open ${__field.displayName}",
+       "url": "/x?env=$env&v=${__value.raw}&${nodes:queryparam}"
+      }
+     ]
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 2,
+   "type": "timeseries",
+   "title": "Per node $nodes",
+   "gridPos": {
+    "x": 0,
+    "y": 16,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "1,2",
+     "alias": "${nodes:pipe}"
+    }
+   ],
+   "datasource": "$src",
+   "description": "Nodes ${nodes:csv}",
+   "links": [
+    {
+     "title": "Runbook $env",
+     "url": "/run/$env"
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "type": "text",
+   "title": "Note",
+   "gridPos": {
+    "x": 0,
+    "y": 24,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [],
+   "options": {
+    "mode": "markdown",
+    "content": "Env **$env**, site ${site}, nodes ${nodes}"
+   }
+  }
+ ]
+}

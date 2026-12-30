@@ -1,0 +1,81 @@
+# Purpose: Zenith, a self-hosted monitoring and dashboard server in Rust, embedded in Orbit.
+# Caller: Cargo, CI, Dockerfile.
+# Dependencies: axum + tokio (server), tracing (logs).
+# Main functions: bin `zenith`.
+# Side effects: None.
+[package]
+name = "zenith"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+repository = "https://github.com/aphelion31/zenith"
+
+[dependencies]
+resvg = { version = "0.51", default-features = false, features = ["fontdb", "raster-images", "text"] }
+dejavu = "2.37"
+age = "0.11"
+aes-gcm = "0.10"
+anyhow = "1"
+askama = "0.14"
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
+axum = { version = "0.8", features = ["macros", "multipart", "ws"] }
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["alloc", "clock", "serde"] }
+chrono-tz = "0.10"
+csv = "1"
+rand = "0.8"
+flate2 = "1"
+harfrust = "0.16"
+p12-keystore = "0.2"
+pgp = { version = "0.16", default-features = false }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+futures-util = { version = "0.3", default-features = false, features = ["alloc", "sink"] }
+getrandom = "0.3"
+hex = "0.4"
+hmac = "0.12"
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls-tls"] }
+log = "0.4"
+libsqlite3-sys = "0.30"
+regex = "1"
+http-body-util = "0.1"
+reqwest = { version = "0.12", default-features = false, features = ["http2", "json", "rustls-tls", "socks"] }
+ring = "0.17"
+rust_decimal = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+serde_yaml_ng = "0.10"
+sha1 = "0.10"
+sha2 = "0.10"
+sqlx = { version = "0.8", default-features = false, features = ["chrono", "json", "macros", "migrate", "mysql", "postgres", "rust_decimal", "runtime-tokio", "sqlite", "tls-rustls-ring"] }
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "time", "io-util", "fs"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["json"] }
+webpki-roots = "1"
+roxmltree = "0.21"
+ammonia = "4.2.7"
+tokio-socks = "0.5"
+unicode-bidi = "0.3"
+skrifa = "0.50"
+zune-jpeg = "0.5"
+fancy-regex = { version = "0.14", default-features = false, features = ["std", "unicode", "perf"] }
+
+[dev-dependencies]
+# A paused clock, to measure waits exactly.
+tokio = { version = "1", features = ["test-util"] }
+axum = { version = "0.8", features = ["http2"] }
+rsa = "0.9"
+futures-util = { version = "0.3", default-features = false, features = ["sink"] }
+tokio-tungstenite = "0.29"
+tower = { version = "0.5", features = ["util"] }
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }
+
+# Tests make an RSA key, which is very slow without optimisation.
+[profile.dev.package.num-bigint-dig]
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

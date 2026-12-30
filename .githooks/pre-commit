@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Purpose: Reject commits on invalid branch names, directly on develop or master, and staged Rust files that rustfmt would change.
+# Caller: git, after `git config core.hooksPath .githooks`.
+# Dependencies: scripts/check-branch.sh, git, rustfmt (skipped when not installed).
+# Main functions: Hook entry point.
+# Side effects: None.
+set -euo pipefail
+scripts/check-branch.sh
+branch=$(git rev-parse --abbrev-ref HEAD)
+if [[ "$branch" == "develop" || "$branch" == "master" ]] && [[ -z "${GIT_MERGE_HEAD:-}" ]] && [[ ! -f "$(git rev-parse --git-dir)/MERGE_HEAD" ]]; then
+  echo "✖ Do not commit on '$branch'. Cut a branch: scripts/new-branch.sh <type>-<description>" >&2
+  exit 1
+fi
+
+# rustfmt on staged Rust sources only.
+if command -v rustfmt >/dev/null 2>&1; then
+  files=()
+  while IFS= read -r file; do
+    [[ -n "$file" ]] && files+=("$file")
+  done < <(git diff --cached --name-only --diff-filter=ACM -- '*.rs')
+  if (( ${#files[@]} > 0 )); then
+    if ! rustfmt --edition 2024 --check "${files[@]}" >/dev/null; then
+      echo "✖ rustfmt would change staged files. Fix with: cargo fmt" >&2
+      exit 1
+    fi
+  fi
+fi

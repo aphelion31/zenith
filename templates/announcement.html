@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Banner | Zenith{% endblock %}
+{% block content %}
+<h1>Banner</h1>
+<p>Everyone in this org sees it above each page. Leave it empty to show none.</p>
+<form class="stack" method="post">
+  <label for="message">Message, Markdown</label>
+  <textarea class="textarea" id="message" name="message" rows="4" maxlength="2000">{{ message }}</textarea>
+  <label class="check"><input type="checkbox" name="dismissible"{% if dismissible %} checked{% endif %}> People can close it until it changes</label>
+  <div class="actions"><button class="btn" type="submit">Save</button></div>
+</form>
+{% endblock %}

@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Purpose: Block direct pushes to develop and master and pushes of invalid branch names.
+# Caller: git, after `git config core.hooksPath .githooks`.
+# Dependencies: scripts/check-branch.sh.
+# Main functions: Hook entry point.
+# Side effects: None.
+set -euo pipefail
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  case "$remote_ref" in
+    refs/heads/develop|refs/heads/master)
+      echo "✖ Direct push to '${remote_ref#refs/heads/}' is not allowed. Open a PR from a ZTH-NNN/* branch." >&2
+      exit 1
+      ;;
+    refs/heads/*)
+      scripts/check-branch.sh "${remote_ref#refs/heads/}"
+      ;;
+  esac
+done

@@ -1,0 +1,120 @@
+# Purpose: CI for Zenith: format, clippy with warnings denied, tests, and a Docker build.
+# Caller: GitHub Actions on push and pull_request to master and develop.
+# Dependencies: Rust stable toolchain, Swatinem/rust-cache, Docker Buildx.
+# Main functions: Format, lint, test, build the image and keep it as an artifact for scripts/deploy-vps.sh and scripts/preview.sh.
+# Side effects: None on the repository; uses the GitHub Actions cache and artifact storage (3 days).
+
+name: ci
+
+on:
+  push:
+    # ZTH-<n>/ci-stack-<pr> tests a PR that waits for others: GitHub starts no run while it conflicts.
+    branches: [master, develop, "ZTH-*/ci-stack-*"]
+  pull_request:
+    branches: [master, develop]
+  # Tests a branch and builds its image, for preview.sh.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer commit makes the run of the older one pointless. On develop the running one finishes, so
+# that a row of merges still leaves an image to deploy.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_name != 'develop' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: zenith
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: zenith
+          MYSQL_DATABASE: zenith
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -pzenith"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://postgres:zenith@127.0.0.1:5432/postgres
+      ZENITH_TEST_MYSQL_URL: mysql://root:zenith@127.0.0.1:3306/zenith
+      ZENITH_TEST_REDIS: 127.0.0.1:6379
+      ZENITH_TEST_NATS: 127.0.0.1:4222
+      ZENITH_TEST_INFLUX3_URL: http://127.0.0.1:8181
+    steps:
+      # Not services, which cannot be given the arguments that switch on a password.
+      - name: Redis and NATS
+        run: |
+          docker run -d -p 6379:6379 redis:7-alpine redis-server --requirepass zenith
+          docker run -d -p 4222:4222 nats:2-alpine --auth zenith
+      - name: Temporary InfluxDB 3
+        run: |
+          docker run -d --name influx3 -p 127.0.0.1:8181:8181 influxdb:3-core influxdb3 serve --node-id ci --object-store memory --without-auth --disable-telemetry-upload
+          for attempt in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:8181/health >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          docker logs influx3
+          exit 1
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Every template text has Indonesian
+        run: scripts/i18n-missing.py
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+      # pg_dump must be at least as new as the server.
+      - name: PostgreSQL client
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-17
+      - name: Test
+        run: cargo test --locked
+        env:
+          ZENITH_TEST_PG_TOOLS: "1"
+
+  image:
+    # Takes a runner for several minutes, and nothing uses the image of a pull request.
+    if: github.event_name == 'workflow_dispatch' || github.ref_name == 'develop' || github.ref_name == 'master'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          build-args: COMMIT=${{ github.sha }}
+          outputs: type=docker,dest=${{ runner.temp }}/zenith.tar
+          tags: zenith:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Keep the image for deploy-vps.sh and preview.sh
+        uses: actions/upload-artifact@v4
+        with:
+          name: zenith-image
+          path: ${{ runner.temp }}/zenith.tar
+          retention-days: 3

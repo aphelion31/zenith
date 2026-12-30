@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Manage {{ title }} | Zenith{% endblock %}
+{% block named %} translate="no"{% endblock %}
+{% block content %}
+<div class="heading">
+  <h1>Manage {{ title }}</h1>
+  <a class="btn" data-variant="outline" href="{{ back }}">Back to dashboard</a>
+</div>
+{% if let Some(error) = error %}<p class="failure" role="alert">{{ error }}</p>{% endif %}
+<p>
+  <button class="btn" data-variant="secondary" type="button" hx-post="{{ shell.base.url("/api/user/stars/dashboard/uid/") }}{{ uid }}" hx-swap="none" data-reload>Add to starred</button>
+  <button class="btn" data-variant="ghost" type="button" hx-delete="{{ shell.base.url("/api/user/stars/dashboard/uid/") }}{{ uid }}" hx-swap="none" data-reload>Remove from starred</button>
+</p>
+<form class="stack" method="post" action="{{ action }}">
+  <input type="hidden" name="action" value="tags">
+  <input type="hidden" name="version" value="{{ version }}">
+  <label for="tags">Tags, separated by commas</label>
+  <input class="input" id="tags" name="tags" value="{{ tags }}">
+  <button class="btn" data-variant="outline" type="submit">Save tags</button>
+</form>
+<form class="stack" method="post" action="{{ action }}">
+  <input type="hidden" name="action" value="move">
+  <input type="hidden" name="version" value="{{ version }}">
+  <label for="folder">Folder</label>
+  <select class="select" id="folder" name="folder">
+    <option value="">No folder</option>
+    {% let chosen = folder.as_str() %}{% include "folder_options.html" %}
+  </select>
+  <button class="btn" data-variant="outline" type="submit">Move dashboard</button>
+</form>
+<form class="stack" method="post" action="{{ action }}">
+  <input type="hidden" name="action" value="shorten">
+  {% if let Some(link) = short %}<p role="status">Short link: <a class="link" href="{{ link }}">{{ link }}</a></p>{% endif %}
+  <button class="btn" data-variant="outline" type="submit">Make a short link</button>
+</form>
+<form class="stack" method="post" action="{{ action }}">
+  <input type="hidden" name="action" value="annotate">
+  <label for="text">New annotation</label>
+  <input class="input" id="text" name="text" required>
+  <label for="note-tags">Its tags, separated by commas</label>
+  <input class="input" id="note-tags" name="tags">
+  <label for="time">When, in UTC. Empty is now.</label>
+  <input class="input" id="time" name="time" type="datetime-local">
+  <button class="btn" data-variant="outline" type="submit">Add annotation</button>
+</form>
+{% if !notes.is_empty() %}
+<section aria-labelledby="notes-h">
+  <h2 id="notes-h">Annotations</h2>
+  {% for (id, words) in notes %}
+  <form class="filter" method="post" action="{{ action }}">
+    <input type="hidden" name="note" value="{{ id }}">
+    <label for="note{{ id }}" class="sr-only">Annotation {{ loop.index }}</label>
+    <input class="input" id="note{{ id }}" name="text" value="{{ words }}" required>
+    <button class="btn" data-variant="outline" type="submit" name="action" value="note-save">Save</button>
+    <button class="btn" data-variant="ghost" type="submit" name="action" value="note-delete" formnovalidate>Delete<span class="sr-only"> annotation {{ loop.index }}</span></button>
+  </form>
+  {% endfor %}
+</section>
+{% endif %}
+<form class="stack" method="post" action="{{ action }}">
+  <input type="hidden" name="action" value="template">
+  <label for="template-name">Keep as a template</label>
+  <input class="input" id="template-name" name="name" value="{{ title }}" maxlength="190" required>
+  <p class="muted">Editors of this org can start new dashboards from it, with its panels and queries.</p>
+  <button class="btn" data-variant="outline" type="submit">Keep as template</button>
+</form>
+{% if let Some(a) = access %}{% include "permissions.html" %}{% endif %}
+<section aria-labelledby="delete-h">
+  <h2 id="delete-h">Delete dashboard</h2>
+  <p>It stays in <a class="link" href="{{ shell.base.url("/dashboard/recently-deleted") }}">Recently deleted</a> for 30 days.</p>
+  <form class="stack" method="post" action="{{ action }}">
+    <input type="hidden" name="action" value="delete">
+    <label class="check"><input type="checkbox" name="confirm" value="yes" required> I want to delete {{ title }}</label>
+    <button class="btn" data-variant="destructive" type="submit">Delete dashboard</button>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,84 @@
+{
+ "uid": "rows-collapsed-repeated",
+ "title": "rows-collapsed-repeated",
+ "schemaVersion": 15,
+ "time": {
+  "from": "now-6h",
+  "to": "now"
+ },
+ "templating": {
+  "list": [
+   {
+    "name": "dc",
+    "type": "custom",
+    "query": "east,west",
+    "multi": true,
+    "current": {
+     "text": [
+      "east",
+      "west"
+     ],
+     "value": [
+      "east",
+      "west"
+     ]
+    },
+    "options": [
+     {
+      "text": "east",
+      "value": "east",
+      "selected": true
+     },
+     {
+      "text": "west",
+      "value": "west",
+      "selected": true
+     }
+    ]
+   }
+  ]
+ },
+ "rows": [
+  {
+   "title": "Zone $dc",
+   "repeat": "dc",
+   "showTitle": true,
+   "height": 200,
+   "panels": [
+    {
+     "id": 1,
+     "type": "singlestat",
+     "title": "Hosts in $dc",
+     "span": 12,
+     "targets": [
+      {
+       "refId": "A",
+       "scenarioId": "csv_metric_values",
+       "stringInput": "3"
+      }
+     ],
+     "valueName": "current"
+    }
+   ]
+  },
+  {
+   "title": "Hidden away",
+   "collapse": true,
+   "panels": [
+    {
+     "id": 2,
+     "type": "graph",
+     "title": "Folded graph",
+     "span": 12,
+     "targets": [
+      {
+       "refId": "A",
+       "scenarioId": "csv_metric_values",
+       "stringInput": "1,2"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

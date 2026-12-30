@@ -1,0 +1,20 @@
+# A Secret with ZENITH_SSO_SECRET, ZENITH_DATABASE_URL and ZENITH_SECRET_KEY. PostgreSQL is not
+# part of this chart.
+existingSecret: ""
+
+image:
+  repository: zenith
+  tag: ""
+  pullPolicy: IfNotPresent
+
+replicaCount: 1
+
+# More settings, as environment variables. See docs/guide/02.CONFIGURATION.md.
+env: {}
+#  ZENITH_BASE_PATH: /tools/zenith
+
+service:
+  type: ClusterIP
+  port: 3000
+
+resources: {}

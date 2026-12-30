@@ -1,0 +1,48 @@
+<figure class="zchart{% if legend_right %} legend-right{% endif %}{% if !legend_overflow.is_empty() %} legend-{{ legend_overflow }}{% endif %}"{% if let Some(w) = legend_width %} data-legend-width="{{ w }}"{% endif %}>
+  <figcaption><h3 id="{{ id }}-h" translate="no">{{ title }}</h3></figcaption>
+  {% if pages.is_empty() %}<p class="nodata">No data for this period</p>{% else %}
+  <div class="plot-rows">
+    {% if !axis_label.is_empty() %}<p class="axis-label muted" translate="no">{{ axis_label }}</p>{% endif %}
+    {% for page in pages %}
+    {% if pages.len() > 1 %}<details{% if loop.first %} open{% endif %}><summary>Series {{ loop.index0 * pages[0].len() + 1 }} to {{ loop.index0 * pages[0].len() + page.len() }}</summary>{% endif %}
+    <ul class="tracks{{ rows_class }}"{% if let Some(w) = names_width %} data-names-width="{{ w }}"{% endif %}>
+      {% for (track, tips) in page %}
+      <li>
+        <span translate="no" class="{% if names_hidden %}sr-only{% else %}{% if let Some(first) = track.spans.first() %}{{ first.level }}{% endif %}{% endif %}">{{ track.name }}</span>
+        <svg class="track-bar" height="{{ height }}" aria-hidden="true" focusable="false">
+          {% for s in track.spans %}<rect class="state shade-{{ s.shade }} {{ s.level }}" x="{{ s.x }}" y="0" width="{{ s.width }}" height="100%"{% if !opacity.is_empty() %} opacity="{{ opacity }}"{% endif %}{% if let Some(w) = line %} stroke="currentColor" stroke-width="{{ w }}"{% endif %}>{% if !tips[loop.index0].is_empty() %}<title>{{ tips[loop.index0] }}</title>{% endif %}</rect>{% if values %}<svg x="{{ s.x }}" width="{{ s.width }}" height="100%"><text x="{% if align == "middle" %}50%{% elif align == "end" %}98%{% else %}4{% endif %}" y="50%" dy="0.35em" text-anchor="{{ align }}">{{ s.state }}</text></svg>{% endif %}{% endfor %}
+        </svg>
+      </li>
+      {% endfor %}
+    </ul>
+    {% if pages.len() > 1 %}</details>{% endif %}
+    {% endfor %}
+    {% if !notes.is_empty() %}
+    <svg class="track-notes" height="30" role="img" aria-label="Annotations">
+      {% for n in notes %}{% if let Some(width) = n.width %}<rect class="event-span" x="{{ n.x }}" y="0" width="{{ width }}" height="100%"{% if let Some(o) = n.band %} fill-opacity="{{ o }}"{% endif %}><title>{{ n.text }}</title></rect>{% endif %}<line class="event" x1="{{ n.x }}" x2="{{ n.x }}" y1="{% if let Some(lane) = n.lane %}{{ lane }}{% else %}0{% endif %}" y2="100%"{% if let Some(w) = n.line %} stroke-width="{{ w }}"{% endif %}><title>{{ n.text }}</title></line>{% endfor %}
+    </svg>
+    {% endif %}
+    {% if !above %}{% include "panel_along.html" %}{% endif %}
+    {% for (zone, ticks) in zones %}<p class="ends along muted" aria-label="Times in {{ zone }}"><span translate="no">{{ zone }}</span>{% for t in ticks %}<span>{{ t }}</span>{% endfor %}</p>{% endfor %}
+  </div>
+  {% if legend_table && !legend_hidden %}
+  <table class="table legend-table">
+    <tbody>{% for e in legend %}<tr><th scope="row"><svg class="swatch" aria-hidden="true" focusable="false"><rect class="state shade-{{ e.shade }} {{ e.level }}" width="100%" height="100%"></rect></svg>{{ e.state }}</th>{% for (calc, value) in e.calcs %}<td>{{ calc }} {{ value }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table>
+  {% else %}
+  <ul class="legend{% if legend_hidden %} sr-only{% endif %}">
+    {% for e in legend %}<li><svg class="swatch" aria-hidden="true" focusable="false"><rect class="state shade-{{ e.shade }} {{ e.level }}" width="100%" height="100%"></rect></svg>{{ e.state }}{% for (calc, value) in e.calcs %} <span class="muted">{{ calc }} {{ value }}</span>{% endfor %}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% if left_out > 0 %}<p class="muted">{{ left_out }} more not listed</p>{% endif %}
+  <details><summary>Data table</summary>
+    <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
+      <table class="table"><thead><tr><th scope="col">Series</th><th scope="col">State</th><th scope="col">From</th><th scope="col">To</th></tr></thead>
+        <tbody>{% for page in pages %}{% for (track, _) in page %}{% for s in track.spans %}<tr><td translate="no">{{ track.name }}</td><td class="{{ s.level }}">{{ s.state }}{% for l in s.links %} <a class="link" href="{{ l.url }}"{% if l.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %} translate="no">{{ l.title }}</a>{% endfor %}</td><td><span data-t="{{ s.from }}" data-dated>{{ s.from_text }}</span></td><td><span data-t="{{ s.to }}" data-dated>{{ s.to_text }}</span></td></tr>{% endfor %}{% endfor %}{% endfor %}</tbody>
+      </table>
+    </div>
+  </details>
+  {% if cut %}<p class="muted zone">Only the latest 60 readings are shown.</p>{% endif %}
+  {% if more_rows %}<p class="muted zone">Only the first 50 series are shown.</p>{% endif %}
+  {% endif %}
+</figure>

@@ -1,0 +1,7 @@
+# Change the address to the Prometheus that scrapes Zenith with `job="zenith"`.
+apiVersion: 1
+datasources:
+  - name: Zenith metrics
+    uid: zenith-metrics
+    type: prometheus
+    url: http://prometheus:9090

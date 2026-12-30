@@ -1,0 +1,2 @@
+{% for r in rows %}{% include "explore_log_line.html" %}{% endfor %}
+{% if let Some(next) = next %}<li class="muted" hx-get="{{ next }}" hx-trigger="every 2s" hx-swap="outerHTML">Waiting for new lines</li>{% else %}<li class="failure" role="alert">{{ error }}</li>{% endif %}

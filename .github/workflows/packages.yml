@@ -1,0 +1,86 @@
+# Purpose: Build the Debian and RPM repositories and install Zenith from each.
+# Caller: GitHub Actions, when the packaging changes, for a v* tag, or by hand.
+# Dependencies: Docker of the runner.
+# Main functions: Build the image, package it, install with apt and dnf, keep the repositories.
+# Side effects: Uploads the repositories as an artifact. For a v* tag it attaches the packages and
+# their checksums to the release of that tag, signed when PACKAGE_SIGNING_KEY is set.
+name: packages
+
+on:
+  pull_request:
+    branches: [master, develop]
+    paths: ["packaging/**", ".github/workflows/packages.yml"]
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+      - name: Image
+        run: DOCKER_BUILDKIT=1 docker build -t zenith:package .
+      - name: Packages and repositories
+        run: sh packaging/build.sh zenith:package "$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" dist
+      - name: Install with apt
+        run: |
+          docker run --rm -v "$PWD/dist/deb:/repo:ro" debian:12 sh -ec '
+            echo "deb [trusted=yes] file:/repo ./" >/etc/apt/sources.list.d/zenith.list
+            apt-get update -qq && apt-get install -qq -y zenith
+            zenith version && zenith plugins | grep -q timeseries
+            test -f /usr/share/zenith/frontend/plugin-metadata.json
+            test "$(stat -c %a /etc/zenith/zenith.env)" = 600'
+      - name: Install with dnf
+        run: |
+          docker run --rm -v "$PWD/dist/rpm:/repo:ro" fedora:41 sh -ec '
+            printf "[zenith]\nname=zenith\nbaseurl=file:///repo\ngpgcheck=0\n" >/etc/yum.repos.d/zenith.repo
+            dnf install -q -y zenith
+            zenith version'
+      - uses: actions/upload-artifact@v6
+        with:
+          name: zenith-repositories
+          path: dist
+          retention-days: 7
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: packages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: zenith-repositories
+          path: dist
+      - name: Checksums
+        run: |
+          mkdir release
+          cp dist/deb/*.deb dist/rpm/*.rpm release/
+          cd release && sha256sum ./*.deb ./*.rpm >SHA256SUMS
+      - name: Sign, when there is a key
+        env:
+          KEY: ${{ secrets.PACKAGE_SIGNING_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "PACKAGE_SIGNING_KEY is not set, nothing is signed"
+            exit 0
+          fi
+          printf '%s' "$KEY" | gpg --batch --import
+          cd release
+          for file in ./*.deb ./*.rpm SHA256SUMS; do
+            gpg --batch --armor --detach-sign "$file"
+          done
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes ""
+          gh release upload "$GITHUB_REF_NAME" release/* --clobber

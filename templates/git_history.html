@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}History of a file | Zenith{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ shell.base.url("/admin/git-sync/") }}{{ id }}">Back to the repository</a></p>
+<h1>History of a file</h1>
+<p class="muted mono" translate="no">{{ path }}</p>
+{% if let Some(commits) = &commits %}
+<ul class="boards">
+  {% for c in commits %}
+  <li><div translate="no"><strong>{{ c[2] }}</strong><p class="muted">{{ c[1] }}, {{ c[0] }}</p></div></li>
+  {% endfor %}
+</ul>
+{% if commits.is_empty() %}<p class="muted">The host lists no commit of this file.</p>{% endif %}
+{% else %}
+<p class="note">History is read from the host only for a GitHub repository. Look at the history of this file in the repository itself.</p>
+{% endif %}
+{% endblock %}

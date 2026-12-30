@@ -1,0 +1,4 @@
+{% if !rows.is_empty() %}
+<h3>Sample of the lines behind this</h3>
+<ol class="logs small">{% for r in rows %}{% include "explore_log_line.html" %}{% endfor %}</ol>
+{% endif %}

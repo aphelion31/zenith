@@ -1,0 +1,22 @@
+<figure class="zchart">
+  <figcaption><h3 id="{{ id }}-h" translate="no">{{ title }}</h3></figcaption>
+  {% if elements.is_empty() %}<p class="nodata">{{ problem }}</p>{% else %}
+  <div class="scroll tall" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
+    <svg class="board-canvas"{% if zoom %} data-zoom{% endif %} viewBox="{{ from.0 }} {{ from.1 }} {{ width }} {{ height }}" width="{{ width }}" role="img" aria-labelledby="{{ id }}-h {{ id }}-d">
+      <desc id="{{ id }}-d">{% if !name.is_empty() %}{{ name }}: {% endif %}{{ elements.len() }} elements, listed in the table below.</desc>
+      <defs><marker id="{{ id }}-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 8 4 0 8z" /></marker></defs>
+      {% for l in links %}<path class="link-line" d="{{ l.path }}" fill="none"{% if !l.stroke.is_empty() %} stroke="{{ l.stroke }}"{% endif %}{% if let Some(width) = l.width %} stroke-width="{{ width }}"{% endif %}{% if l.start %} marker-start="url(#{{ id }}-arrow)"{% endif %}{% if l.end %} marker-end="url(#{{ id }}-arrow)"{% endif %} />{% endfor %}
+      {% for e in elements %}<g{% if e.dress.rotate != 0.0 %} transform="rotate({{ e.dress.rotate }} {{ e.x + e.width / 2.0 }} {{ e.y + e.height / 2.0 }})"{% endif %}>{% if let Some((url, title, new_tab)) = &e.link %}<a href="{{ url }}" aria-label="{{ title }}: {{ e.name }}"{% if *new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>{% endif %}{% if e.tip %}<title>{{ e.name }} {{ e.words }}</title>{% endif %}{% if e.shape %}{% if let Some(points) = &e.dress.corners %}<polygon class="{{ e.level }}" points="{{ points }}"{% if !e.dress.fill.is_empty() %} fill="{{ e.dress.fill }}"{% endif %}{% if !e.dress.stroke.is_empty() %} stroke="{{ e.dress.stroke }}"{% endif %}{% if let Some(width) = e.dress.stroke_width %} stroke-width="{{ width }}"{% endif %} />{% else %}{% if e.round %}<ellipse class="{{ e.level }}" cx="{{ e.x + e.width / 2.0 }}" cy="{{ e.y + e.height / 2.0 }}" rx="{{ e.width / 2.0 }}" ry="{{ e.height / 2.0 }}"{% if !e.dress.fill.is_empty() %} fill="{{ e.dress.fill }}"{% endif %}{% if !e.dress.stroke.is_empty() %} stroke="{{ e.dress.stroke }}"{% endif %}{% if let Some(width) = e.dress.stroke_width %} stroke-width="{{ width }}"{% endif %} />{% else %}<rect class="{{ e.level }}" x="{{ e.x }}" y="{{ e.y }}" width="{{ e.width }}" height="{{ e.height }}" rx="{{ e.dress.radius }}"{% if !e.dress.fill.is_empty() %} fill="{{ e.dress.fill }}"{% endif %}{% if !e.dress.stroke.is_empty() %} stroke="{{ e.dress.stroke }}"{% endif %}{% if let Some(width) = e.dress.stroke_width %} stroke-width="{{ width }}"{% endif %} />{% endif %}{% endif %}{% endif %}{% if let Some((source, fit)) = &e.dress.back %}<image href="{{ source }}" x="{{ e.x }}" y="{{ e.y }}" width="{{ e.width }}" height="{{ e.height }}" preserveAspectRatio="{{ fit }}" />{% endif %}{% if let Some(source) = &e.image %}<image href="{{ source }}" x="{{ e.x }}" y="{{ e.y }}" width="{{ e.width }}" height="{{ e.height }}" />{% endif %}<text x="{{ e.dress.text.0 }}" y="{{ e.dress.text.1 }}" dy="0.35em" text-anchor="{{ e.dress.text.2 }}"{% if !e.dress.ink.is_empty() %} fill="{{ e.dress.ink }}"{% endif %}{% if let Some(size) = e.dress.letters %} font-size="{{ size }}"{% endif %} translate="no">{{ e.text }}</text>{% if e.link.is_some() %}</a>{% endif %}</g>{% endfor %}
+    </svg>
+  </div>
+  {% if let Some(edit) = edit %}<p><a class="link" href="{{ edit }}">Edit the elements</a></p>{% endif %}
+  {% if cut %}<p class="muted zone">Only the first 100 elements are drawn.</p>{% endif %}
+  <details><summary>Data table</summary>
+    <div class="scroll" role="region" aria-labelledby="{{ id }}-h" tabindex="0">
+      <table class="table"><thead><tr><th scope="col">Element</th><th scope="col">Shows</th><th scope="col">Connects to</th></tr></thead>
+        <tbody>{% for e in elements %}<tr><td>{{ e.name }}</td><td class="{{ e.level }}">{{ e.text }}{% if !e.words.is_empty() %} {{ e.words }}{% endif %}</td><td>{% for t in e.to %}{% if !loop.first %}, {% endif %}{{ t }}{% endfor %}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  </details>
+  {% endif %}
+</figure>

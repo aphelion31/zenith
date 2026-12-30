@@ -1,0 +1,511 @@
+{
+ "uid": "every-kind",
+ "title": "every-kind",
+ "schemaVersion": 39,
+ "time": {
+  "from": "now-6h",
+  "to": "now"
+ },
+ "panels": [
+  {
+   "id": 1,
+   "type": "timeseries",
+   "title": "Kind timeseries",
+   "gridPos": {
+    "x": 0,
+    "y": 8,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "1,4,2",
+     "alias": "one"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "type": "stat",
+   "title": "Kind stat",
+   "gridPos": {
+    "x": 0,
+    "y": 16,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "1,4,2",
+     "alias": "one"
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "type": "gauge",
+   "title": "Kind gauge",
+   "gridPos": {
+    "x": 0,
+    "y": 24,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "1,4,2",
+     "alias": "one"
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "type": "bargauge",
+   "title": "Kind bargauge",
+   "gridPos": {
+    "x": 0,
+    "y": 32,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "1,4,2",
+     "alias": "one"
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "type": "barchart",
+   "title": "Kind barchart",
+   "gridPos": {
+    "x": 0,
+    "y": 40,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "1,4,2",
+     "alias": "one"
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "type": "piechart",
+   "title": "Kind piechart",
+   "gridPos": {
+    "x": 0,
+    "y": 48,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "1,4,2",
+     "alias": "one"
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "type": "table",
+   "title": "Kind table",
+   "gridPos": {
+    "x": 0,
+    "y": 56,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "1,4,2",
+     "alias": "one"
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "type": "histogram",
+   "title": "Kind histogram",
+   "gridPos": {
+    "x": 0,
+    "y": 64,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "1,4,2",
+     "alias": "one"
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "type": "heatmap",
+   "title": "Kind heatmap",
+   "gridPos": {
+    "x": 0,
+    "y": 72,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "1,4,2",
+     "alias": "one"
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "type": "state-timeline",
+   "title": "Kind state-timeline",
+   "gridPos": {
+    "x": 0,
+    "y": 80,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "1,4,2",
+     "alias": "one"
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "type": "status-history",
+   "title": "Kind status-history",
+   "gridPos": {
+    "x": 0,
+    "y": 88,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "1,4,2",
+     "alias": "one"
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "type": "logs",
+   "title": "Kind logs",
+   "gridPos": {
+    "x": 0,
+    "y": 96,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "logs"
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "type": "text",
+   "title": "Kind text",
+   "gridPos": {
+    "x": 0,
+    "y": 104,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [],
+   "options": {
+    "mode": "markdown",
+    "content": "Runbook: call **Ayu** first."
+   }
+  },
+  {
+   "id": 14,
+   "type": "alertlist",
+   "title": "Kind alertlist",
+   "gridPos": {
+    "x": 0,
+    "y": 112,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "1,4,2",
+     "alias": "one"
+    }
+   ]
+  },
+  {
+   "id": 15,
+   "type": "dashlist",
+   "title": "Kind dashlist",
+   "gridPos": {
+    "x": 0,
+    "y": 120,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "1,4,2",
+     "alias": "one"
+    }
+   ]
+  },
+  {
+   "id": 16,
+   "type": "annolist",
+   "title": "Kind annolist",
+   "gridPos": {
+    "x": 0,
+    "y": 128,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "1,4,2",
+     "alias": "one"
+    }
+   ]
+  },
+  {
+   "id": 17,
+   "type": "news",
+   "title": "Kind news",
+   "gridPos": {
+    "x": 0,
+    "y": 136,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "1,4,2",
+     "alias": "one"
+    }
+   ]
+  },
+  {
+   "id": 18,
+   "type": "canvas",
+   "title": "Kind canvas",
+   "gridPos": {
+    "x": 0,
+    "y": 144,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "1,4,2",
+     "alias": "one"
+    }
+   ]
+  },
+  {
+   "id": 19,
+   "type": "nodeGraph",
+   "title": "Kind nodeGraph",
+   "gridPos": {
+    "x": 0,
+    "y": 152,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "node_graph"
+    }
+   ]
+  },
+  {
+   "id": 20,
+   "type": "flamegraph",
+   "title": "Kind flamegraph",
+   "gridPos": {
+    "x": 0,
+    "y": 160,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "flame_graph"
+    }
+   ]
+  },
+  {
+   "id": 21,
+   "type": "traces",
+   "title": "Kind traces",
+   "gridPos": {
+    "x": 0,
+    "y": 168,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "trace"
+    }
+   ]
+  },
+  {
+   "id": 22,
+   "type": "geomap",
+   "title": "Kind geomap",
+   "gridPos": {
+    "x": 0,
+    "y": 176,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_content",
+     "csvContent": "name,latitude,longitude,value\nJakarta,-6.2,106.8,5\n"
+    }
+   ]
+  },
+  {
+   "id": 23,
+   "type": "candlestick",
+   "title": "Kind candlestick",
+   "gridPos": {
+    "x": 0,
+    "y": 184,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "1,4,2",
+     "alias": "one"
+    }
+   ]
+  },
+  {
+   "id": 24,
+   "type": "trend",
+   "title": "Kind trend",
+   "gridPos": {
+    "x": 0,
+    "y": 192,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "1,4,2",
+     "alias": "one"
+    }
+   ]
+  },
+  {
+   "id": 25,
+   "type": "xychart",
+   "title": "Kind xychart",
+   "gridPos": {
+    "x": 0,
+    "y": 200,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_content",
+     "csvContent": "x,y\n1,2\n2,3\n"
+    }
+   ]
+  },
+  {
+   "id": 26,
+   "type": "debug",
+   "title": "Kind debug",
+   "gridPos": {
+    "x": 0,
+    "y": 208,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "1,4,2",
+     "alias": "one"
+    }
+   ]
+  },
+  {
+   "id": 27,
+   "type": "datagrid",
+   "title": "Kind datagrid",
+   "gridPos": {
+    "x": 0,
+    "y": 216,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "scenarioId": "csv_metric_values",
+     "stringInput": "1,4,2",
+     "alias": "one"
+    }
+   ]
+  }
+ ]
+}

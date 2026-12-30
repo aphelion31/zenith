@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Not everything was changed | Zenith{% endblock %}
+{% block content %}
+<h1>Not everything was changed</h1>
+<p>Changed: {{ done }}. These were left as they are:</p>
+<ul class="boards" role="alert">{% for (title, why) in failed %}<li><div><strong translate="no">{{ title }}</strong><p class="failure">{{ why }}</p></div></li>{% endfor %}</ul>
+<p><a class="link" href="{{ shell.base.url("/dashboards") }}">Back to the dashboards</a></p>
+{% endblock %}
