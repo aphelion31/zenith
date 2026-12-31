@@ -7,7 +7,13 @@
 # Side effects: Data lives in the zenith-postgres-data volume, local pictures in zenith-images.
 services:
     zenith:
-        image: zenith:latest
+        image: ${ZENITH_IMAGE:-zenith:latest}
+        # Source is put here by scripts/deploy-vps.sh. Build with `kfg-compose-build zenith`.
+        build:
+            context: /home/circleit/.cache/zenith-build/src
+            args:
+                CARGO_BUILD_JOBS: ${CARGO_BUILD_JOBS:-2}
+                COMMIT: ${COMMIT:-}
         container_name: zenith
         init: true
         read_only: true
