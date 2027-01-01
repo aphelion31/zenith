@@ -25,7 +25,8 @@ impl IntoResponse for SearchError {
         match self.1 {
             Some(field) => (StatusCode::UNPROCESSABLE_ENTITY, Json(json!({
                 "kind":"Status", "apiVersion":"v1", "status":"Failure", "reason":"Invalid", "code":422,
-                "message":"Invalid search query", "details":{"causes":[{"reason":"FieldValueInvalid", "field":field, "message":"Invalid value"}]}
+                "message":format!("SearchQuery.search.grafana.app is invalid: {field}: Invalid value"),
+                "details":{"group":"search.grafana.app", "kind":"SearchQuery", "causes":[{"reason":"FieldValueInvalid", "field":field, "message":"Invalid value"}]}
             }))).into_response(),
             None => self.0.into_response(),
         }
@@ -46,6 +47,89 @@ async fn checked_search(
         }
     }
     if let Some(node) = query.get("where") {
+        let leaves: Vec<(&Value, String)> = match node.get("and").and_then(Value::as_array) {
+            Some(children) => children
+                .iter()
+                .enumerate()
+                .map(|(i, child)| (child, format!("where.and[{i}]")))
+                .collect(),
+            None => vec![(node, "where".to_owned())],
+        };
+        for (leaf, path) in leaves {
+            if let Some(filter) = leaf.get("filter") {
+                let field = filter["field"].as_str().unwrap_or("");
+                let bad_field = ![
+                    "name",
+                    "type",
+                    "notificationType",
+                    "folder",
+                    "datasourceUIDs",
+                    "labels",
+                    "paused",
+                    "dashboardUID",
+                    "panelID",
+                    "receiver",
+                    "routingTree",
+                    "state",
+                    "health",
+                    "metric",
+                    "targetDatasourceUID",
+                ]
+                .contains(&field);
+                if bad_field {
+                    return Err(SearchError(BAD, Some(format!("{path}.filter.field"))));
+                }
+                let op = filter["operator"].as_str().unwrap_or("");
+                if op != "In" && !(op == "NotIn" && ["labels", "state", "health"].contains(&field)) {
+                    return Err(SearchError(BAD, Some(format!("{path}.filter.operator"))));
+                }
+                if filter["values"].as_array().is_none_or(|values| values.is_empty()) {
+                    return Err(SearchError(BAD, Some(format!("{path}.filter.values"))));
+                }
+                if let Some(values) = filter["values"].as_array() {
+                    for (index, value) in values.iter().enumerate() {
+                        let Some(value) = value.as_str() else { continue };
+                        let invalid = value.is_empty()
+                            || value.contains('*')
+                            || match field {
+                                "paused" => ![
+                                    "true", "false", "1", "0", "TRUE", "FALSE", "True", "False", "T", "F", "t", "f",
+                                ]
+                                .contains(&value),
+                                "panelID" => value.parse::<i64>().map_or(true, |id| id == 0),
+                                "type" => !["alertrule", "recordingrule"].contains(&value),
+                                "notificationType" => !["SimplifiedRouting", "NamedRoutingTree"].contains(&value),
+                                "labels" => value.starts_with('!') || value.contains("!="),
+                                "datasourceUIDs" => {
+                                    !value
+                                        .bytes()
+                                        .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
+                                        || ["__expr__", "-100", "__ml__"].contains(&value)
+                                }
+                                _ => false,
+                            };
+                        if invalid {
+                            return Err(SearchError(BAD, Some(format!("{path}.filter.values[{index}]"))));
+                        }
+                    }
+                }
+            }
+            if let Some(text) = leaf.get("text")
+                && text["value"]
+                    .as_str()
+                    .is_none_or(|value| value.trim().is_empty() || value.contains(['*', '%']))
+            {
+                return Err(SearchError(BAD, Some(format!("{path}.text.value"))));
+            }
+            if let Some(regex) = leaf.get("regex") {
+                if regex["field"].as_str() != Some("labels") {
+                    return Err(SearchError(BAD, Some(format!("{path}.regex.field"))));
+                }
+                if matches_where(leaf, &json!({}), 1).is_err() {
+                    return Err(SearchError(BAD, Some(format!("{path}.regex.pattern"))));
+                }
+            }
+        }
         if let Some(and) = node.get("and").and_then(Value::as_array) {
             let mut seen = HashSet::new();
             for (index, child) in and.iter().enumerate() {
@@ -194,9 +278,6 @@ async fn search(
         })
     }) {
         return Err(BAD);
-    }
-    if let Some(where_) = obj.get("where") {
-        matches_where(where_, &json!({}), 0)?;
     }
     let Json(found) = rules::list(me.clone(), State(pool.clone())).await?;
     let Json(states) = status::rules(me, State(pool), Query(vec![])).await?;
@@ -372,6 +453,14 @@ async fn search(
     ))
 }
 
+fn valid_selector_value(value: &str) -> bool {
+    value.len() <= 63
+        && (value.is_empty()
+            || (value.as_bytes()[0].is_ascii_alphanumeric()
+                && value.as_bytes()[value.len() - 1].is_ascii_alphanumeric()
+                && value.bytes().all(|c| c.is_ascii_alphanumeric() || b"-_.".contains(&c))))
+}
+
 fn matches_group(selector: &Value, group: &str) -> Result<bool, Error> {
     let selector = selector.as_object().ok_or(BAD)?;
     if selector
@@ -387,7 +476,8 @@ fn matches_group(selector: &Value, group: &str) -> Result<bool, Error> {
             if key != "grafana.com/group" {
                 return Err(BAD);
             }
-            selected &= value.as_str().ok_or(BAD)? == group;
+            let value = value.as_str().filter(|value| valid_selector_value(value)).ok_or(BAD)?;
+            selected &= value == group;
             seen = true;
         }
     }
@@ -403,7 +493,11 @@ fn matches_group(selector: &Value, group: &str) -> Result<bool, Error> {
                 return Err(BAD);
             }
             let values = expression["values"].as_array().ok_or(BAD)?;
-            if values.is_empty() || values.iter().any(|value| !value.is_string()) {
+            if values.is_empty()
+                || values
+                    .iter()
+                    .any(|value| value.as_str().is_none_or(|value| !valid_selector_value(value)))
+            {
                 return Err(BAD);
             }
             let found = values.iter().any(|value| value.as_str() == Some(group));
@@ -493,31 +587,7 @@ fn matches_where(node: &Value, data: &Value, depth: usize) -> Result<bool, Error
             return Err(BAD);
         }
         let field = filter.get("field").and_then(Value::as_str).ok_or(BAD)?;
-        if ![
-            "name",
-            "type",
-            "notificationType",
-            "folder",
-            "datasourceUIDs",
-            "labels",
-            "paused",
-            "dashboardUID",
-            "panelID",
-            "receiver",
-            "routingTree",
-            "state",
-            "health",
-            "metric",
-            "targetDatasourceUID",
-        ]
-        .contains(&field)
-        {
-            return Err(BAD);
-        }
         let op = filter.get("operator").and_then(Value::as_str).ok_or(BAD)?;
-        if op != "In" && !(op == "NotIn" && ["labels", "state", "health"].contains(&field)) {
-            return Err(BAD);
-        }
         let values = filter.get("values").and_then(Value::as_array).ok_or(BAD)?;
         if values.is_empty()
             || values.iter().any(|v| !v.is_string())
@@ -555,7 +625,12 @@ fn matches_where(node: &Value, data: &Value, depth: usize) -> Result<bool, Error
         }
         let hit = values.iter().filter_map(Value::as_str).any(|wanted| match value {
             Value::Array(v) => v.iter().any(|one| one.as_str() == Some(wanted)),
-            Value::Bool(v) => wanted == v.to_string(),
+            Value::Bool(v) if field == "paused" => match wanted {
+                "1" | "t" | "T" | "TRUE" | "True" => *v,
+                "0" | "f" | "F" | "FALSE" | "False" => !*v,
+                _ => wanted == v.to_string(),
+            },
+            Value::String(v) if field == "panelID" => wanted.parse::<i64>().ok() == v.parse::<i64>().ok(),
             Value::String(v) => v == wanted,
             _ => false,
         });
@@ -655,6 +730,84 @@ mod tests {
         let (code, result) = call(&pool, "POST", path, admin, Some(duplicate)).await;
         assert_eq!(code, 422, "{result}");
         assert_eq!(result["details"]["causes"][0]["field"], "where.and[1].filter.field");
+    }
+
+    #[sqlx::test]
+    async fn search_rejects_invalid_filter_values_with_field_paths(pool: PgPool) {
+        let path = "/apis/rules.alerting.grafana.app/v0alpha1/namespaces/default/searchAlertRules";
+        for (field, value) in [
+            ("paused", "maybe"),
+            ("panelID", "0"),
+            ("type", "unknown"),
+            ("labels", "team!=ops"),
+            ("folder", "*"),
+        ] {
+            let query = json!({"apiVersion":"search.grafana.app/v0alpha1", "kind":"SearchQuery", "where":{"filter":{"field":field,"operator":"In","values":[value]}}});
+            let (code, result) = call(&pool, "POST", path, Some("superadmin"), Some(query)).await;
+            assert_eq!(code, 422, "{field}: {result}");
+            assert_eq!(result["details"]["causes"][0]["field"], "where.filter.values[0]");
+        }
+    }
+
+    #[sqlx::test]
+    async fn invalid_search_status_identifies_the_query_kind(pool: PgPool) {
+        let query =
+            json!({"apiVersion":"search.grafana.app/v0alpha1","kind":"SearchQuery", "where":{"text":{"value":"*"}}});
+        let (code, body) = call(
+            &pool,
+            "POST",
+            "/apis/rules.alerting.grafana.app/v0alpha1/namespaces/default/searchAlertRules",
+            Some("superadmin"),
+            Some(query),
+        )
+        .await;
+        assert_eq!(code, 422, "{body}");
+        assert_eq!(body["details"]["group"], "search.grafana.app");
+        assert_eq!(body["details"]["kind"], "SearchQuery");
+        assert!(body["message"].as_str().unwrap().contains("where.text.value"));
+    }
+
+    #[sqlx::test]
+    async fn search_reports_specific_validation_paths(pool: PgPool) {
+        let path = "/apis/rules.alerting.grafana.app/v0alpha1/namespaces/default/searchAlertRules";
+        for (node, field) in [
+            (
+                json!({"filter":{"field":"folder","operator":"NotIn","values":["x"]}}),
+                "where.filter.operator",
+            ),
+            (
+                json!({"filter":{"field":"folder","operator":"In","values":[]}}),
+                "where.filter.values",
+            ),
+            (json!({"text":{"value":"*"}}), "where.text.value"),
+            (
+                json!({"regex":{"field":"labels","pattern":"broken"}}),
+                "where.regex.pattern",
+            ),
+            (
+                json!({"and":[{"filter":{"field":"bogus","operator":"In","values":["x"]}}]}),
+                "where.and[0].filter.field",
+            ),
+        ] {
+            let query = json!({"apiVersion":"search.grafana.app/v0alpha1","kind":"SearchQuery","where":node});
+            let (code, body) = call(&pool, "POST", path, Some("superadmin"), Some(query)).await;
+            assert_eq!(code, 422, "{body}");
+            assert_eq!(body["details"]["causes"][0]["field"], field, "{body}");
+        }
+    }
+
+    #[sqlx::test]
+    async fn search_rejects_invalid_group_selector_values(pool: PgPool) {
+        let path = "/apis/rules.alerting.grafana.app/v0alpha1/namespaces/default/searchAlertRules";
+        for selector in [
+            json!({"matchLabels":{"grafana.com/group":"bad*name"}}),
+            json!({"matchExpressions":[{"key":"grafana.com/group","operator":"In","values":["bad value"]}]}),
+        ] {
+            let query =
+                json!({"apiVersion":"search.grafana.app/v0alpha1","kind":"SearchQuery","labelSelector":selector});
+            let (status, result) = call(&pool, "POST", path, Some("superadmin"), Some(query)).await;
+            assert_eq!(status, 422, "{result}");
+        }
     }
 
     #[sqlx::test]
