@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   update:
-    if: github.repository == 'aphelion31/zenith'
+    if: github.repository == 'aphelionhq/zenith'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6

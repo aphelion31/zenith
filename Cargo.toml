@@ -9,7 +9,7 @@ version = "0.1.0"
 edition = "2024"
 license = "AGPL-3.0-only"
 publish = false
-repository = "https://github.com/aphelion31/zenith"
+repository = "https://github.com/aphelionhq/zenith"
 
 [dependencies]
 resvg = { version = "0.51", default-features = false, features = ["fontdb", "raster-images", "text"] }

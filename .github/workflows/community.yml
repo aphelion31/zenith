@@ -1,0 +1,28 @@
+# The steps live in aphelionhq/.github, shared by every project.
+# What each label does: https://github.com/aphelionhq/.github/blob/main/GOVERNANCE.md
+name: Community
+
+on:
+  issues:
+    types: [labeled]
+  # Runs the shared workflow only. Never add a step here that checks out pull request code.
+  pull_request_target:
+    types: [labeled, closed]
+  release:
+    types: [published]
+  schedule:
+    - cron: "0 2 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Tag whose issues get the "Released in" comment, e.g. v1.2.0
+        required: true
+
+permissions:
+  issues: write
+  pull-requests: write
+  discussions: write
+
+jobs:
+  community:
+    uses: aphelionhq/.github/.github/workflows/community.yml@main

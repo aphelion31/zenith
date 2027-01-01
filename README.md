@@ -9,10 +9,10 @@
   A server written in Rust (axum + sqlx) under the interface of Grafana v13.4.1. It needs one PostgreSQL database and nothing else.
 </p>
 
-[![CI](https://github.com/aphelion31/zenith/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/aphelion31/zenith/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/aphelion31/zenith?style=flat-square&logo=github)](https://github.com/aphelion31/zenith/releases)
-[![Last Commit](https://img.shields.io/github/last-commit/aphelion31/zenith/develop?style=flat-square&logo=github)](https://github.com/aphelion31/zenith/commits/develop)
-[![GitHub Stars](https://img.shields.io/github/stars/aphelion31/zenith?style=flat-square&logo=github)](https://github.com/aphelion31/zenith/stargazers)
+[![CI](https://github.com/aphelionhq/zenith/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/aphelionhq/zenith/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/aphelionhq/zenith?style=flat-square&logo=github)](https://github.com/aphelionhq/zenith/releases)
+[![Last Commit](https://img.shields.io/github/last-commit/aphelionhq/zenith/develop?style=flat-square&logo=github)](https://github.com/aphelionhq/zenith/commits/develop)
+[![GitHub Stars](https://img.shields.io/github/stars/aphelionhq/zenith?style=flat-square&logo=github)](https://github.com/aphelionhq/zenith/stargazers)
 [![Rust](https://img.shields.io/badge/backend-Rust%20(axum%20%2B%20sqlx)-orange?style=flat-square&logo=rust)](Cargo.toml)
 [![License](https://img.shields.io/badge/license-AGPL--3.0--only-lightgrey?style=flat-square)](LICENSE)
 
@@ -20,8 +20,8 @@
 
 <div align="center">
 
-  <a href="https://github.com/aphelion31/zenith/releases/download/readme-assets/zenith-demo.mp4">
-    <img src="https://github.com/aphelion31/zenith/releases/download/readme-assets/zenith-demo.gif" alt="Zenith demo: a dashboard with another time range, the panel editor, hosts, logs in Explore, alert rules, contact points, a map and the light theme" width="900">
+  <a href="https://github.com/aphelionhq/zenith/releases/download/readme-assets/zenith-demo.mp4">
+    <img src="https://github.com/aphelionhq/zenith/releases/download/readme-assets/zenith-demo.gif" alt="Zenith demo: a dashboard with another time range, the panel editor, hosts, logs in Explore, alert rules, contact points, a map and the light theme" width="900">
   </a>
 
   <p><em>Made-up data. Click the preview for the full MP4.</em></p>
@@ -75,7 +75,7 @@
 
 </div>
 
-Zenith has no sign-in page of its own. [Orbit](https://github.com/aphelion31/orbit), or any proxy that signs the same ticket, stands in front of it.
+Zenith has no sign-in page of its own. [Orbit](https://github.com/aphelionhq/orbit), or any proxy that signs the same ticket, stands in front of it.
 
 1. Copy the compose file from [Installation and upgrade](docs/guide/01.INSTALL.md) and build the image:
 
@@ -177,7 +177,7 @@ Orbit signs a short ticket for every request. A person needs the Zenith grant or
 
 ## Star History
 
-<a href="https://github.com/aphelion31/zenith/stargazers">
+<a href="https://github.com/aphelionhq/zenith/stargazers">
   <img src="docs/images/star-history.svg" alt="Zenith cumulative GitHub stars over time" width="800">
 </a>
 
