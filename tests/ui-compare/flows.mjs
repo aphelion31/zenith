@@ -698,11 +698,11 @@ const flows = {
     await page.goto(pathname + search);
     // A short link redirects to the configured root address, with the panes in either form.
     await page.waitForURL(/\/explore\?/);
+    // Explore rewrites the address once the line is shown, so the link is read before.
+    if (!/"panelsState".*"id"/.test(decodeURIComponent(page.url()))) throw new Error(`no line in ${page.url()}`);
     ({ pathname, search } = new URL(page.url()));
     await page.goto(pathname + search);
     await logLine(page, 'disk full').waitFor();
-    await until(() => Object.values(JSON.parse(new URL(page.url()).searchParams.get('panes') ?? '{}'))
-      .some((pane) => pane.panelsState?.logs?.id), 'the line named in the address');
   },
   async 'log volume from Loki and words of the query'(page) {
     const app = await lokiLines(page);
@@ -738,7 +738,7 @@ const flows = {
     await push(app, Array.from({ length: 80 }, (_, i) => `level=info msg="page" n=${i + 100}`));
     await openLogs(page, `{app="${app}"} |= "page"`, { maxLines: 60 });
     // The browser remembers the order, so either end of the stream may be on top.
-    const top = logRows(page).getByText(/n=1(00|79)$/).first();
+    const top = logRows(page).getByText(/n=1(00|79)\b/).first();
     await top.waitFor();
     const end = (await top.innerText()).includes('n=100') ? 'n=179' : 'n=100';
     await top.hover();
