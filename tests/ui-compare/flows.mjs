@@ -508,6 +508,8 @@ const flows = {
     await page.getByTestId('data-testid Panel menu New Panel').click();
     // An entry that goes somewhere is a link, and the others are menu items.
     await page.getByTestId('data-testid Panel menu item Explore').click();
+    // The new dashboard was never saved, so leaving it asks first.
+    await page.getByRole('dialog').getByRole('button', { name: 'Discard' }).click();
     await page.waitForURL(/\/explore\?.*csv_content/);
   },
   async 'fan a panel out by series'(page) {
@@ -548,7 +550,10 @@ try {
     }
     contexts.push(context);
   }
-  for (const [name, flow] of Object.entries(flows)) {
+  const only = new RegExp(process.env.FLOWS || '');
+  const chosen = Object.entries(flows).filter(([name]) => only.test(name));
+  if (!chosen.length) throw new Error(`No flow is named like ${only}`);
+  for (const [name, flow] of chosen) {
     const result = { name, outcome: [], requests: [] };
     for (let side = 0; side < servers.length; side++) {
       const page = await contexts[side].newPage();
