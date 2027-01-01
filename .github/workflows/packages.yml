@@ -52,6 +52,7 @@ jobs:
     needs: packages
     runs-on: ubuntu-latest
     permissions:
+      actions: write
       contents: write
     steps:
       - uses: actions/download-artifact@v7
@@ -81,6 +82,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes ""
+            # A release made by Actions starts no other workflow, so start the issue comments here.
+            gh workflow run community.yml -f release="$GITHUB_REF_NAME"
+          fi
           gh release upload "$GITHUB_REF_NAME" release/* --clobber

@@ -134,16 +134,16 @@ def render_svg(repository: str, dates: list[dt.date], today: dt.date | None = No
 
 def self_test() -> None:
     today = dt.date(2026, 11, 27)
-    empty_svg = render_svg("aphelion31/zenith", [], today=today)
+    empty_svg = render_svg("aphelionhq/zenith", [], today=today)
     ET.fromstring(empty_svg)
     assert "0 stars" in empty_svg
 
-    one_svg = render_svg("aphelion31/zenith", [dt.date(2026, 11, 25)], today=today)
+    one_svg = render_svg("aphelionhq/zenith", [dt.date(2026, 11, 25)], today=today)
     ET.fromstring(one_svg)
     assert "1 star</text>" in one_svg
 
     many_dates = [today - dt.timedelta(days=i % 150) for i in range(2400)]
-    many_svg = render_svg("aphelion31/zenith", many_dates, today=today)
+    many_svg = render_svg("aphelionhq/zenith", many_dates, today=today)
     ET.fromstring(many_svg)
     assert "2,400 stars" in many_svg
     print("✔ generate_star_history.py self-test passed (0, 1, 2,400 stars)")
@@ -151,7 +151,7 @@ def self_test() -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--repo", default="aphelion31/zenith")
+    parser.add_argument("--repo", default="aphelionhq/zenith")
     parser.add_argument("--output", type=Path, default=Path("docs/images/star-history.svg"))
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
