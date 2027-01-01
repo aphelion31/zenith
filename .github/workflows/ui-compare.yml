@@ -38,6 +38,9 @@ jobs:
           GF_UNIFIED_ALERTING_NOTIFICATION_HISTORY_ENABLED: 'true'
           GF_UNIFIED_ALERTING_NOTIFICATION_HISTORY_LOKI_REMOTE_URL: http://127.0.0.1:3100
         ports: ['3001:3000']
+      loki:
+        image: grafana/loki:3.5.9
+        ports: ['3100:3100']
       prometheus:
         image: prom/prometheus:v3.9.1
         ports: ['9090:9090']
