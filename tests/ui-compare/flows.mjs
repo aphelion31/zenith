@@ -590,12 +590,16 @@ const flows = {
   },
   async 'log deduplication, levels and time stamps'(page) {
     const app = await lokiLines(page);
+    // The same line twice, then one that differs in a number, then one that only shares its punctuation.
+    await push(`${app}-same`, ['level=info msg="same" n=1', 'level=info msg="same" n=1',
+      'level=info msg="same" n=2', 'level=warn msg="other" n=abc']);
+    await openLogs(page, `{app="${app}-same"}`);
+    await amount(page, 4);
+    for (const [kind, left] of [['Exact', 3], ['Numbers', 2], ['Signature', 1], ['None', 4]]) {
+      await pick(page, 'Deduplication', new RegExp(`^${kind}`));
+      await amount(page, left);
+    }
     await openLogs(page, `{app="${app}"}`);
-    await amount(page, 8);
-    await pick(page, 'Deduplication', /^Numbers/);
-    await shows(page, /2x/);
-    await amount(page, 7);
-    await pick(page, 'Deduplication', /^None/);
     await amount(page, 8);
     await pick(page, 'Filter logs result by level', /^Error$/);
     await amount(page, 1);
