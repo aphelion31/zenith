@@ -284,13 +284,14 @@ pub async fn handle(
     // The frontend takes the bounds of a heatmap apart itself, so it gets the counts as they are.
     // The shapes above keep the format that was asked for.
     for query in &mut request.queries {
-        let prometheus = source_uid(query).is_some_and(|uid| {
-            kinds
-                .iter()
-                .any(|(found, kind, _)| found == uid && kind == "prometheus")
-        });
-        if prometheus && query["format"] == "heatmap" {
+        let found = source_uid(query).and_then(|uid| kinds.iter().find(|(found, _, _)| found == uid));
+        let Some((_, kind, json_data)) = found else { continue };
+        if kind == "prometheus" && query["format"] == "heatmap" {
             query["format"] = json!("time_series");
+        }
+        // The frontend tells indexed labels, structured metadata and parsed fields apart.
+        if kind == "loki" && json_data["logsDataplane"] != true {
+            query["labelTypes"] = json!(true);
         }
     }
     let mut results = run_for(&pool, &me, std::mem::take(&mut request.queries), range).await?;

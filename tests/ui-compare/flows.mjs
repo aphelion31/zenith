@@ -115,6 +115,73 @@ async function group(page, into) {
   await page.getByRole('menuitem', { name: `Group into ${into}` }).click();
 }
 
+// Explore with one pane of the given series, a query for each.
+async function explore(page, ...names) {
+  const queries = names.map((name, i) => ({ refId: 'ABC'[i], scenarioId: 'csv_content',
+    csvContent: `time,${name}\n2024-01-01T00:00:00Z,1\n2024-01-01T00:30:00Z,2`,
+    datasource: { type: 'grafana-testdata-datasource', uid: 'compare-testdata' } }));
+  const panes = { one: { datasource: 'compare-testdata', queries, range: { from: '1704067200000', to: '1704070800000' } } };
+  await page.goto(`/explore?schemaVersion=1&panes=${encodeURIComponent(JSON.stringify(panes))}`);
+  for (const name of names) await page.getByRole('button', { name, exact: true }).first().waitFor();
+}
+
+// Loki as both servers reach it: the reference from its container, Zenith from the runner.
+const lokiRunner = 'http://127.0.0.1:3100';
+
+// A source on Loki and a stream of its own with known lines, newest last.
+async function lokiLines(page) {
+  const port = new URL((await page.request.get('/api/health')).url()).port;
+  await page.request.post('/api/datasources', { data: { name: 'Flow Loki', uid: 'flow-loki', type: 'loki',
+    access: 'proxy', url: port === '3001' ? 'http://loki:3100' : lokiRunner } });
+  await json(page, '/api/datasources/uid/flow-loki');
+  const app = `flow-${port}-${Date.now()}`;
+  const lines = [
+    'level=info msg="cache warm" user=ann',
+    'level=info msg="cache miss" user=bob',
+    'level=info msg="retry 1" user=cy',
+    'level=info msg="retry 2" user=cy',
+    'level=error msg="disk full" user=ann',
+    '{"level":"info","msg":"json line","user":"dee"}',
+    'level=info msg="first\\nsecond" user=ann',
+    'level=info msg="request done" user=eve',
+  ];
+  await push(app, lines);
+  return app;
+}
+
+// Sends lines to Loki and waits until it answers them.
+async function push(app, lines) {
+  const now = Date.now();
+  const values = lines.map((line, i) =>
+    [`${now - (lines.length - i) * 1000}000000`, line, { trace_id: `trace-${i}` }]);
+  await until(() => fetch(`${lokiRunner}/loki/api/v1/push`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ streams: [{ stream: { app }, values }] }) }).then((r) => r.ok, () => false), 'Loki taking lines');
+  await until(async () => {
+    const found = await fetch(`${lokiRunner}/loki/api/v1/query_range?limit=100&query=${encodeURIComponent(`{app="${app}"}`)}`)
+      .then((r) => r.json());
+    return found.data.result.reduce((sum, stream) => sum + stream.values.length, 0) >= lines.length;
+  }, 'the lines in Loki');
+}
+
+async function openLogs(page, expr, extra, source = 'flow-loki') {
+  const type = source === 'flow-loki' ? 'loki' : 'prometheus';
+  const panes = { one: { datasource: source, range: { from: 'now-15m', to: 'now' }, queries: [{ refId: 'A', expr,
+    queryType: 'range', editorMode: 'code', datasource: { type, uid: source }, ...extra }] } };
+  await page.goto(`/explore?schemaVersion=1&panes=${encodeURIComponent(JSON.stringify(panes))}`);
+}
+
+const logRows = (page) => page.getByTestId('logRows');
+const logLines = (page) => logRows(page).locator('[data-log-index]').filter({ hasText: 'level' });
+const logLine = (page, text) => logLines(page).filter({ hasText: text }).first();
+const expression = (page) => JSON.parse(new URL(page.url()).searchParams.get('panes')).one.queries[0].expr;
+const shows = async (page, pattern) => until(async () => pattern.test(await logRows(page).innerText()), `lines matching ${pattern}`);
+const amount = async (page, wanted) => until(async () => (await logLines(page).count()) === wanted, `${wanted} lines`);
+const pick = async (page, control, item) => {
+  await page.getByRole('button', { name: control }).first().click();
+  await page.getByRole('menuitem', { name: item, exact: true }).click();
+};
+const clipboard = (page) => page.evaluate(() => navigator.clipboard.readText());
+
 const flows = {
   async 'open the panel editor'(page) {
     await board(page, 'flow-editor', {});
@@ -451,6 +518,256 @@ const flows = {
     if (!JSON.stringify(asked('up')).includes('nowhere')) throw new Error(`the row is not filtered: ${asked('up').expr}`);
     if (JSON.stringify(asked('process_start')).includes('nowhere')) throw new Error('the filter reached the other row');
   },
+  async 'hide a query and add one in Explore'(page) {
+    await explore(page, 'low', 'high');
+    await page.getByRole('button', { name: 'Hide response' }).nth(1).click();
+    await until(async () => (await button(page, 'high').count()) === 0, 'the hidden series gone');
+    await button(page, 'low').first().waitFor();
+    await page.getByRole('button', { name: 'Add query' }).click();
+    await until(async () => (await page.getByRole('button', { name: 'Remove query' }).count()) === 3, 'a third query');
+  },
+  async 'split Explore and open the outline'(page) {
+    await explore(page, 'low');
+    // The browser remembers whether it was open, so it is closed or opened and then put back.
+    const outline = page.getByRole('button', { name: 'Content outline' }).first();
+    for (let turn = 0; turn < 2; turn++) {
+      const wanted = (await outline.getAttribute('aria-expanded')) === 'true' ? 'false' : 'true';
+      await outline.click();
+      await until(async () => (await outline.getAttribute('aria-expanded')) === wanted, `the outline expanded ${wanted}`);
+    }
+    await page.getByRole('button', { name: 'Split the pane' }).click();
+    await until(async () => (await page.getByRole('button', { name: 'Query inspector' }).count()) === 2, 'two panes');
+    await until(() => Object.keys(JSON.parse(new URL(page.url()).searchParams.get('panes'))).length === 2,
+      'both panes in the address');
+  },
+  async 'share Explore by a short link'(page) {
+    await explore(page, 'low');
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.evaluate(() => navigator.clipboard.writeText(''));
+    await page.getByRole('button', { name: 'Copy shortened URL' }).click();
+    let link = '';
+    await until(async () => (link = await page.evaluate(() => navigator.clipboard.readText())).includes('/goto/'), 'a short link');
+    const { pathname, search } = new URL(link);
+    await page.goto(pathname + search);
+    await page.waitForURL(/\/explore\?.*panes=/);
+    // The redirect names the configured root address, which is not the address of the reference here.
+    const end = new URL(page.url());
+    await page.goto(end.pathname + end.search);
+    await button(page, 'low').first().waitFor();
+  },
+  async 'add an Explore query to a dashboard and open it again'(page) {
+    await explore(page, 'low');
+    await button(page, 'Add').click();
+    await page.getByRole('menuitem', { name: 'Add to dashboard' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Open dashboard' }).click();
+    await page.waitForURL(/\/dashboard\/new|\/d\//);
+    await panels(page).first().hover();
+    await page.getByTestId('data-testid Panel menu New Panel').click();
+    // An entry that goes somewhere is a link, and the others are menu items.
+    await page.getByTestId('data-testid Panel menu item Explore').click();
+    // The new dashboard was never saved, so leaving it asks first.
+    await page.getByRole('dialog').getByRole('button', { name: 'Discard' }).click();
+    await page.waitForURL(/\/explore\?.*csv_content/);
+  },
+  async 'log meta, order and search'(page) {
+    const app = await lokiLines(page);
+    await openLogs(page, `{app="${app}"}`);
+    await amount(page, 8);
+    for (const label of ['Line limit', 'Common labels', 'Total bytes processed']) {
+      await page.getByText(label).first().waitFor();
+    }
+    const newestFirst = async () => {
+      const text = await logRows(page).innerText();
+      return text.indexOf('request done') < text.indexOf('cache warm');
+    };
+    await until(newestFirst, 'the newest line first');
+    await page.getByRole('button', { name: /Sorted by newest logs first/ }).click();
+    await until(async () => !(await newestFirst()), 'the oldest line first');
+    await page.getByRole('button', { name: 'Search in logs result' }).click();
+    await page.getByPlaceholder('Search in logs').fill('cache');
+    await page.getByRole('button', { name: 'Filter matching logs' }).click();
+    await amount(page, 2);
+  },
+  async 'log deduplication, levels and time stamps'(page) {
+    const app = await lokiLines(page);
+    // The same line twice, then one that differs in a number, then one that only shares its punctuation.
+    await push(`${app}-same`, ['level=info msg="same" n=1', 'level=info msg="same" n=1',
+      'level=info msg="same" n=2', 'level=warn msg="other" n=abc']);
+    await openLogs(page, `{app="${app}-same"}`);
+    await amount(page, 4);
+    for (const [kind, left] of [['Exact', 3], ['Numbers', 2], ['Signature', 1], ['None', 4]]) {
+      await pick(page, 'Deduplication', new RegExp(`^${kind}`));
+      await amount(page, left);
+    }
+    await openLogs(page, `{app="${app}"}`);
+    await amount(page, 8);
+    await pick(page, 'Filter logs result by level', /^Error$/);
+    await amount(page, 1);
+    await pick(page, 'Filter logs result by level', 'All levels');
+    await amount(page, 8);
+    await pick(page, 'Log timestamps', 'Show nanosecond timestamps');
+    await shows(page, /\d\d:\d\d:\d\d\.\d{9}/);
+    await pick(page, 'Log timestamps', 'Show millisecond timestamps');
+    await until(async () => {
+      const text = await logRows(page).innerText();
+      return /\d\d:\d\d:\d\d\.\d{3}/.test(text) && !/\d\d:\d\d:\d\d\.\d{4}/.test(text);
+    }, 'milliseconds');
+    await pick(page, 'Log timestamps', 'Hide timestamps');
+    await until(async () => !/\d\d:\d\d:\d\d/.test(await logRows(page).innerText()), 'no time stamps');
+  },
+  async 'log wrapping, highlighting, font and escaped newlines'(page) {
+    const app = await lokiLines(page);
+    await openLogs(page, `{app="${app}"}`);
+    await amount(page, 8);
+    await pick(page, 'Set line wrap', 'Enable line wrapping and prettify JSON');
+    await shows(page, /\{\s*\n\s*"level"/);
+    await pick(page, 'Set line wrap', 'Disable line wrapping');
+    await until(async () => !/\{\s*\n\s*"level"/.test(await logRows(page).innerText()), 'JSON on one line');
+    await pick(page, 'Set line wrap', 'Enable line wrapping');
+    await page.getByRole('button', { name: /Fix incorrectly escaped newline/ }).click();
+    await shows(page, /first *\n *second/);
+    const tokens = () => logRows(page).locator('.token').count();
+    await until(async () => (await tokens()) > 0, 'highlighted parts');
+    await page.getByRole('button', { name: 'Disable highlighting' }).click();
+    await until(async () => (await tokens()) === 0, 'plain lines');
+    await page.getByRole('button', { name: 'Enable highlighting' }).click();
+    await until(async () => (await tokens()) > 0, 'highlighted parts again');
+    const size = () => logLine(page, 'disk full').getByText('disk full').first()
+      .evaluate((node) => parseFloat(getComputedStyle(node).fontSize));
+    const before = await size();
+    await page.getByRole('button', { name: /^Set (small|large) font$/ }).click();
+    await until(async () => (await size()) !== before, 'another font size');
+  },
+  async 'log download as text, JSON and CSV'(page) {
+    const app = await lokiLines(page);
+    await openLogs(page, `{app="${app}"}`);
+    await amount(page, 8);
+    for (const format of ['txt', 'json', 'csv']) {
+      const [download] = await Promise.all([page.waitForEvent('download'), pick(page, /^Download( logs)?$/, format)]);
+      const chunks = [];
+      for await (const chunk of await download.createReadStream()) chunks.push(chunk);
+      if (!Buffer.concat(chunks).toString().includes('disk full')) throw new Error(`no lines in the ${format} file`);
+    }
+  },
+  async 'log details with filters, chosen fields and statistics'(page) {
+    const app = await lokiLines(page);
+    await openLogs(page, `{app="${app}"} | logfmt`);
+    await logLine(page, 'disk full').getByText('disk full').first().click();
+    for (const group of ['Indexed labels', 'Structured metadata', 'Parsed fields']) {
+      await page.getByText(group).first().waitFor();
+    }
+    const other = page.getByRole('button', { name: /^(Anchor to the right|Display inline)$/ }).first();
+    const was = await other.getAttribute('aria-label');
+    await other.click();
+    await page.getByRole('button', { name: was === 'Display inline' ? 'Anchor to the right' : 'Display inline' })
+      .first().waitFor();
+    const search = page.getByPlaceholder('Search field names and values');
+    await search.fill('user');
+    await page.getByRole('button', { name: 'Ad-hoc statistics' }).first().click();
+    await page.getByTestId('logLabelStats').getByText(/rows have that/).waitFor();
+    await page.getByRole('button', { name: 'Show this field instead of the message' }).first().click();
+    await page.getByText('Showing only selected fields').waitFor();
+    await page.getByRole('button', { name: 'Show original line' }).click();
+    await page.getByRole('button', { name: /^Filter for value/ }).first().click();
+    await until(() => /user *= *.ann/.test(expression(page)), 'a filter for the value');
+    await logLine(page, 'disk full').waitFor();
+    await amount(page, 3);
+    if (!(await search.isVisible())) await logLine(page, 'disk full').getByText('disk full').first().click();
+    await search.fill('user');
+    await page.getByRole('button', { name: /^Filter out value/ }).first().click();
+    await until(() => /user *!= *.ann/.test(expression(page)), 'a filter out of the value');
+  },
+  async 'log context, copy and link to a line'(page) {
+    const app = await lokiLines(page);
+    await openLogs(page, `{app="${app}"} |= "disk"`);
+    await amount(page, 1);
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    const menu = async (item) => {
+      await logLine(page, 'disk full').getByRole('button', { name: 'Log menu' }).click();
+      await page.getByRole('menuitem', { name: item }).click();
+    };
+    await menu('Show context');
+    const dialog = page.getByRole('dialog');
+    await dialog.getByText('cache warm').first().waitFor();
+    await dialog.getByText('request done').first().waitFor();
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    await menu('Copy log line message');
+    await until(async () => (await clipboard(page)) === 'level=error msg="disk full" user=ann', 'the copied line');
+    await page.evaluate(() => navigator.clipboard.writeText(''));
+    await menu('Copy link to log line');
+    let link = '';
+    await until(async () => /\/(goto|explore)/.test(link = await clipboard(page)), 'a link to the line');
+    let { pathname, search } = new URL(link);
+    await page.goto(pathname + search);
+    // A short link redirects to the configured root address, with the panes in either form.
+    await page.waitForURL(/\/explore\?/);
+    // Explore rewrites the address once the line is shown, so the link is read before.
+    if (!/"panelsState".*"id"/.test(decodeURIComponent(page.url()))) throw new Error(`no line in ${page.url()}`);
+    ({ pathname, search } = new URL(page.url()));
+    await page.goto(pathname + search);
+    await logLine(page, 'disk full').waitFor();
+  },
+  async 'log volume from Loki and words of the query'(page) {
+    const app = await lokiLines(page);
+    await openLogs(page, `{app="${app}"} |= "disk"`);
+    await page.getByTestId('data-testid VizLegend series error').waitFor();
+    await logRows(page).locator('.token').filter({ hasText: /^disk$/ }).first().waitFor();
+  },
+  async 'log volume counted from the shown lines'(page) {
+    const panes = { one: { datasource: 'compare-testdata', range: { from: 'now-1h', to: 'now' },
+      queries: [{ refId: 'A', scenarioId: 'logs', datasource: { type: 'grafana-testdata-datasource', uid: 'compare-testdata' } }] } };
+    await page.goto(`/explore?schemaVersion=1&panes=${encodeURIComponent(JSON.stringify(panes))}`);
+    await page.getByRole('button', { name: 'Log menu' }).first().waitFor();
+    await page.locator('[data-testid^="data-testid VizLegend series"]').first().waitFor();
+    await page.locator('.uplot').first().waitFor();
+  },
+  async 'log sample lines under a metric query'(page) {
+    const app = await lokiLines(page);
+    await openLogs(page, `rate({app="${app}"}[5m])`);
+    await page.getByText('Logs sample', { exact: true }).last().click();
+    await page.getByText('disk full').first().waitFor();
+  },
+  async 'log labels kept when the source changes to Loki'(page) {
+    // Loki takes over the labels it knows.
+    const app = await lokiLines(page);
+    await openLogs(page, `up{app="${app}"}`, {}, 'compare-prometheus');
+    await page.getByTestId('data-testid Data source picker select container').locator('input').click();
+    await page.getByText('Flow Loki', { exact: true }).last().click();
+    await until(() => expression(page) === `{app="${app}"}`, 'the labels in the Loki query');
+  },
+  async 'log lines load more at the end of the list'(page) {
+    // The list must scroll, and hold fewer lines than there are.
+    const app = await lokiLines(page);
+    await push(app, Array.from({ length: 80 }, (_, i) => `level=info msg="page" n=${i + 100}`));
+    await openLogs(page, `{app="${app}"} |= "page"`, { maxLines: 60 });
+    // The browser remembers the order, so either end of the stream may be on top.
+    const top = logRows(page).getByText(/n=1(00|79)\b/).first();
+    await top.waitFor();
+    const end = (await top.innerText()).includes('n=100') ? 'n=179' : 'n=100';
+    await top.hover();
+    await until(async () => {
+      await page.mouse.wheel(0, 2000);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      return (await logRows(page).getByText(end).count()) > 0;
+    }, 'a line past the limit');
+  },
+  async 'log live tail with pause, clear and stop'(page) {
+    const app = await lokiLines(page);
+    await openLogs(page, `{app="${app}"}`);
+    await amount(page, 8);
+    await page.getByRole('button', { name: 'Start live stream your logs' }).click();
+    await button(page, 'Pause').first().waitFor();
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    await push(app, ['level=info msg="while live"']);
+    await page.getByText('while live').first().waitFor();
+    await button(page, 'Pause').first().click();
+    await button(page, 'Resume').first().click();
+    await page.getByRole('button', { name: 'Clear logs' }).click();
+    await until(async () => (await page.getByText('while live').count()) === 0, 'a cleared list');
+    await page.getByRole('button', { name: 'Exit live mode' }).click();
+    await until(async () => (await button(page, 'Resume').count()) + (await button(page, 'Pause').count()) === 0, 'the tail stopped');
+  },
   async 'fan a panel out by series'(page) {
     const only = (refId, name) => ({ refId, scenarioId: 'csv_content',
       csvContent: `time,${name}\n2024-01-01T00:00:00Z,1\n2024-01-01T00:30:00Z,2` });
@@ -489,7 +806,10 @@ try {
     }
     contexts.push(context);
   }
-  for (const [name, flow] of Object.entries(flows)) {
+  const only = new RegExp(process.env.FLOWS || '');
+  const chosen = Object.entries(flows).filter(([name]) => only.test(name));
+  if (!chosen.length) throw new Error(`No flow is named like ${only}`);
+  for (const [name, flow] of chosen) {
     const result = { name, outcome: [], requests: [] };
     for (let side = 0; side < servers.length; side++) {
       const page = await contexts[side].newPage();

@@ -2,6 +2,10 @@ name: UI comparison
 
 on:
   workflow_dispatch:
+    inputs:
+      flows:
+        description: Run only the user flows whose name matches this pattern, without the pictures
+        default: ''
 
 permissions:
   contents: read
@@ -34,6 +38,9 @@ jobs:
           GF_UNIFIED_ALERTING_NOTIFICATION_HISTORY_ENABLED: 'true'
           GF_UNIFIED_ALERTING_NOTIFICATION_HISTORY_LOKI_REMOTE_URL: http://127.0.0.1:3100
         ports: ['3001:3000']
+      loki:
+        image: grafana/loki:3.5.9
+        ports: ['3100:3100']
       prometheus:
         image: prom/prometheus:v3.9.1
         ports: ['9090:9090']
@@ -77,6 +84,7 @@ jobs:
           python3 tests/ui-compare/seed.py http://127.0.0.1:3001 > ui-comparison/seed-reference.log 2>&1 || true
           PROMETHEUS_URL=http://127.0.0.1:9090 python3 tests/ui-compare/seed.py http://127.0.0.1:3300 > ui-comparison/seed-zenith.log 2>&1 || true
       - name: Compare routes
+        if: inputs.flows == ''
         run: node tests/ui-compare/compare.mjs
       # After the pictures, so the seeded deliveries stay off the contact point pages.
       - name: Seed Zenith notification history in the temporary CI database
@@ -90,10 +98,13 @@ jobs:
           FROM alert_rule WHERE uid = 'compare-alert';
           SQL
       - name: Test notification history in Zenith
+        if: inputs.flows == ''
         run: node tests/ui-compare/notification-history.mjs
       # After the pictures, because the flows change the seeded data.
       - name: Run user flows
         if: always()
+        env:
+          FLOWS: ${{ inputs.flows }}
         run: node tests/ui-compare/flows.mjs
       - name: Upload comparison report
         if: always()

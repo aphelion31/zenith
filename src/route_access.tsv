@@ -165,9 +165,11 @@ DELETE	/api/datasources/name/{name}	admin	datasources:delete
 GET	/api/datasources/name/{name}	member	datasources:read
 DELETE	/api/datasources/proxy/uid/{uid}/{*path}	editor	datasources:query
 GET	/api/datasources/proxy/uid/{uid}/{*path}	member	datasources:query
+GET	/api/datasources/proxy/uid/{uid}/loki/api/v1/tail	member	datasources:query
 POST	/api/datasources/proxy/uid/{uid}/{*path}	editor	datasources:query
 DELETE	/api/datasources/proxy/{id}/{*path}	editor	datasources:query
 GET	/api/datasources/proxy/{id}/{*path}	member	datasources:query
+GET	/api/datasources/proxy/{id}/loki/api/v1/tail	member	datasources:query
 POST	/api/datasources/proxy/{id}/{*path}	editor	datasources:query
 DELETE	/api/datasources/uid/{uid}	admin	datasources:delete
 GET	/api/datasources/uid/{uid}	member	datasources:read

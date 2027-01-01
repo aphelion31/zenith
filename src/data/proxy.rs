@@ -4,14 +4,20 @@
 //! The answer comes from another server but is shown on our origin, so it is sandboxed and only its
 //! status, content type and body are kept.
 
+use std::{collections::HashMap, time::Duration};
+
 use axum::{
     Extension, Router,
     body::Bytes,
-    extract::{Path, State},
+    extract::{
+        Path, RawQuery, State,
+        ws::{Message, WebSocketUpgrade},
+    },
     http::{HeaderMap, Method, StatusCode, Uri, header},
     response::{IntoResponse, Response},
     routing::get,
 };
+use serde_json::Value;
 use sqlx::PgPool;
 
 use super::{
@@ -32,6 +38,89 @@ pub fn router() -> Router<AppState> {
             get(handle).post(handle).delete(handle),
         )
         .route("/api/datasources/uid/{uid}/resources/{*path}", get(handle).post(handle))
+        // The live tail of the Loki frontend is a WebSocket on the proxy.
+        .route("/api/datasources/proxy/uid/{uid}/loki/api/v1/tail", get(tail))
+        .route("/api/datasources/proxy/{id}/loki/api/v1/tail", get(tail))
+}
+
+/// The older addresses name a data source by its number.
+async fn named_uid(pool: &PgPool, org_id: i64, named: &HashMap<String, String>) -> Result<String, Error> {
+    if let Some(uid) = named.get("uid") {
+        return Ok(uid.clone());
+    }
+    let id = named.get("id").and_then(|id| id.parse::<i64>().ok());
+    sqlx::query_scalar("SELECT uid FROM data_source WHERE org_id = $1 AND id = $2")
+        .bind(org_id)
+        .bind(id)
+        .fetch_optional(pool)
+        .await?
+        .ok_or(Error::new(StatusCode::NOT_FOUND, "Data source not found"))
+}
+
+/// Loki's tail: the new lines of a query as they arrive.
+// ponytail: Loki is asked again every second instead of over a second socket, so its credentials,
+// TLS and egress rules stay those of any request.
+async fn tail(
+    me: Session,
+    State(pool): State<PgPool>,
+    Extension(key): Extension<Key>,
+    Path(named): Path<HashMap<String, String>>,
+    RawQuery(query): RawQuery,
+    upgrade: WebSocketUpgrade,
+) -> Result<Response, Error> {
+    let uid = named_uid(&pool, me.org_id, &named).await?;
+    let source = find_uid(&pool, me.org_id, &uid).await?;
+    let asked = [serde_json::json!({ "datasource": uid })];
+    access::require_sources(&pool, me.org_id, me.account_id, &me.org_role, &asked).await?;
+    if source.kind != "loki" {
+        return Err(Error::new(StatusCode::NOT_FOUND, "This data source has no live tail"));
+    }
+    let secrets = key.open(&source.owner(), &source.secrets)?;
+    let query = query.unwrap_or_default();
+    Ok(upgrade.on_upgrade(move |mut socket| async move {
+        let mut start = (chrono::Utc::now().timestamp_millis() - 3_600_000) * 1_000_000;
+        let mut pace = tokio::time::interval(Duration::from_secs(1));
+        pace.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        loop {
+            tokio::select! {
+                message = socket.recv() => match message {
+                    Some(Ok(Message::Close(_))) | Some(Err(_)) | None => return,
+                    Some(Ok(_)) => continue,
+                },
+                _ = pace.tick() => {}
+            }
+            // Access may have been taken away since the socket opened.
+            if access::require_sources(&pool, me.org_id, me.account_id, &me.org_role, &asked)
+                .await
+                .is_err()
+            {
+                return;
+            }
+            let path = format!("loki/api/v1/query_range?{query}&start={start}&direction=backward&limit=100");
+            let sent = http::forward(&source, &secrets, Method::GET, &path, &HeaderMap::new(), Vec::new()).await;
+            let Ok((status, _, body)) = sent else { continue };
+            let Some((streams, newest)) = status.is_success().then(|| tailed(&body)).flatten() else {
+                continue;
+            };
+            start = newest + 1;
+            if socket.send(Message::Text(streams.into())).await.is_err() {
+                return;
+            }
+        }
+    }))
+}
+
+/// A query answer as a message of the tail, oldest lines first, and the time of the newest line.
+fn tailed(body: &[u8]) -> Option<(String, i64)> {
+    let mut answer: Value = serde_json::from_slice(body).ok()?;
+    let mut newest = None;
+    for stream in answer["data"]["result"].as_array_mut()? {
+        let values = stream["values"].as_array_mut()?;
+        values.reverse();
+        newest = newest.max(values.last().and_then(|line| line[0].as_str()?.parse::<i64>().ok()));
+    }
+    let streams = serde_json::json!({ "streams": answer["data"]["result"].take() });
+    Some((streams.to_string(), newest?))
 }
 
 /// A path that climbs out of the configured base URL, however it is spelled.
@@ -74,25 +163,13 @@ async fn handle(
     me: Session,
     State(pool): State<PgPool>,
     Extension(key): Extension<Key>,
-    Path(named): Path<std::collections::HashMap<String, String>>,
+    Path(named): Path<HashMap<String, String>>,
     method: Method,
     uri: Uri,
     headers: HeaderMap,
     body: Bytes,
 ) -> Result<Response, Error> {
-    let uid = match named.get("uid") {
-        Some(uid) => uid.clone(),
-        // The older form names the data source by its number.
-        None => {
-            let id = named.get("id").and_then(|id| id.parse::<i64>().ok());
-            sqlx::query_scalar("SELECT uid FROM data_source WHERE org_id = $1 AND id = $2")
-                .bind(me.org_id)
-                .bind(id)
-                .fetch_optional(&pool)
-                .await?
-                .ok_or(Error::new(StatusCode::NOT_FOUND, "Data source not found"))?
-        }
-    };
+    let uid = named_uid(&pool, me.org_id, &named).await?;
     let source = find_uid(&pool, me.org_id, &uid).await?;
     access::require_sources(
         &pool,

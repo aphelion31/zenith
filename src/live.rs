@@ -1037,6 +1037,50 @@ mod tests {
     }
 
     #[sqlx::test]
+    async fn the_loki_tail_socket_sends_new_lines_to_the_same_origin_only(pool: PgPool) {
+        use crate::tests::call;
+        use tungstenite::client::IntoClientRequest as _;
+
+        let reply = || async {
+            let now = chrono::Utc::now().timestamp_millis();
+            let stream = json!({ "stream": { "app": "web" },
+                "values": [[format!("{now}000000"), "second"], [format!("{}000000", now - 1), "first"]] });
+            Json(json!({ "status": "success", "data": { "resultType": "streams", "result": [stream] } }))
+        };
+        let loki = axum::Router::new().fallback(reply);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, loki).await.unwrap() });
+        viewer(&pool).await;
+        let source = json!({ "name": "L", "uid": "loki", "type": "loki", "url": url });
+        let (status, _) = call(&pool, "POST", "/api/datasources", Some("superadmin"), Some(source)).await;
+        assert_eq!(status, 200);
+
+        let server = Server::start(&pool).await;
+        let tail = |origin: Option<&'static str>| {
+            let path = "api/datasources/proxy/uid/loki/loki/api/v1/tail?query=%7Bapp%3D%22web%22%7D";
+            let mut request = format!("ws://{}/{path}", server.address).into_client_request().unwrap();
+            request
+                .headers_mut()
+                .insert(sso::HEADER, ticket("user").parse().unwrap());
+            if let Some(origin) = origin {
+                request.headers_mut().insert("origin", origin.parse().unwrap());
+            }
+            connect_async(request)
+        };
+        assert!(tail(Some("https://elsewhere.example")).await.is_err());
+        let mut socket = tail(None).await.unwrap().0;
+        let message = socket.next().await.unwrap().unwrap().into_text().unwrap();
+        let sent: Value = serde_json::from_str(&message).unwrap();
+        let values = &sent["streams"][0]["values"];
+        assert_eq!(
+            (&values[0][1], &values[1][1]),
+            (&json!("first"), &json!("second")),
+            "{sent}"
+        );
+    }
+
+    #[sqlx::test]
     async fn line_protocol_is_taken_over_a_socket_from_editors_only(pool: PgPool) {
         use tungstenite::client::IntoClientRequest as _;
         viewer(&pool).await;

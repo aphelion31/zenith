@@ -10,6 +10,7 @@ import hmac
 import http.client
 import json
 import os
+import socket
 import sys
 import threading
 import time
@@ -46,6 +47,8 @@ class Proxy(BaseHTTPRequestHandler):
             return self.send_error(403)
         headers = {k: v for k, v in self.headers.items() if k.lower() not in DROP}
         headers.update({"host": host, "x-forwarded-host": host, "x-orbit-sso": ticket(role)})
+        if self.headers.get("upgrade", "").lower() == "websocket":
+            return self.tunnel(headers)
         body = self.rfile.read(int(self.headers.get("content-length") or 0))
         status, replied, data = forward(self.command, self.path, headers, body)
         self.send_response(status)
@@ -56,6 +59,31 @@ class Proxy(BaseHTTPRequestHandler):
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(data)
+
+    def tunnel(self, headers):
+        """A WebSocket: the request is passed on, then bytes both ways until either side closes."""
+        headers["connection"] = "Upgrade"
+        head = f"{self.command} {self.path} HTTP/1.1\r\n" + "".join(f"{k}: {v}\r\n" for k, v in headers.items())
+        with socket.create_connection(("127.0.0.1", upstream)) as server:
+            server.sendall((head + "\r\n").encode("latin-1"))
+
+            def pipe(read, write, other):
+                try:
+                    while data := read(65536):
+                        write(data)
+                except OSError:
+                    pass
+                finally:
+                    try:
+                        other.shutdown(socket.SHUT_RDWR)
+                    except OSError:
+                        pass
+
+            back = threading.Thread(target=pipe, args=(server.recv, self.connection.sendall, self.connection))
+            back.start()
+            pipe(self.rfile.read1, server.sendall, server)
+            back.join()
+        self.close_connection = True
 
     do_GET = do_HEAD = do_POST = do_PUT = do_PATCH = do_DELETE = handle_one
 

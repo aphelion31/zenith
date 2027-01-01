@@ -25,44 +25,44 @@ inspector	errors of the run	done	test the_inspector_shows_statistics_requests_js
 inspector	log lines as a text file	done	test the_inspector_shows_statistics_requests_json_tables_and_files
 inspector	trace as a file (Jaeger, Zipkin, OTLP)	done	test a_trace_has_a_header_overview_filters_matches_graphs_and_files
 history	run a query again	done	
-history	comment on a query	done	the_history_page_finds_comments_shares_saves_and_forgets
+history	comment on a query	done	tests: history::tests::a_person_keeps_searches_and_stars_their_own_queries
 history	copy the text of a query	done	test the_history_page_finds_comments_shares_saves_and_forgets
 history	copy a short link to a query	done	the_history_page_finds_comments_shares_saves_and_forgets
-history	delete a query	done	the_history_page_finds_comments_shares_saves_and_forgets
-history	star a query	done	the_history_page_finds_comments_shares_saves_and_forgets
+history	delete a query	done	tests: history::tests::a_person_keeps_searches_and_stars_their_own_queries
+history	star a query	done	tests: history::tests::a_person_keeps_searches_and_stars_their_own_queries
 history	add an entry to the saved queries	done	the_history_page_finds_comments_shares_saves_and_forgets
-history	oldest or newest first	done	the_history_page_finds_comments_shares_saves_and_forgets
-history	search queries and comments	done	the_history_page_finds_comments_shares_saves_and_forgets
-history	filter by several sources	done	the_history_page_finds_comments_shares_saves_and_forgets
-history	filter by date	done	the_history_page_finds_comments_shares_saves_and_forgets
+history	oldest or newest first	done	tests: history::tests::a_person_keeps_searches_and_stars_their_own_queries
+history	search queries and comments	done	tests: history::tests::a_person_keeps_searches_and_stars_their_own_queries
+history	filter by several sources	done	tests: history::tests::a_person_keeps_searches_and_stars_their_own_queries
+history	filter by date	done	tests: history::tests::a_person_keeps_searches_and_stars_their_own_queries
 history	starred queries first by choice	done	the_history_page_finds_comments_shares_saves_and_forgets
-history	unstarred queries go after two weeks	done	unstarred_queries_go_after_two_weeks
-logs	volume from the source (Loki, Elasticsearch)	done	tests loki_counts_its_own_volume_and_shows_lines_behind_a_metric_query, elasticsearch_counts_its_own_volume
-logs	volume counted from the shown lines	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
-logs	more lines when scrolled to the end	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
-logs	oldest or newest first	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
-logs	search in the shown lines	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
-logs	deduplication (exact, numbers, signature)	done	ui::explore::logs::tests::lines_are_folded_unescaped_and_laid_out
-logs	filter by level	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
-logs	time stamps off, milliseconds, nanoseconds	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
-logs	wrap lines, JSON on several lines	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail, ui::explore::logs::tests::lines_are_folded_unescaped_and_laid_out
-logs	highlighting on and off	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
-logs	small or large font	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
-logs	undo escaped newlines	done	ui::explore::logs::tests::lines_are_folded_unescaped_and_laid_out
-logs	download as text, JSON, CSV	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
-logs	number of lines, common labels, bytes read	done	tests log_lines_have_volume_controls_details_context_and_a_live_tail, loki_counts_its_own_volume_and_shows_lines_behind_a_metric_query
-logs	words of the query highlighted	done	ui::explore::tests::loki_counts_its_own_volume_and_shows_lines_behind_a_metric_query
-logs	details with filter for and filter out	done	ui::explore::tests::loki_counts_its_own_volume_and_shows_lines_behind_a_metric_query, ui::explore::logs::tests::levels_selectors_and_filters_are_read
-logs	choose the fields shown in the list	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
-logs	statistics of a field	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
-logs	fields grouped by type (Loki)	done	test loki_counts_its_own_volume_and_shows_lines_behind_a_metric_query
-logs	details below the line or at the side	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
-logs	lines around a line	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
-logs	copy a line	done	test log_lines_have_volume_controls_details_context_and_a_live_tail
-logs	link to a line	done	ui::explore::tests::log_lines_have_volume_controls_details_context_and_a_live_tail
-logs	live tail with pause, clear and stop	done	test log_lines_have_volume_controls_details_context_and_a_live_tail; the pause and clear script is not run in a browser
-logs	sample lines under a metric query (Loki)	done	ui::explore::tests::loki_counts_its_own_volume_and_shows_lines_behind_a_metric_query
-logs	keep labels when the source changes to logs	done	ui::explore::tests::loki_counts_its_own_volume_and_shows_lines_behind_a_metric_query
+history	unstarred queries go after two weeks	done	tests: history::tests::unstarred_queries_go_after_two_weeks
+logs	volume from the source (Loki, Elasticsearch)	done	tests/ui-compare/flows.mjs 'log volume from Loki and words of the query' (ui-compare run 53163587261), test data::tests::elasticsearch_aggregations
+logs	volume counted from the shown lines	done	tests/ui-compare/flows.mjs 'log volume counted from the shown lines' (ui-compare run 53163587261)
+logs	more lines when scrolled to the end	done	tests/ui-compare/flows.mjs 'log lines load more at the end of the list' (ui-compare run 53163587261)
+logs	oldest or newest first	done	tests/ui-compare/flows.mjs 'log meta, order and search' (ui-compare run 53163587261)
+logs	search in the shown lines	done	tests/ui-compare/flows.mjs 'log meta, order and search' (ui-compare run 53163587261)
+logs	deduplication (exact, numbers, signature)	done	tests/ui-compare/flows.mjs 'log deduplication, levels and time stamps' (ui-compare run 53163587261)
+logs	filter by level	done	tests/ui-compare/flows.mjs 'log deduplication, levels and time stamps' (ui-compare run 53163587261)
+logs	time stamps off, milliseconds, nanoseconds	done	tests/ui-compare/flows.mjs 'log deduplication, levels and time stamps' (ui-compare run 53163587261)
+logs	wrap lines, JSON on several lines	done	tests/ui-compare/flows.mjs 'log wrapping, highlighting, font and escaped newlines' (ui-compare run 53163587261)
+logs	highlighting on and off	done	tests/ui-compare/flows.mjs 'log wrapping, highlighting, font and escaped newlines' (ui-compare run 53163587261)
+logs	small or large font	done	tests/ui-compare/flows.mjs 'log wrapping, highlighting, font and escaped newlines' (ui-compare run 53163587261)
+logs	undo escaped newlines	done	tests/ui-compare/flows.mjs 'log wrapping, highlighting, font and escaped newlines' (ui-compare run 53163587261)
+logs	download as text, JSON, CSV	done	tests/ui-compare/flows.mjs 'log download as text, JSON and CSV' (ui-compare run 53163587261)
+logs	number of lines, common labels, bytes read	done	tests/ui-compare/flows.mjs 'log meta, order and search' (ui-compare run 53163587261), test data::tests::loki_log_lines_with_a_custom_header
+logs	words of the query highlighted	done	tests/ui-compare/flows.mjs 'log volume from Loki and words of the query' (ui-compare run 53163587261)
+logs	details with filter for and filter out	done	tests/ui-compare/flows.mjs 'log details with filters, chosen fields and statistics' (ui-compare run 53163587261)
+logs	choose the fields shown in the list	done	tests/ui-compare/flows.mjs 'log details with filters, chosen fields and statistics' (ui-compare run 53163587261)
+logs	statistics of a field	done	tests/ui-compare/flows.mjs 'log details with filters, chosen fields and statistics' (ui-compare run 53163587261)
+logs	fields grouped by type (Loki)	done	tests/ui-compare/flows.mjs 'log details with filters, chosen fields and statistics' (ui-compare run 53163587261), test data::tests::loki_log_lines_with_a_custom_header
+logs	details below the line or at the side	done	tests/ui-compare/flows.mjs 'log details with filters, chosen fields and statistics' (ui-compare run 53163587261)
+logs	lines around a line	done	tests/ui-compare/flows.mjs 'log context, copy and link to a line' (ui-compare run 53163587261)
+logs	copy a line	done	tests/ui-compare/flows.mjs 'log context, copy and link to a line' (ui-compare run 53163587261)
+logs	link to a line	done	tests/ui-compare/flows.mjs 'log context, copy and link to a line' (ui-compare run 53163587261)
+logs	live tail with pause, clear and stop	done	tests/ui-compare/flows.mjs 'log live tail with pause, clear and stop' (ui-compare run 53163587261), test live::tests::the_loki_tail_socket_sends_new_lines_to_the_same_origin_only
+logs	sample lines under a metric query (Loki)	done	tests/ui-compare/flows.mjs 'log sample lines under a metric query' (ui-compare run 53163587261)
+logs	keep labels when the source changes to logs	done	tests/ui-compare/flows.mjs 'log labels kept when the source changes to Loki' (ui-compare run 53163587261)
 traces	header with name, start, duration, services	done	test a_trace_has_a_header_overview_filters_matches_graphs_and_files
 traces	overview strip to choose a part of the trace	done	test a_trace_has_a_header_overview_filters_matches_graphs_and_files
 traces	attributes, events and links of a span	done	test a_trace_has_a_header_overview_filters_matches_graphs_and_files

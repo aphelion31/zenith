@@ -326,8 +326,9 @@ async fn prometheus_range_query_and_health(pool: PgPool) {
 async fn loki_log_lines_with_a_custom_header(pool: PgPool) {
     let (url, seen) = stub(
         json!({ "status": "success", "data": { "resultType": "streams", "result": [
-        { "stream": { "app": "web" }, "values": [["1700000001000000000", "hello"]] }
-    ] } }),
+        { "stream": { "app": "web" }, "values": [["1700000001000000000", "hello",
+            { "structuredMetadata": { "trace_id": "abc" }, "parsed": { "took": "5" } }]] }
+    ], "stats": { "summary": { "totalBytesProcessed": 2048 } } } }),
     )
     .await;
     let uid = create(
@@ -345,13 +346,16 @@ async fn loki_log_lines_with_a_custom_header(pool: PgPool) {
     let found = values(&out, "A");
     assert_eq!(
         json!([found[0], found[1], found[2], found[3]]),
-        json!([[{ "app": "web" }], [1700000001000_i64], ["hello"], ["1700000001000000000"]])
+        json!([[{ "app": "web", "trace_id": "abc", "took": "5" }], [1700000001000_i64], ["hello"],
+               ["1700000001000000000"]])
     );
+    assert_eq!(found[4], json!([{ "app": "I", "trace_id": "S", "took": "P" }]), "{out}");
     assert!(
-        found[4][0].as_str().unwrap().starts_with("1700000001000000000_"),
+        found[5][0].as_str().unwrap().starts_with("1700000001000000000_"),
         "{out}"
     );
     let meta = &out["results"]["A"]["frames"][0]["schema"]["meta"];
+    assert_eq!(meta["stats"][0]["value"], 2048, "{out}");
     assert_eq!(meta["custom"]["frameType"], "LabeledTimeValues", "{out}");
     assert_eq!(meta["executedQueryString"], "Expr: {app=\"web\"}", "{out}");
     let health = call(&pool, "GET", &format!("/api/datasources/uid/{uid}/health"), ADMIN, None).await;
