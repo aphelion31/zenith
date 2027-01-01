@@ -178,7 +178,7 @@ const shows = async (page, pattern) => until(async () => pattern.test(await logR
 const amount = async (page, wanted) => until(async () => (await logLines(page).count()) === wanted, `${wanted} lines`);
 const pick = async (page, control, item) => {
   await page.getByRole('button', { name: control }).first().click();
-  await page.getByRole('menuitem', { name: item }).click();
+  await page.getByRole('menuitem', { name: item, exact: true }).click();
 };
 const clipboard = (page) => page.evaluate(() => navigator.clipboard.readText());
 
@@ -696,14 +696,13 @@ const flows = {
     await until(async () => /\/(goto|explore)/.test(link = await clipboard(page)), 'a link to the line');
     let { pathname, search } = new URL(link);
     await page.goto(pathname + search);
-    await page.waitForURL(/\/explore\?.*panes=/);
-    // A short link redirects to the configured root address.
+    // A short link redirects to the configured root address, with the panes in either form.
+    await page.waitForURL(/\/explore\?/);
     ({ pathname, search } = new URL(page.url()));
     await page.goto(pathname + search);
     await logLine(page, 'disk full').waitFor();
-    if (!JSON.parse(new URL(page.url()).searchParams.get('panes')).one.panelsState?.logs?.id) {
-      throw new Error(`the link names no line: ${page.url()}`);
-    }
+    await until(() => Object.values(JSON.parse(new URL(page.url()).searchParams.get('panes') ?? '{}'))
+      .some((pane) => pane.panelsState?.logs?.id), 'the line named in the address');
   },
   async 'log volume from Loki and words of the query'(page) {
     const app = await lokiLines(page);
@@ -722,31 +721,35 @@ const flows = {
   async 'log sample lines under a metric query'(page) {
     const app = await lokiLines(page);
     await openLogs(page, `rate({app="${app}"}[5m])`);
-    await page.getByText('Logs sample', { exact: true }).click();
+    await page.getByText('Logs sample', { exact: true }).last().click();
     await page.getByText('disk full').first().waitFor();
   },
   async 'log labels kept when the source changes to Loki'(page) {
-    await lokiLines(page);
-    await openLogs(page, 'up{job="flow"}', {}, 'compare-prometheus');
+    // Loki takes over the labels it knows.
+    const app = await lokiLines(page);
+    await openLogs(page, `up{app="${app}"}`, {}, 'compare-prometheus');
     await page.getByTestId('data-testid Data source picker select container').locator('input').click();
     await page.getByText('Flow Loki', { exact: true }).last().click();
-    await until(() => expression(page) === '{job="flow"}', 'the labels in the Loki query');
+    await until(() => expression(page) === `{app="${app}"}`, 'the labels in the Loki query');
   },
   async 'log lines load more at the end of the list'(page) {
+    // The list must scroll, and hold fewer lines than there are.
     const app = await lokiLines(page);
-    await openLogs(page, `{app="${app}"}`, { maxLines: 4 });
-    await amount(page, 4);
-    await logLines(page).last().hover();
+    await push(app, Array.from({ length: 80 }, (_, i) => `level=info msg="page" n=${i + 100}`));
+    await openLogs(page, `{app="${app}"} |= "page"`, { maxLines: 60 });
+    await logRows(page).getByText('n=179').first().waitFor();
+    await logRows(page).getByText('n=179').first().hover();
     await until(async () => {
-      await page.mouse.wheel(0, 600);
-      return (await logLines(page).count()) > 4;
-    }, 'more lines');
+      await page.mouse.wheel(0, 2000);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      return (await logRows(page).getByText('n=105').count()) > 0;
+    }, 'a line past the limit');
   },
   async 'log live tail with pause, clear and stop'(page) {
     const app = await lokiLines(page);
     await openLogs(page, `{app="${app}"}`);
     await amount(page, 8);
-    await button(page, 'Live').click();
+    await page.getByRole('button', { name: 'Start live stream your logs' }).click();
     await button(page, 'Pause').first().waitFor();
     await new Promise((resolve) => setTimeout(resolve, 2000));
     await push(app, ['level=info msg="while live"']);

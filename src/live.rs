@@ -41,6 +41,7 @@ use crate::{AppState, error::Error, session, session::Session};
 mod lines;
 mod plugin;
 pub mod relay;
+mod tail;
 
 const DEFAULT_CONNECTIONS: usize = 100;
 const DEFAULT_QUEUE_BYTES: usize = 4 * 1024 * 1024;
@@ -191,17 +192,21 @@ impl Viewer {
             .unwrap_or(true)
     }
 
-    /// A simulation is for those who may query its test data source.
+    /// A simulation or a log tail is for those who may query its data source.
     async fn may_stream(&self, role: &str, channel: &str) -> bool {
-        let Some((uid, _)) = crate::data::sim_channel(channel) else {
-            return false;
+        let (uid, kinds): (&str, &[&str]) = match tail::uid(channel) {
+            Some(uid) => (uid, &["loki"]),
+            None => match crate::data::sim_channel(channel) {
+                Some((uid, _)) => (uid, &["testdata", "grafana-testdata-datasource"]),
+                None => return false,
+            },
         };
         let source: Result<bool, _> = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM data_source WHERE org_id = $1 AND uid = $2
-             AND kind IN ('testdata', 'grafana-testdata-datasource'))",
+            "SELECT EXISTS (SELECT 1 FROM data_source WHERE org_id = $1 AND uid = $2 AND kind = ANY($3))",
         )
         .bind(self.org_id)
         .bind(uid)
+        .bind(kinds)
         .fetch_one(&self.pool)
         .await;
         let query = json!({ "datasource": { "uid": uid } });
@@ -328,6 +333,9 @@ async fn serve(socket: WebSocket, viewer: Viewer, mut events: broadcast::Receive
     let mut feed = plugin::Feed::default();
     let mut pace = tokio::time::interval(Duration::from_millis(plugin::TICK));
     pace.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    let mut tails: HashMap<String, tail::Tail> = HashMap::new();
+    let mut follow = tokio::time::interval(Duration::from_secs(1));
+    follow.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         tokio::select! {
             message = socket.next() => {
@@ -349,6 +357,14 @@ async fn serve(socket: WebSocket, viewer: Viewer, mut events: broadcast::Receive
                     };
                     // Nothing back means the client may no longer be here.
                     let Some(reply) = reply else { return };
+                    let sent = &request["subscribe"];
+                    if let Some(client) = sent["channel"].as_str()
+                        && let Some(uid) = channels.get(client).and_then(|internal| tail::uid(internal))
+                        && let Some(tail) = tail::Tail::new(uid, &sent["data"])
+                    {
+                        tails.insert(client.to_owned(), tail);
+                    }
+                    tails.retain(|client, _| channels.contains_key(client));
                     if !reply.is_null() && !outbox.send(reply) {
                         return;
                     }
@@ -398,6 +414,20 @@ async fn serve(socket: WebSocket, viewer: Viewer, mut events: broadcast::Receive
                     }
                 }
             }
+            _ = follow.tick(), if !tails.is_empty() => {
+                let Some(role) = viewer.role().await else { return };
+                for (client, tail) in &mut tails {
+                    let Some(internal) = channels.get(client) else { continue };
+                    if !viewer.may_read(&role, internal, false).await {
+                        continue;
+                    }
+                    let asked = tokio::time::timeout(Duration::from_secs(5), tail.due(&viewer.pool, viewer.org_id));
+                    let Ok(Some(data)) = asked.await else { continue };
+                    if !outbox.send(json!({ "push": { "channel": client, "pub": { "data": data } } })) {
+                        return;
+                    }
+                }
+            }
             _ = beat.tick() => {
                 // The protocol's own ping is an empty reply.
                 let alive = outbox.put(Message::Ping(Bytes::new())) && (!framed || outbox.send(json!({})));
@@ -440,7 +470,7 @@ fn internal(channel: &str) -> Option<String> {
     if let Some(uid) = rest.strip_prefix("grafana/dashboard/uid/") {
         return Some(format!("dashboard/{uid}"));
     }
-    (rest.starts_with("stream/") || plugin::known(rest)).then(|| rest.to_owned())
+    (rest.starts_with("stream/") || plugin::known(rest) || tail::uid(rest).is_some()).then(|| rest.to_owned())
 }
 
 /// Whether an event is for a subscription. What is published to a whole stream, unless it is raw
@@ -1034,6 +1064,46 @@ mod tests {
             .unwrap();
         let denied = reply(&mut socket).await;
         assert_eq!(denied["error"]["code"], 103, "{denied}");
+    }
+
+    #[sqlx::test]
+    async fn a_loki_tail_channel_sends_the_lines_of_its_query(pool: PgPool) {
+        use crate::tests::call;
+
+        let reply = || async {
+            let now = chrono::Utc::now().timestamp_millis();
+            Json(
+                json!({ "status": "success", "data": { "resultType": "streams", "result": [
+                { "stream": { "app": "web" }, "values": [[format!("{now}000000"), "hello"]] } ] } }),
+            )
+        };
+        let loki = axum::Router::new().fallback(reply);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, loki).await.unwrap() });
+        viewer(&pool).await;
+        let source = json!({ "name": "L", "uid": "loki", "type": "loki", "url": url });
+        let (status, _) = call(&pool, "POST", "/api/datasources", Some("superadmin"), Some(source)).await;
+        assert_eq!(status, 200);
+
+        let server = Server::start(&pool).await;
+        let mut socket = server.open("user", None).await.unwrap();
+        let connect = json!({ "id": 1, "connect": {} }).to_string();
+        socket.send(tungstenite::Message::text(connect)).await.unwrap();
+        let subscribe = json!({ "id": 2, "subscribe": { "channel": "default/ds/loki/tail/one",
+            "data": { "refId": "A", "expr": "{app=\"web\"}" } } });
+        socket
+            .send(tungstenite::Message::text(subscribe.to_string()))
+            .await
+            .unwrap();
+        loop {
+            let message = next(&mut socket).await.unwrap();
+            let data = &message["push"]["pub"]["data"];
+            if data["data"]["values"].is_array() {
+                assert_eq!(data["data"]["values"][2], json!(["hello"]), "{message}");
+                break;
+            }
+        }
     }
 
     #[sqlx::test]

@@ -194,7 +194,7 @@ impl Shape {
         let (mut labels, mut times, mut lines, mut exact, mut types, mut ids) =
             (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
         let mut twins: HashMap<String, usize> = HashMap::new();
-        let (mut typed, mut read) = (self.query["labelTypes"] == true, None);
+        let (mut typed, mut read) = (false, None);
         for frame in frames {
             let [time, line, nanos, rest @ ..] = frame.fields.as_slice() else {
                 continue;
@@ -205,30 +205,32 @@ impl Shape {
                 continue;
             };
             let stream = json!(line.labels);
-            for ((time, text), full) in at.iter().zip(text).zip(full) {
+            // With categorized labels a line brings its metadata and parsed fields along.
+            let mut cells = None;
+            if let Some(field) = rest.first()
+                && let Values::Text(found) = &field.values
+            {
+                typed = true;
+                read = read.or_else(|| field.labels.get("bytesRead")?.parse::<u64>().ok());
+                cells = Some(found);
+            }
+            for (row, ((time, text), full)) in at.iter().zip(text).zip(full).enumerate() {
+                let cell = cells.and_then(|cells| cells.get(row)?.as_deref());
+                let (own, kinds) = categorized(&stream, cell);
                 let mut hash = Sha256::new();
                 hash.update(text.as_deref().unwrap_or_default());
                 hash.update("_");
-                hash.update(stream.to_string());
+                hash.update(own.to_string());
                 let full = full.as_deref().unwrap_or_default();
                 let id = format!("{full}_{}", &hex::encode(hash.finalize())[..8]);
                 let seen = twins.entry(id.clone()).or_default();
                 ids.push(if *seen == 0 { id } else { format!("{id}_{seen}") });
                 *seen += 1;
-                labels.push(stream.clone());
+                labels.push(own);
+                types.push(kinds);
                 times.push(*time);
                 lines.push(text.clone());
                 exact.push(full.to_owned());
-            }
-            if let Some(field) = rest.first()
-                && let Values::Text(cells) = &field.values
-            {
-                typed = true;
-                read = read.or_else(|| field.labels.get("bytesRead")?.parse::<u64>().ok());
-                let parsed = cells
-                    .iter()
-                    .map(|cell| cell.as_deref().and_then(|c| serde_json::from_str::<Value>(c).ok()));
-                types.extend(parsed.map(|types| types.unwrap_or_else(|| json!({}))));
             }
         }
         let json_column =
@@ -244,7 +246,6 @@ impl Shape {
             let mut column = json_column("labelTypes");
             column["config"] = json!({ "custom": { "hidden": true } });
             fields.push(column);
-            types.resize(ids.len(), json!({}));
             values.push(json!(types));
         }
         fields.push(json!({ "name": "id", "type": "string" }));
@@ -259,6 +260,23 @@ impl Shape {
         }
         json!({ "schema": { "refId": ref_id, "name": "", "meta": meta, "fields": fields }, "data": { "values": values } })
     }
+}
+
+/// A line's labels with what Loki sent along, and where each came from: indexed (`I`), structured
+/// metadata (`S`) or parsed by the query (`P`).
+fn categorized(stream: &Value, cell: Option<&str>) -> (Value, Value) {
+    let mut labels = stream.as_object().cloned().unwrap_or_default();
+    let mut kinds: serde_json::Map<String, Value> = labels.keys().map(|k| (k.clone(), json!("I"))).collect();
+    let sent: Value = cell
+        .and_then(|cell| serde_json::from_str(cell).ok())
+        .unwrap_or_default();
+    for (part, kind) in [("structuredMetadata", "S"), ("parsed", "P")] {
+        for (key, value) in sent[part].as_object().into_iter().flatten() {
+            labels.insert(key.clone(), value.clone());
+            kinds.insert(key.clone(), json!(kind));
+        }
+    }
+    (labels.into(), kinds.into())
 }
 
 /// A Graphite series: `time` and `value`, shown under the target.

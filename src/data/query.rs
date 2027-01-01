@@ -220,6 +220,13 @@ pub(crate) fn wire_frame(frame: &Frame, ref_id: &str) -> Value {
     frame.to_json(ref_id)
 }
 
+/// Log lines as `/api/ds/query` answers a Loki source, for a live tail to push.
+pub(crate) fn wire_lines(frames: &[Frame], query: &Value, range: Range) -> Option<Value> {
+    let shape = dataplane::Shape::new("loki", &Value::Null, query, range);
+    let ref_id = query["refId"].as_str().unwrap_or("A");
+    shape.frames(frames, ref_id).into_iter().next()
+}
+
 /// The frames of one query as the answer carries them, `shape` for Loki and Prometheus.
 fn wire(frames: &[Frame], ref_id: &str, shape: Option<&dataplane::Shape>) -> Vec<Value> {
     match shape {
@@ -284,13 +291,14 @@ pub async fn handle(
     // The frontend takes the bounds of a heatmap apart itself, so it gets the counts as they are.
     // The shapes above keep the format that was asked for.
     for query in &mut request.queries {
-        let prometheus = source_uid(query).is_some_and(|uid| {
-            kinds
-                .iter()
-                .any(|(found, kind, _)| found == uid && kind == "prometheus")
-        });
-        if prometheus && query["format"] == "heatmap" {
+        let found = source_uid(query).and_then(|uid| kinds.iter().find(|(found, _, _)| found == uid));
+        let Some((_, kind, json_data)) = found else { continue };
+        if kind == "prometheus" && query["format"] == "heatmap" {
             query["format"] = json!("time_series");
+        }
+        // The frontend tells indexed labels, structured metadata and parsed fields apart.
+        if kind == "loki" && json_data["logsDataplane"] != true {
+            query["labelTypes"] = json!(true);
         }
     }
     let mut results = run_for(&pool, &me, std::mem::take(&mut request.queries), range).await?;
