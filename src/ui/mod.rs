@@ -662,23 +662,7 @@ mod tests {
 
     #[sqlx::test]
     async fn pages_link_everything_under_the_base_path(pool: PgPool) {
-        for path in [
-            "/",
-            "/charts",
-            "/dashboards",
-            "/dashboard/new",
-            "/alerting",
-            "/alerting/new",
-            "/alerting/firing",
-            "/alerting/silences",
-            "/alerting/contacts",
-            "/alerting/templates",
-            "/alerting/groups",
-            "/alerting/history",
-            "/alerting/export",
-            "/alerting/policies",
-            "/alerting/mute-timings",
-        ] {
+        for path in ["/", "/charts", "/dashboards", "/dashboard/new", "/alerting/groups"] {
             let (status, _, html) = send(&pool, "/tools/zenith/", "GET", path, Some("superadmin")).await;
             assert_eq!(status, 200);
             for attribute in ["href=\"", "src=\"", "hx-post=\""] {

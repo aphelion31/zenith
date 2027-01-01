@@ -1236,7 +1236,7 @@ async fn a_person_leaves_entries_out_of_their_own_menu(pool: PgPool) {
     assert_eq!(left.matches("<a ").count(), 4, "{left}");
     assert!(!left.contains("/alerting") && !left.contains("/admin"), "{left}");
     assert!(html.contains("value=\"/alerting\" checked"), "{html}");
-    assert_eq!(send(&pool, "superadmin", "/alerting", None).await.0, 200);
+    assert_eq!(send(&pool, "superadmin", "/alerting/groups", None).await.0, 200);
     let (_, _, html) = send(&pool, "user", "/bookmarks", None).await;
     assert!(
         menu(&html).contains("/alerting") && !html.contains("value=\"/admin\""),

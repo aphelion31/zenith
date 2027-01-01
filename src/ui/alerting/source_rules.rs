@@ -1,21 +1,19 @@
-//! Rule groups that data sources keep themselves, listed and edited as their YAML.
+//! Rule groups that data sources keep themselves, and which of them Zenith copies.
 
 use std::collections::HashMap;
 
 use askama::Template;
 use axum::{
     Extension, Form,
-    extract::{Path, State},
+    extract::State,
     http::StatusCode,
     response::{IntoResponse as _, Redirect, Response},
 };
-use serde::Deserialize;
-use serde_json::Value;
 use sqlx::PgPool;
 
 use super::{Base, Shell, encode, items, open, page, problem, text};
 use crate::{
-    alerting::{ruler as api, ruler_sync},
+    alerting::ruler_sync,
     data::{self, ruler},
     error::Error,
     session::Session,
@@ -163,225 +161,5 @@ pub(super) async fn keep(
     match ruler_sync::set(&pool, &me, field("source"), field("folder")).await {
         Ok(()) => Redirect::to(&base.url("/alerting/sources")).into_response(),
         Err(error) => problem(base, Error::from(error).status()),
-    }
-}
-
-struct Shown {
-    name: String,
-    query: String,
-    state: String,
-}
-
-#[derive(Template)]
-#[template(path = "alerting_source_group.html")]
-struct View {
-    shell: Shell,
-    title: String,
-    rules: Vec<Shown>,
-    /// The edit page, empty for someone who may not change it.
-    edit: String,
-}
-
-pub(super) async fn view(
-    Extension(base): Extension<Base>,
-    State(pool): State<PgPool>,
-    me: Result<Session, Error>,
-    Path((uid, namespace, group)): Path<(String, String, String)>,
-) -> Response {
-    let (shell, me) = match open(&base, &pool, me, "alerts").await {
-        Ok(ready) => ready,
-        Err(status) => return problem(base, status),
-    };
-    let listed = match data::ruler_groups(&pool, &me, &uid).await {
-        Ok(listed) => listed,
-        Err(error) => return problem(base, error.status()),
-    };
-    let Some(found) = items(&listed).find(|g| g["file"] == namespace.as_str() && g["name"] == group.as_str()) else {
-        return problem(base, StatusCode::NOT_FOUND);
-    };
-    let rules = items(&found["rules"])
-        .map(|rule: &Value| Shown {
-            name: text(&rule["name"]),
-            query: text(&rule["query"]),
-            state: text(if rule["state"].is_string() {
-                &rule["state"]
-            } else {
-                &rule["health"]
-            }),
-        })
-        .collect();
-    let edit = match me.require_editor() {
-        Ok(()) => link(&base, &uid, &namespace, &group, "edit"),
-        Err(_) => String::new(),
-    };
-    page(
-        StatusCode::OK,
-        &View {
-            shell,
-            title: group,
-            rules,
-            edit,
-        },
-    )
-}
-
-#[derive(Template)]
-#[template(path = "alerting_source_editor.html")]
-struct Editor {
-    shell: Shell,
-    action: String,
-    /// The namespace field is shown for a new group only.
-    new: bool,
-    namespace: String,
-    yaml: String,
-    error: String,
-}
-
-async fn editor_of(base: &Base, pool: &PgPool, me: Result<Session, Error>) -> Result<(Shell, Session), StatusCode> {
-    let (shell, me) = open(base, pool, me, "alerts").await?;
-    me.require_editor().map_err(|e| e.status())?;
-    Ok((shell, me))
-}
-
-#[derive(Deserialize)]
-pub(super) struct Posted {
-    #[serde(default)]
-    namespace: String,
-    yaml: String,
-}
-
-/// Writes the typed group. A renamed one takes the place of `old`.
-async fn store(
-    pool: &PgPool,
-    me: &Session,
-    uid: &str,
-    namespace: &str,
-    old: Option<&str>,
-    yaml: &str,
-) -> Result<(), (StatusCode, String)> {
-    let said = |error: Error| (error.status(), error.to_string());
-    let group: Value = serde_yaml_ng::from_str(yaml)
-        .map_err(|error| (StatusCode::BAD_REQUEST, format!("The YAML cannot be read: {error}")))?;
-    api::write(pool, me, uid, namespace, &group).await.map_err(said)?;
-    match old {
-        Some(old) if group["name"] != old => api::delete(pool, me, uid, &[namespace, old]).await.map_err(said),
-        _ => Ok(()),
-    }
-}
-
-pub(super) async fn new_form(
-    Extension(base): Extension<Base>,
-    State(pool): State<PgPool>,
-    me: Result<Session, Error>,
-    Path(uid): Path<String>,
-) -> Response {
-    let shell = match editor_of(&base, &pool, me).await {
-        Ok((shell, _)) => shell,
-        Err(status) => return problem(base, status),
-    };
-    let editor = Editor {
-        shell,
-        action: base.url(&format!("/alerting/{}/groups/new", encode(&uid))),
-        new: true,
-        namespace: String::new(),
-        yaml: "name: \nrules:\n- alert: \n  expr: \n".into(),
-        error: String::new(),
-    };
-    page(StatusCode::OK, &editor)
-}
-
-pub(super) async fn create(
-    Extension(base): Extension<Base>,
-    State(pool): State<PgPool>,
-    me: Result<Session, Error>,
-    Path(uid): Path<String>,
-    Form(posted): Form<Posted>,
-) -> Response {
-    let (shell, me) = match editor_of(&base, &pool, me).await {
-        Ok(ready) => ready,
-        Err(status) => return problem(base, status),
-    };
-    let namespace = posted.namespace.trim().to_owned();
-    match store(&pool, &me, &uid, &namespace, None, &posted.yaml).await {
-        Ok(()) => Redirect::to(&base.url("/alerting/sources")).into_response(),
-        Err((status, error)) => {
-            let editor = Editor {
-                shell,
-                action: base.url(&format!("/alerting/{}/groups/new", encode(&uid))),
-                new: true,
-                namespace,
-                yaml: posted.yaml,
-                error,
-            };
-            page(status, &editor)
-        }
-    }
-}
-
-pub(super) async fn edit_form(
-    Extension(base): Extension<Base>,
-    State(pool): State<PgPool>,
-    me: Result<Session, Error>,
-    Path((uid, namespace, group)): Path<(String, String, String)>,
-) -> Response {
-    let (shell, me) = match editor_of(&base, &pool, me).await {
-        Ok(ready) => ready,
-        Err(status) => return problem(base, status),
-    };
-    let yaml = match api::group_text(&pool, &me, &uid, &namespace, &group).await {
-        Ok(yaml) => yaml,
-        Err(error) => return problem(base, error.status()),
-    };
-    let editor = Editor {
-        shell,
-        action: link(&base, &uid, &namespace, &group, "edit"),
-        new: false,
-        namespace,
-        yaml,
-        error: String::new(),
-    };
-    page(StatusCode::OK, &editor)
-}
-
-pub(super) async fn edit(
-    Extension(base): Extension<Base>,
-    State(pool): State<PgPool>,
-    me: Result<Session, Error>,
-    Path((uid, namespace, group)): Path<(String, String, String)>,
-    Form(posted): Form<Posted>,
-) -> Response {
-    let (shell, me) = match editor_of(&base, &pool, me).await {
-        Ok(ready) => ready,
-        Err(status) => return problem(base, status),
-    };
-    match store(&pool, &me, &uid, &namespace, Some(&group), &posted.yaml).await {
-        Ok(()) => Redirect::to(&base.url("/alerting/sources")).into_response(),
-        Err((status, error)) => {
-            let editor = Editor {
-                shell,
-                action: link(&base, &uid, &namespace, &group, "edit"),
-                new: false,
-                namespace,
-                yaml: posted.yaml,
-                error,
-            };
-            page(status, &editor)
-        }
-    }
-}
-
-pub(super) async fn delete(
-    Extension(base): Extension<Base>,
-    State(pool): State<PgPool>,
-    me: Result<Session, Error>,
-    Path((uid, namespace, group)): Path<(String, String, String)>,
-) -> Response {
-    let me = match editor_of(&base, &pool, me).await {
-        Ok((_, me)) => me,
-        Err(status) => return problem(base, status),
-    };
-    match api::delete(&pool, &me, &uid, &[&namespace, &group]).await {
-        Ok(()) => Redirect::to(&base.url("/alerting/sources")).into_response(),
-        Err(error) => problem(base, error.status()),
     }
 }

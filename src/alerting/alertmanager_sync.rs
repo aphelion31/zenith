@@ -114,11 +114,9 @@ async fn sync(pool: &PgPool, me: &Session, source: &str) -> Result<(), String> {
         return Ok(());
     }
     // The state to go back to when the new configuration cannot be imported.
-    let before = config_history::saved(pool, me.org_id)
+    let before = config_history::latest(pool, me.org_id)
         .await
-        .map_err(|error| error.to_string())?
-        .first()
-        .map(|state| state.id);
+        .map_err(|error| error.to_string())?;
     let done = async {
         remove(pool, me, &[(LABEL, &imported)], &points, &timings).await?;
         convert::alertmanager::import(me.clone(), pool.clone(), file, LABEL, source).await

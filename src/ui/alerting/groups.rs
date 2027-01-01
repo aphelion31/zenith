@@ -33,7 +33,7 @@ struct List {
 }
 
 async fn listing(base: Base, pool: PgPool, me: Session, shell: Shell, refused: Option<Error>) -> Response {
-    let found = match super::groups(&pool, &me, None).await {
+    let found = match super::groups(&pool, &me).await {
         Ok(found) => found,
         Err(error) => return problem(base, error.status()),
     };

@@ -713,8 +713,15 @@ const BACKTEST_TIME: Duration = Duration::from_secs(60);
 /// Backtests that run at once on this server, so they cannot take all database connections.
 static BACKTESTS: Semaphore = Semaphore::const_new(2);
 
-/// When an alert would have changed, its labels, and the states before and after.
-pub type Change = (DateTime<Utc>, Labels, &'static str, &'static str);
+/// When an alert would have changed, its labels, the states before and after, and what each query
+/// said about it then.
+pub type Change = (
+    DateTime<Utc>,
+    Labels,
+    &'static str,
+    &'static str,
+    BTreeMap<String, Value>,
+);
 
 /// Runs the rule over past times as if it had been evaluated then, without storing anything. The
 /// error is that of the last step that failed, or says why the test stopped early.
@@ -742,10 +749,11 @@ pub async fn backtest(
             error = format!("The test took too long and stopped at {until} UTC");
             break;
         }
-        let (seen, _) = observe(pool, org_id, rule, at, TIMEOUT.min(left)).await;
+        let (seen, queries) = observe(pool, org_id, rule, at, TIMEOUT.min(left)).await;
         let next = advance(&known, &seen, &policy, at.timestamp());
         for (labels, before, after) in changes(&known, &next) {
-            found.push((at, labels.clone(), before.name(), after.state.name()));
+            let values = about(&queries, labels);
+            found.push((at, labels.clone(), before.name(), after.state.name(), values));
         }
         if let Err(problem) = seen {
             error = problem;
