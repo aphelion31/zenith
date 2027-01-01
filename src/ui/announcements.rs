@@ -233,18 +233,32 @@ mod tests {
     #[sqlx::test]
     async fn the_banner_is_written_read_and_closed_over_the_api(pool: PgPool) {
         use crate::tests::call;
-        let admin = Some("superadmin");
+        let (admin, member) = (Some("superadmin"), Some("user"));
         let new = json!({ "message": "**Hi**", "dismissible": true });
+        assert_eq!(
+            call(&pool, "PUT", "/api/org/banner", member, Some(new.clone())).await.0,
+            403
+        );
         assert_eq!(call(&pool, "PUT", "/api/org/banner", admin, Some(new)).await.0, 200);
-        let found = call(&pool, "GET", "/api/org/banner", admin, None).await.1;
+        let found = call(&pool, "GET", "/api/org/banner", member, None).await.1;
         assert_eq!(found["message"], "**Hi**");
         assert!(
             found["html"].as_str().unwrap().contains("<strong>Hi</strong>"),
             "{found}"
         );
-        assert_eq!(call(&pool, "POST", "/api/org/banner/dismiss", admin, None).await.0, 200);
-        let found = call(&pool, "GET", "/api/org/banner", admin, None).await.1;
+        assert_eq!(
+            call(&pool, "POST", "/api/org/banner/dismiss", member, None).await.0,
+            200
+        );
+        let found = call(&pool, "GET", "/api/org/banner", member, None).await.1;
         assert!(found["html"].is_null(), "{found}");
+        // Only for the one who closed it, and only until the message changes.
+        let other = call(&pool, "GET", "/api/org/banner", admin, None).await.1;
+        assert!(other["html"].is_string(), "{other}");
+        let next = json!({ "message": "Bye", "dismissible": true });
+        assert_eq!(call(&pool, "PUT", "/api/org/banner", admin, Some(next)).await.0, 200);
+        let found = call(&pool, "GET", "/api/org/banner", member, None).await.1;
+        assert!(found["html"].as_str().unwrap().contains("Bye"), "{found}");
         let long = json!({ "message": "x".repeat(LONGEST + 1) });
         assert_eq!(call(&pool, "PUT", "/api/org/banner", admin, Some(long)).await.0, 400);
     }

@@ -106,6 +106,15 @@ async function sectioned(page, uid) {
   await page.goto(`/d/${name}`);
 }
 
+// The layout the server stored, after the person saved.
+const layout = async (page, name) =>
+  (await json(page, `/apis/dashboard.grafana.app/v2/namespaces/default/dashboards/${name}`)).spec.layout;
+
+async function group(page, into) {
+  await page.getByRole('button', { name: 'Group panels' }).first().click();
+  await page.getByRole('menuitem', { name: `Group into ${into}` }).click();
+}
+
 const flows = {
   async 'filter alert rules by text state and label'(page) {
     const input = { folderUID: 'compare-folder', ruleGroup: 'CI search', condition: 'A',
@@ -418,6 +427,65 @@ const flows = {
     const reader = page.locator('[data-viz-panel-key="panel-2"]');
     await reader.getByText('beta', { exact: true }).waitFor();
     await until(async () => (await reader.getByText('alpha', { exact: true }).count()) === 0, 'the other host gone');
+  },
+  async 'put tabs inside a row'(page) {
+    await board(page, 'flow-nest', {}, { panels: [note(1, 'Nested', 0)] });
+    await edit(page);
+    await group(page, 'row');
+    await group(page, 'tab');
+    await save(page);
+    await until(async () => {
+      const stored = await layout(page, 'flow-nest');
+      return stored.kind === 'RowsLayout' && stored.spec.rows[0].spec.layout.kind === 'TabsLayout';
+    }, 'stored tabs inside the row');
+    await page.reload();
+    await header(page, 'Nested').waitFor();
+  },
+  async 'group two selected panels'(page) {
+    await board(page, 'flow-group', {}, { panels: [note(1, 'First', 0), note(2, 'Second', 6), note(3, 'Apart', 12)] });
+    await edit(page);
+    await header(page, 'First').click();
+    await header(page, 'Second').click({ modifiers: ['Shift'] });
+    await page.getByRole('button', { name: 'Group into row' }).click();
+    await save(page);
+    await until(async () => {
+      const stored = await layout(page, 'flow-group');
+      return stored.kind === 'RowsLayout' &&
+        stored.spec.rows.some((row) => row.spec.layout.spec.items.length === 2);
+    }, 'a stored row of the two panels');
+  },
+  async 'filter the panels of one row'(page) {
+    const path = '/apis/dashboard.grafana.app/v2/namespaces/default/dashboards';
+    await page.request.delete(`${path}/flow-row-filter`);
+    const panel = (id, expr) => ({ kind: 'Panel', spec: { id, title: expr, description: '', links: [],
+      data: { kind: 'QueryGroup', spec: { transformations: [], queryOptions: {}, queries: [{ kind: 'PanelQuery', spec: {
+        refId: 'A', hidden: false, query: { kind: 'DataQuery', group: 'prometheus', version: 'v0',
+          datasource: { name: 'compare-prometheus' }, spec: { expr, range: true } } } }] } },
+      vizConfig: { kind: 'VizConfig', group: 'timeseries', version: '', spec: { options: {}, fieldConfig: { defaults: {}, overrides: [] } } } } });
+    const row = (title, element, variables) => ({ kind: 'RowsLayoutRow', spec: { title, collapse: false, variables,
+      layout: { kind: 'GridLayout', spec: { items: [{ kind: 'GridLayoutItem', spec: { x: 0, y: 0, width: 24, height: 8,
+        element: { kind: 'ElementReference', name: element } } }] } } } });
+    const sent = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/api/ds/query')) sent.push(...(request.postDataJSON()?.queries ?? []));
+    });
+    await json(page, path, { method: 'POST', data: { apiVersion: 'dashboard.grafana.app/v2', kind: 'Dashboard',
+      metadata: { name: 'flow-row-filter' }, spec: { title: 'flow-row-filter', tags: [], links: [], annotations: [],
+        variables: [], cursorSync: 'Off', liveNow: false, preload: false,
+        elements: { one: panel(1, 'up'), two: panel(2, 'process_start_time_seconds') },
+        timeSettings: { timezone: 'utc', from: 'now-5m', to: 'now', autoRefresh: '', autoRefreshIntervals: ['5s'],
+          hideTimepicker: false, fiscalYearStartMonth: 0 },
+        layout: { kind: 'RowsLayout', spec: { rows: [
+          row('Filtered', 'one', [{ kind: 'AdhocVariable', group: 'prometheus', datasource: { name: 'compare-prometheus' },
+            spec: { name: 'filters', filters: [{ key: 'job', operator: '=', value: 'nowhere' }], baseFilters: [],
+              defaultKeys: [], hide: 'dontHide', skipUrlSync: false, allowCustomValue: true } }]),
+          row('Open', 'two', []),
+        ] } } } } });
+    await page.goto('/d/flow-row-filter');
+    const asked = (start) => sent.find((query) => query.expr?.startsWith(start));
+    await until(() => asked('up') && asked('process_start'), 'both queries');
+    if (!JSON.stringify(asked('up')).includes('nowhere')) throw new Error(`the row is not filtered: ${asked('up').expr}`);
+    if (JSON.stringify(asked('process_start')).includes('nowhere')) throw new Error('the filter reached the other row');
   },
   async 'fan a panel out by series'(page) {
     const only = (refId, name) => ({ refId, scenarioId: 'csv_content',

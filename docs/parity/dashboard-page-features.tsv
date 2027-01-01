@@ -5,29 +5,29 @@ notes	add an annotation for a moment or a span	done
 notes	edit and delete an annotation	done	
 notes	annotation queries with filters, tags and colours	done	
 notes	time regions	done	
-notes	annotation queries of one row or tab	todo	
+notes	annotation queries of one row or tab	done	tests: tests/ui-compare/flows.mjs 'show the annotations of one row'
 create	new, empty and with panels	done	
 create	save as a template and start from one	done	
 create	start from a ready dashboard for a data source	done	
 create	start from the dashboards of the public catalogue	n/a	needs an account at the upstream vendor
 create	copy a dashboard	done	
 create	automatic grid	done	
-create	rows and tabs, also inside each other	todo	tabs and rows are drawn, moving a panel between them is not offered
+create	rows and tabs, also inside each other	done	tests: tests/ui-compare/flows.mjs 'put tabs inside a row', 'move a panel between rows'
 create	repeat panels, rows and tabs	done	
 create	show and hide by query result, variable and time range	done	
 create	move and resize a panel	done	
-create	copy a panel to the same or another dashboard	todo	
-create	group, move and remove several panels at once	todo	
-create	take back and redo changes	todo	versions can be restored, single changes cannot
+create	copy a panel to the same or another dashboard	done	tests: tests/ui-compare/flows.mjs 'copy a panel and save', 'copy a panel to another dashboard'
+create	group, move and remove several panels at once	done	tests: tests/ui-compare/flows.mjs 'group two selected panels', 'select two panels and remove them'
+create	take back and redo changes	done	tests: tests/ui-compare/flows.mjs 'take back and redo a change'
 create	contents list to jump to a panel	done	tests: tests/ui-compare/flows.mjs 'jump to a panel from the content outline'
-create	variables and filters of one row or tab	todo	
+create	variables and filters of one row or tab	done	tests: tests/ui-compare/flows.mjs 'use a variable of one row', 'filter the panels of one row'
 links	links of a dashboard, to addresses and by tag	done	
 links	links of a panel	done	
 links	links carry the time range and the variables	done	
 filter	filters and group by controls	done	
 filter	filter from a table cell	done	
-filter	filter or group from a chart, its legend and its tooltip	todo	a list under each chart filters, excludes and splits by a label; the legend and the tooltip themselves do not
-filter	filter any source through the dashboard source	todo	
+filter	filter or group from a chart, its legend and its tooltip	done	tests: tests/ui-compare/flows.mjs 'filter from the tooltip of a data point', 'isolate a series from the legend'
+filter	filter any source through the dashboard source	done	tests: tests/ui-compare/flows.mjs 'filter a dashboard source'
 import	from JSON with its inputs	done	
 import	version 2 resource	done	
 import	by id or address from the public catalogue	done	asked for by a person only, a setting switches it off
@@ -58,7 +58,7 @@ browse	sort by name, views and errors	done
 insights	views and errors of a dashboard	done	views, queries and panels with errors per day
 insights	who is looking at the dashboard now	done	opened within 5 minutes, for editors
 insights	views and errors of a data source	done	queries and errors per day, /datasource-usage
-share	link with fixed times, theme, short link	todo	fixed times and theme are offered; the short link is on the folder and name page and drops the time range
+share	link with fixed times, theme, short link	done	tests: tests/ui-compare/flows.mjs 'copy a short link and follow it'
 share	picture of a dashboard or a panel	done	
 share	dashboard as PDF	done	
 share	dashboard as code: JSON and YAML, version 1 and 2	done	tests: ui::dashboards::tests::a_dashboard_is_written_and_read_as_code
@@ -86,7 +86,7 @@ variables	keep values by a pattern, with named parts for text and value	done	tes
 variables	chained variables	done	
 variables	values with several properties, ${v.part}	done	tests: ui::variables::tests::a_value_is_read_by_its_place_and_its_properties
 variables	several values by position, ${v:0} style indexing	done	written ${v.0}; tests: ui::variables::tests::a_value_is_read_by_its_place_and_its_properties
-variables	$__theme, $__namespace, $__rate_interval_ms	todo	$__theme is missing, the other two are written
+variables	$__theme, $__namespace, $__rate_interval_ms	done	tests: tests/ui-compare/flows.mjs 'write the built-in variables'
 variables	$__dashboard, $__org, $__user, $__from, $__to with formats	done	
 variables	$__timezone and $__url_time_range	done	
 variables	shared variables, by folder and everywhere	done	
