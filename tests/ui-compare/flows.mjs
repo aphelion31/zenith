@@ -737,12 +737,15 @@ const flows = {
     const app = await lokiLines(page);
     await push(app, Array.from({ length: 80 }, (_, i) => `level=info msg="page" n=${i + 100}`));
     await openLogs(page, `{app="${app}"} |= "page"`, { maxLines: 60 });
-    await logRows(page).getByText('n=179').first().waitFor();
-    await logRows(page).getByText('n=179').first().hover();
+    // The browser remembers the order, so either end of the stream may be on top.
+    const top = logRows(page).getByText(/n=1(00|79)$/).first();
+    await top.waitFor();
+    const end = (await top.innerText()).includes('n=100') ? 'n=179' : 'n=100';
+    await top.hover();
     await until(async () => {
       await page.mouse.wheel(0, 2000);
       await new Promise((resolve) => setTimeout(resolve, 500));
-      return (await logRows(page).getByText('n=105').count()) > 0;
+      return (await logRows(page).getByText(end).count()) > 0;
     }, 'a line past the limit');
   },
   async 'log live tail with pause, clear and stop'(page) {
@@ -758,7 +761,7 @@ const flows = {
     await button(page, 'Resume').first().click();
     await page.getByRole('button', { name: 'Clear logs' }).click();
     await until(async () => (await page.getByText('while live').count()) === 0, 'a cleared list');
-    await page.getByRole('button', { name: 'Stop', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Exit live mode' }).click();
     await until(async () => (await button(page, 'Resume').count()) + (await button(page, 'Pause').count()) === 0, 'the tail stopped');
   },
   async 'fan a panel out by series'(page) {
