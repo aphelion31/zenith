@@ -656,7 +656,10 @@ async fn run(source: &DataSource, secrets: &Secrets, query: &Value, range: Range
         "prometheus" => http::prometheus(source, secrets, query, range).await,
         "loki" => http::loki(source, secrets, query, range).await,
         "postgres" | "grafana-postgresql-datasource" | "mysql" => sql::query(source, secrets, query, range).await,
-        "testdata" | "grafana-testdata-datasource" => testdata::run(query, range).await,
+        "testdata" | "grafana-testdata-datasource" => testdata::run(query, range).await.map(|mut frames| {
+            testdata::streamed(source.org_id, &source.uid, query, range, &mut frames);
+            frames
+        }),
         "influxdb" => influx::query(source, secrets, query, range).await,
         "elasticsearch" | "grafana-opensearch-datasource" => elastic::query(source, secrets, query, range).await,
         "graphite" => tsdb::graphite(source, secrets, query, range).await,

@@ -16,9 +16,15 @@ pub(crate) async fn refusals(response: Response) -> Response {
         return response;
     }
     let body = to_bytes(response.into_body(), 1 << 16).await.unwrap_or_default();
+    let parsed = serde_json::from_slice::<Value>(&body).ok();
+    if let Some(status) = parsed
+        .as_ref()
+        .filter(|value| value["kind"] == "Status" && value["status"] == "Failure" && value["code"] == code.as_u16())
+    {
+        return (code, Json(status)).into_response();
+    }
     // A body the extractors refuse is told in plain text.
-    let message = serde_json::from_slice::<Value>(&body)
-        .ok()
+    let message = parsed
         .and_then(|body| body["message"].as_str().map(str::to_owned))
         .unwrap_or_else(|| String::from_utf8_lossy(&body).into_owned());
     let reason = match code {

@@ -28,7 +28,7 @@ fn pace(channel: &str) -> Option<Pace> {
 }
 
 pub(super) fn known(channel: &str) -> bool {
-    pace(channel).is_some()
+    pace(channel).is_some() || crate::data::sim_channel(channel).is_some()
 }
 
 fn frame(labeled: bool, rows: &[(i64, f64, &str)]) -> Value {
@@ -76,15 +76,29 @@ pub(super) fn empty(channel: &str) -> Option<Value> {
 pub(super) struct Feed {
     ticks: u64,
     walks: HashMap<String, f64>,
+    /// Up to when each simulation channel was read.
+    read: HashMap<String, i64>,
 }
 
 impl Feed {
     /// The next tick: the frames that are due, by the channel as events name it.
-    pub(super) fn due<'a>(&mut self, channels: impl Iterator<Item = &'a String>, now: i64) -> Vec<(&'a String, Value)> {
+    pub(super) fn due<'a>(
+        &mut self,
+        org_id: i64,
+        channels: impl Iterator<Item = &'a String>,
+        now: i64,
+    ) -> Vec<(&'a String, Value)> {
         self.ticks += 1;
         let mut due = Vec::new();
         for channel in channels {
-            let Some(pace) = pace(channel) else { continue };
+            let Some(pace) = pace(channel) else {
+                let after = *self.read.entry(channel.clone()).or_insert(now - TICK as i64);
+                if let Some(frame) = crate::data::sim_rows(org_id, channel, after, now) {
+                    self.read.insert(channel.clone(), now);
+                    due.push((channel, frame));
+                }
+                continue;
+            };
             if !self.ticks.is_multiple_of(pace.every) || rand::random::<f64>() < pace.drop {
                 continue;
             }
@@ -116,7 +130,7 @@ mod tests {
     fn each_stream_has_its_pace_and_shape() {
         let channels = ["plugin/testdata/random-2s-stream", "plugin/testdata/random-20Hz-stream"].map(String::from);
         let mut feed = Feed::default();
-        let counts: Vec<usize> = (0..40).map(|_| feed.due(channels.iter(), 7).len()).collect();
+        let counts: Vec<usize> = (0..40).map(|_| feed.due(1, channels.iter(), 7).len()).collect();
         assert_eq!(counts.iter().sum::<usize>(), 41);
         assert_eq!(counts[39], 2);
         assert!(!known("plugin/testdata/other") && !known("plugin/other/random-2s-stream"));

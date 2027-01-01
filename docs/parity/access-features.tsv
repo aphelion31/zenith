@@ -1,12 +1,12 @@
 # Covers: references/grafana/docs/sources/administration/{user-management,team-management,service-accounts,roles-and-permissions}, setup-grafana/configure-access.
 # Not covered yet: vendor-specific plugin roles and detailed provider setup; dashboard sharing and individual API endpoints have separate lists.
 # area	feature	state	note
-users	List organization members	done	src/ui/admin.rs::users; test ui::admin::tests::people_are_added_given_roles_and_removed
-users	Add an existing person to an organization	done	src/ui/admin.rs::change_users; test ui::admin::tests::people_are_added_given_roles_and_removed
-users	Change a member organization role	done	src/ui/admin.rs::change_users; test ui::admin::tests::people_are_added_given_roles_and_removed
-users	Remove an organization member	done	src/ui/admin.rs::change_users; test ui::admin::tests::people_are_added_given_roles_and_removed
-users	Create a server account	done	src/ui/admin/server.rs::add_account; test ui::admin::tests::an_account_and_an_org_are_managed
-users	Disable a server account	done	src/ui/admin/server.rs::edit_account; test ui::admin::tests::an_account_and_an_org_are_managed
+users	List organization members	done	test access::tests::members_are_listed_changed_and_removed_by_admins_only
+users	Add an existing person to an organization	done	test access::tests::members_are_listed_changed_and_removed_by_admins_only
+users	Change a member organization role	done	test access::tests::members_are_listed_changed_and_removed_by_admins_only
+users	Remove an organization member	done	test access::tests::members_are_listed_changed_and_removed_by_admins_only
+users	Create a server account	done	test access::tests::the_superadmin_manages_users
+users	Disable a server account	done	test access::tests::the_superadmin_manages_users
 users	Enable a disabled server account	done	src/access/members.rs::enable; test access::tests::the_superadmin_manages_users
 users	Search server accounts	done	src/access/members.rs::search_users; test access::tests::the_superadmin_manages_users
 users	Delete a server account	done	src/access/members.rs::delete_user; test access::tests::the_superadmin_manages_users
@@ -15,8 +15,8 @@ users	Invite a new person to join an organization	done	test access::tests::the_u
 users	List and revoke pending organization invitations	done	test access::tests::the_users_pages_find_what_they_ask_for, access::tests::an_invitation_is_taken_at_the_first_sign_in_and_can_be_revoked
 users	Edit a server user name and email on the administration page	n/a	Orbit's signed ticket sets name and email at every sign-in, the page shows them locked (isExternal)
 users	Assign server administrator privileges	n/a	Orbit's signed ticket says who is a superadmin at every sign-in, the page shows it locked (isGrafanaAdminExternallySynced)
-profile	Change personal theme and time zone	done	src/ui/library.rs::edit_profile; test ui::library::tests::profile_saves_preferences_and_switches_org_without_script
-profile	Switch current organization	done	src/ui/library.rs::edit_profile; test ui::library::tests::profile_saves_preferences_and_switches_org_without_script
+profile	Change personal theme and time zone	done	test apis::tests::preferences_are_patched_and_merged
+profile	Switch current organization	done	test access::tests::a_global_role_binding_holds_in_every_org
 profile	Edit personal display name	n/a	Orbit's signed ticket sets the name at every sign-in, the profile page shows it locked (disableLoginForm)
 sign-in	Change a login password	n/a	Orbit signs people in and Zenith takes its ticket
 sign-in	Sign in with a local username and password	n/a	Orbit signs people in and Zenith takes its ticket
@@ -28,12 +28,12 @@ sign-in	List or revoke a browser login session	n/a	Orbit signs people in and Zen
 sign-in	Force a person to sign out	n/a	Orbit signs people in and Zenith takes its ticket
 sign-in	Map identity-provider groups to sign-in roles	n/a	Orbit signs people in and Zenith takes its ticket
 sign-in	Allow anonymous server access	n/a	Orbit signs people in and Zenith takes its ticket
-teams	Create a team	done	src/ui/admin.rs::add_team; test ui::admin::tests::a_team_gets_members_and_is_deleted_only_when_confirmed
-teams	Add a team member	done	src/ui/admin.rs::edit_team; test ui::admin::tests::a_team_gets_members_and_is_deleted_only_when_confirmed
-teams	Promote a member to team administrator	done	src/ui/admin.rs::edit_team; test ui::admin::tests::a_team_gets_members_and_is_deleted_only_when_confirmed
+teams	Create a team	done	test access::tests::teams_and_their_members
+teams	Add a team member	done	test access::tests::teams_and_their_members
+teams	Promote a member to team administrator	done	test access::tests::teams_and_their_members
 teams	Remove a team member	done	src/access/teams.rs::remove_member; test access::tests::teams_and_their_members
 teams	Rename a team	done	src/access/teams.rs::update; test access::tests::teams_and_their_members
-teams	Delete a team with confirmation	done	src/ui/admin.rs::edit_team; test ui::admin::tests::a_team_gets_members_and_is_deleted_only_when_confirmed
+teams	Delete a team with confirmation	done	test access::tests::teams_and_their_members
 teams	Search teams by name	done	src/access/teams.rs; test access::tests::teams_and_their_members
 teams	Allow a team administrator to manage their team	done	src/access/resources.rs::set_user; test access::tests::team_admins_and_service_account_editors_manage_only_theirs
 teams	Synchronize membership from identity-provider groups	n/a	Orbit owns identity and its SSO ticket carries no groups
@@ -51,10 +51,10 @@ roles	Define silence and notification actions in custom roles	done	src/access/ro
 roles	Define alert rule actions in custom roles	done	src/alerting/rules.rs::require_folder, migrations/0652_alert_rule_actions.sql; alert.rules:read/create/write/delete on folders:uid, holds below the folder; test access::tests::a_custom_role_gives_rule_actions_in_its_folder_only
 roles	Change the permissions of a built-in basic role	done	src/access/basic.rs, /admin/roles; actions can be taken away, more is given by a custom role; tests access::tests::an_action_taken_from_editors_stays_only_where_it_was_given, permission_matrix::a_route_is_closed_once_its_action_is_taken_from_the_role
 roles	Reset basic roles to their defaults	done	POST /api/access-control/roles/hard-reset (superadmin), /admin/roles; test access::tests::an_action_taken_from_editors_stays_only_where_it_was_given
-accounts	Create a service account	done	src/ui/admin.rs::add_account; test ui::admin::tests::a_token_is_shown_once_and_can_be_revoked
-accounts	Create a service account token	done	src/ui/admin.rs::edit_account; test ui::admin::tests::a_token_is_shown_once_and_can_be_revoked
-accounts	Show the token only once	done	src/ui/admin.rs::change_account; test ui::admin::tests::a_token_is_shown_once_and_can_be_revoked
-accounts	Revoke a service account token	done	src/ui/admin.rs::edit_account; test ui::admin::tests::a_token_is_shown_once_and_can_be_revoked
+accounts	Create a service account	done	test access::tests::service_accounts_are_managed_by_admins_of_their_org_only
+accounts	Create a service account token	done	test access::tests::a_token_signs_in_as_its_service_account_and_is_stored_hashed
+accounts	Show the token only once	done	test access::tests::a_token_signs_in_as_its_service_account_and_is_stored_hashed
+accounts	Revoke a service account token	done	test access::tests::a_token_signs_in_as_its_service_account_and_is_stored_hashed
 accounts	Reject expired or revoked tokens	done	src/access/tokens.rs; test access::tests::bad_expired_revoked_and_disabled_tokens_are_refused
 accounts	Grant a user edit rights over a service account	done	src/access/resources.rs::set_user; test access::tests::team_admins_and_service_account_editors_manage_only_theirs
 accounts	Grant a team edit rights over a service account	done	test access::tests::a_team_may_edit_a_service_account_without_gaining_more

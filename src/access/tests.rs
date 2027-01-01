@@ -1538,6 +1538,24 @@ async fn reading_given_back_in_one_folder_shows_the_rules_of_that_folder_only(po
 }
 
 #[sqlx::test]
+async fn search_hides_titles_without_rule_read_permission(pool: PgPool) {
+    rules_in_two_folders(&pool, &["alert.rules:read"], &["alert.rules:read"]).await;
+    let query = json!({"apiVersion":"search.grafana.app/v0alpha1", "kind":"SearchQuery"});
+    let path = "/apis/rules.alerting.grafana.app/v0alpha1/namespaces/default/searchAlertRules";
+    let (code, found) = call(&pool, "POST", path, USER, Some(query.clone())).await;
+    assert_eq!(code, 200, "{found}");
+    assert_eq!(found["metadata"]["totalHits"], 1, "{found}");
+    assert!(found.to_string().contains("rule-a"), "{found}");
+    assert!(!found.to_string().contains("rule-b"), "{found}");
+    let hidden =
+        json!({"apiVersion":"search.grafana.app/v0alpha1", "kind":"SearchQuery", "where":{"text":{"value":"rule-b"}}});
+    let (code, found) = call(&pool, "POST", path, USER, Some(hidden)).await;
+    assert_eq!(code, 200, "{found}");
+    assert_eq!(found["metadata"]["totalHits"], 0, "{found}");
+    assert!(!found.to_string().contains("rule-b"), "{found}");
+}
+
+#[sqlx::test]
 async fn moving_a_rule_needs_delete_where_it_was_and_create_where_it_goes(pool: PgPool) {
     rules_in_two_folders(&pool, &["alert.rules:delete"], &["alert.rules:delete"]).await;
     let mut moved = rule_in("b");

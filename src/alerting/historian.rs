@@ -299,3 +299,34 @@ async fn query(
     }
     Ok(Json(json!({"entries":entries,"counts":counts})))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tests::call;
+
+    #[sqlx::test]
+    async fn attempts_are_counted_by_what_is_asked_beyond_ten_thousand(pool: PgPool) {
+        let admin = Some("superadmin");
+        assert_eq!(call(&pool, "GET", "/api/user", admin, None).await.0, 200);
+        sqlx::query(
+            "INSERT INTO notification_history (org_id, at, receiver, integration, status, alerts, error)
+             SELECT 1, now(), CASE WHEN n = 0 THEN 'dba' ELSE 'ops' END, 'hook', 'firing', jsonb_build_array(jsonb_build_object('labels', jsonb_build_object())), ''
+             FROM generate_series(0, 10001) n",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let path = "/apis/historian.alerting.grafana.app/v0alpha1/namespaces/default/notification/query";
+        let asked = json!({ "type": "counts", "groupBy": { "receiver": true, "outcome": true } });
+        let (status, found) = call(&pool, "POST", path, admin, Some(asked)).await;
+        assert_eq!(status, 200, "{found}");
+        assert_eq!(
+            found["counts"],
+            json!([{ "receiver": "ops", "outcome": "success", "count": 10001, "values": [] },
+                { "receiver": "dba", "outcome": "success", "count": 1, "values": [] }]),
+        );
+        let (status, found) = call(&pool, "POST", path, admin, Some(json!({ "outcome": "error" }))).await;
+        assert_eq!((status, &found["entries"]), (200, &json!([])), "{found}");
+    }
+}

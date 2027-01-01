@@ -1,8 +1,8 @@
 #!/bin/sh
 # Purpose: Put a Zenith image on the VPS and swap it into the running stack.
 # Caller: Operators on a workstation, `sh scripts/deploy-vps.sh [git-ref]`.
-# Dependencies: git, gh, scripts/load-ci-image.sh, ssh access to the VPS, Docker with BuildKit on the VPS.
-# Main functions: Load the image CI built for that commit. Without one, or with ZENITH_BUILD_ON_VPS=1, ship the source, guard on free memory and build zenith:<rev> there (Cargo jobs capped, log in ~/deploy-logs). Dump the database, keep zenith:prev, recreate, health check.
+# Dependencies: git, ssh access to the VPS, Docker and Kiri Forge (kfg-compose-build) on the VPS. With ZENITH_USE_CI_IMAGE=1 also gh and scripts/load-ci-image.sh.
+# Main functions: Ship the source, guard on free memory and build zenith:<rev> there with Kiri Forge (Cargo jobs capped, log in ~/deploy-logs). With ZENITH_USE_CI_IMAGE=1, load the image CI built for that commit instead, when there is one. Dump the database, keep zenith:prev, recreate, health check.
 # Side effects: Writes ~/backups/zenith-pre-<rev>-<time>.dump, retags zenith:latest on the VPS (previous image at zenith:prev) and recreates the zenith container.
 set -eu
 
@@ -23,7 +23,7 @@ run() { ssh -o ControlMaster=no -o ControlPath=none -o BatchMode=yes "$host" "$@
 
 # The image of the last three days of pushes to develop and master is kept by CI.
 loaded=no
-if [ -z "${ZENITH_BUILD_ON_VPS:-}" ]; then
+if [ -n "${ZENITH_USE_CI_IMAGE:-}" ]; then
   run_id=$(gh run list --workflow ci.yml --event push --status success --commit "$(git rev-parse "$ref^{commit}")" \
     --limit 1 --json databaseId --jq '.[0].databaseId // empty')
   if [ -n "$run_id" ]; then
@@ -52,10 +52,10 @@ else
     exit 3
   fi
 
-  cd "$HOME/.cache/zenith-build/src"
+  cd "$stack"
   # Capped Cargo jobs so the build never starves the other stacks on the VPS.
   mkdir -p "$HOME/deploy-logs"
-  DOCKER_BUILDKIT=1 docker build --build-arg CARGO_BUILD_JOBS="$jobs" --build-arg COMMIT="$rev" --tag "zenith:$rev" . >"$HOME/deploy-logs/zenith-build-$rev.log" 2>&1 \
+  ZENITH_IMAGE="zenith:$rev" COMMIT="$rev" CARGO_BUILD_JOBS="$jobs" nice -n 10 kfg-compose-build zenith </dev/null >"$HOME/deploy-logs/zenith-build-$rev.log" 2>&1 \
     || { echo "build failed, see ~/deploy-logs/zenith-build-$rev.log" >&2; exit 5; }
 fi
 cd "$stack"
