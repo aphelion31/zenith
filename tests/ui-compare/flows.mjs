@@ -535,6 +535,48 @@ const flows = {
     // The point's own value becomes a filter of the dashboard, which every panel on the source reads.
     await page.waitForURL(/var-filters=[^&]*job(%7C|\|)(%3D|=)(%7C|\|)/);
   },
+  async 'panel: editor preview and keyboard'(page) {
+    await board(page, 'panel-preview', {});
+    await header(page, 'Two series').hover();
+    await page.keyboard.press('e');
+    const title = page.getByTestId('data-testid Panel editor option pane field input Title').locator('input');
+    await title.fill('Unsaved preview');
+    await page.keyboard.press('Tab');
+    await page.getByText('Unsaved preview', { exact: true }).first().waitFor();
+    if ((await stored(page, 'panel-preview')).panels[0].title !== 'Two series') throw new Error('preview was saved');
+  },
+  async 'panel: menu and view'(page) {
+    await board(page, 'panel-view', {});
+    await header(page, 'Two series').hover();
+    await page.getByTestId('data-testid Panel menu Two series').click();
+    await page.getByTestId('data-testid Panel menu item View').click();
+    await page.waitForURL(/viewPanel=1/);
+    await header(page, 'Two series').waitFor();
+  },
+  async 'panel: inspector csv'(page) {
+    await board(page, 'panel-csv', { type: 'table' });
+    await page.getByRole('columnheader', { name: 'low' }).waitFor();
+    await header(page, 'Two series').hover();
+    await page.keyboard.press('i');
+    const download = page.waitForEvent('download');
+    await button(page, 'Download CSV').click();
+    const file = await download;
+    const { readFile } = await import('node:fs/promises');
+    const csv = await readFile(await file.path(), 'utf8');
+    if (!csv.includes('low') || !csv.includes('high') || !csv.includes('2024-01-01')) throw new Error('CSV missing query data');
+  },
+  async 'panel: inspector query'(page) {
+    await board(page, 'panel-inspect-query', {});
+    await page.getByTestId('data-testid VizLegend series low').waitFor();
+    await header(page, 'Two series').hover();
+    await page.keyboard.press('i');
+    await page.getByRole('tab', { name: 'Query', exact: true }).click();
+    await button(page, 'Refresh').click();
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await button(page, 'Copy to clipboard').click();
+    const copied = JSON.parse(await page.evaluate(() => navigator.clipboard.readText()));
+    if (!copied.request || !copied.response) throw new Error('query clipboard missing request or response');
+  },
 };
 
 const browser = await chromium.launch({ headless: true, channel: 'chrome' });
