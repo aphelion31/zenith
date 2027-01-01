@@ -512,6 +512,139 @@ const flows = {
     await page.getByRole('dialog').getByRole('button', { name: 'Discard' }).click();
     await page.waitForURL(/\/explore\?.*csv_content/);
   },
+  async 'board: move and zoom the time range'(page) {
+    await board(page, 'flow-range', {});
+    const time = (name) => page.getByTestId(`data-testid explore-toolbar-timepicker-${name}-button`).first();
+    await time('move-backward').click();
+    await page.waitForURL(/from=2023-12-31T23(%3A|:)[0-9]/);
+    await time('move-forward').click();
+    await page.waitForURL(/from=2024-01-01T00(%3A|:)00/);
+    await time('zoom-out').click();
+    await page.waitForURL(/from=2023-12-31T23(%3A|:)30/);
+    // The same by the keys, which the list of shortcuts names.
+    await page.keyboard.press('t');
+    await page.keyboard.press('ArrowLeft');
+    await page.waitForURL((url) => url.searchParams.get('from') < '2023-12-31T23:30');
+    await page.keyboard.press('?');
+    await page.getByRole('dialog').getByText('Shortcuts', { exact: true }).first().waitFor();
+  },
+  async 'board: type, pick, copy and paste a time range'(page) {
+    await board(page, 'flow-typed', {});
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    const open = () => page.getByTestId('data-testid TimePicker Open Button').first().click();
+    const type = async (from, to, wanted) => {
+      await open();
+      await page.getByTestId('data-testid Time Range from field').fill(from);
+      await page.getByTestId('data-testid Time Range to field').fill(to);
+      await page.getByTestId('data-testid TimePicker submit button').click();
+      await page.waitForURL((url) => url.searchParams.get('from').startsWith(wanted[0]) && url.searchParams.get('to').startsWith(wanted[1]));
+    };
+    await type('now-6h', 'now-1h', ['now-6h', 'now-1h']);
+    await type('2024-01-01 00:10:00', 'now', ['2024-01-01T00:10', 'now']);
+    await type('2024-01-01 00:10:00', '2024-01-01 00:50:00', ['2024-01-01T00:10', '2024-01-01T00:50']);
+    await open();
+    await page.getByTestId('data-testid TimePicker copy button').click();
+    await page.keyboard.press('Escape');
+    await open();
+    await page.getByTestId('data-testid TimePicker Overlay Content').getByText('Last 5 minutes', { exact: true }).click();
+    await page.waitForURL(/from=now-5m/);
+    await open();
+    await page.getByTestId('data-testid TimePicker paste button').click();
+    await page.waitForURL(/from=2024-01-01T00(%3A|:)10/);
+  },
+  async 'board: refresh now, on a timer and automatically'(page) {
+    await board(page, 'flow-refresh', {});
+    await button(page, 'low').first().waitFor();
+    let asked = 0;
+    page.on('request', (request) => { if (request.url().includes('/api/ds/query')) asked += 1; });
+    await page.getByTestId('data-testid RefreshPicker run button').first().click();
+    await until(() => asked === 1, 'a query for the button');
+    const every = async (name) => {
+      await page.getByTestId('data-testid RefreshPicker interval button').first().click();
+      await page.getByRole('menuitemradio', { name, exact: true }).or(page.getByRole('option', { name, exact: true }))
+        .or(page.getByRole('menuitem', { name, exact: true })).first().click();
+    };
+    await every('5 seconds');
+    await page.waitForURL(/refresh=5s/);
+    const before = asked;
+    await until(() => asked >= before + 1, 'a query for the timer');
+    await every('Auto');
+    await page.waitForURL(/refresh=auto/);
+  },
+  async 'board: kiosk mode hides the navigation and the controls'(page) {
+    await board(page, 'flow-kiosk', {});
+    const picker = page.getByTestId('data-testid TimePicker Open Button');
+    const search = page.getByRole('button', { name: /Search/ });
+    await search.first().waitFor();
+    await page.goto('/d/flow-kiosk?kiosk');
+    await picker.first().waitFor();
+    if (await search.count()) throw new Error('the navigation is shown in kiosk mode');
+    await page.goto('/d/flow-kiosk?kiosk&_dash.hideTimePicker=true');
+    await button(page, 'low').first().waitFor();
+    if (await picker.count()) throw new Error('the time range is shown though hidden');
+    await page.keyboard.press('Escape');
+    await search.first().waitFor();
+  },
+  async 'board: play a playlist'(page) {
+    for (const uid of ['flow-play-one', 'flow-play-two']) await board(page, uid, {});
+    const list = await json(page, '/api/playlists', { method: 'POST', data: { name: 'Flow playlist', interval: '5m',
+      items: ['flow-play-one', 'flow-play-two'].map((value, i) => ({ type: 'dashboard_by_uid', value, title: value, order: i + 1 })) } });
+    const start = async (...choices) => {
+      await page.goto('/playlists');
+      await page.getByRole('button', { name: /^Start playlist Flow playlist/ }).click();
+      const dialog = page.getByRole('dialog');
+      for (const choice of choices) await dialog.getByText(choice, { exact: true }).first().click();
+      await dialog.getByRole('button', { name: /^Start/ }).click();
+      await page.waitForURL(/\/d\/flow-play-one/);
+    };
+    const control = (name) => page.getByTestId(`data-testid playlist ${name} dashboard button`);
+    await start('Normal');
+    await control('next').click();
+    await page.waitForURL(/\/d\/flow-play-two/);
+    await control('previous').click();
+    await page.waitForURL(/\/d\/flow-play-one/);
+    await control('stop').click();
+    await until(async () => (await control('next').count()) === 0, 'the playlist stopped');
+    await start('Kiosk', 'Autofit');
+    await until(() => /kiosk/.test(page.url()) && /autofitpanels/.test(page.url()), 'kiosk and fitted panels in the address');
+    await page.request.delete(`/api/playlists/${list.uid}`);
+  },
+  async 'board: export as code'(page) {
+    await board(page, 'flow-code', {});
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.getByRole('button', { name: 'Export dashboard' }).first().click();
+    await page.getByRole('menuitem', { name: 'Export as code' }).click();
+    const copied = async (what, check) => {
+      await until(async () => {
+        await page.getByRole('button', { name: 'Copy to clipboard' }).click();
+        return check(await page.evaluate(() => navigator.clipboard.readText()));
+      }, what);
+    };
+    await page.getByText('Advanced options', { exact: true }).click();
+    await page.getByText('Classic', { exact: true }).click();
+    await copied('the classic model', (text) => JSON.parse(text).schemaVersion > 0);
+    await page.getByText('V2 Resource', { exact: true }).click();
+    await copied('version 2 as JSON', (text) => text.startsWith('{') && Boolean(JSON.parse(text).spec?.elements));
+    await page.getByText('YAML', { exact: true }).click();
+    await copied('version 2 as YAML', (text) => /^apiVersion: dashboard\.grafana\.app\/v2/m.test(text));
+    const first = await json(page, '/apis/dashboard.grafana.app/v1/namespaces/default/dashboards/flow-code');
+    if (!first.spec.panels?.length) throw new Error('version 1 has no panels');
+  },
+  async 'board: variables by pattern, property and place'(page) {
+    const custom = { type: 'custom', multi: true, includeAll: false };
+    await board(page, 'flow-values', {}, { schemaVersion: 42,
+      panels: [note(1, 'Values', 0, 'named ${letter:text}=${letter:value} first ${several.0} second ${several.1} team ${host.team}')],
+      templating: { list: [
+        { name: 'letter', type: 'query', datasource: { type: 'testdata', uid: 'compare-testdata' }, refresh: 1,
+          query: { query: 'A.*', refId: 'V' }, definition: 'A.*', regex: '/(?<text>A)(?<value>[BC])/' },
+        { ...custom, name: 'several', query: 'red,blue', options: [], current: { text: ['red', 'blue'], value: ['red', 'blue'] } },
+        { ...custom, multi: false, name: 'host', valuesFormat: 'json', options: [],
+          query: '[{"text":"web","value":"10.0.0.1","team":"ops"}]' }] } });
+    await page.getByText('named A=B first red second blue team ops').waitFor();
+    await page.goto('/d/flow-values?editview=variables');
+    await page.getByRole('button', { name: 'Show usages' }).first().click();
+    await page.getByRole('dialog').getByText(/Showing usages for/).first().waitFor();
+  },
   async 'fan a panel out by series'(page) {
     const only = (refId, name) => ({ refId, scenarioId: 'csv_content',
       csvContent: `time,${name}\n2024-01-01T00:00:00Z,1\n2024-01-01T00:30:00Z,2` });
