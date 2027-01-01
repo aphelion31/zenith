@@ -4,6 +4,8 @@ Wants=network-online.target
 After=network-online.target
 
 [Service]
+# Here and not in zenith.env, which an upgrade keeps as it is.
+Environment=ZENITH_UI=grafana
 EnvironmentFile=/etc/zenith/zenith.env
 ExecStart=/usr/bin/zenith
 DynamicUser=yes
