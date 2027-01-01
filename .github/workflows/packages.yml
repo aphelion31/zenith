@@ -34,13 +34,15 @@ jobs:
             apt-get update -qq && apt-get install -qq -y zenith
             zenith version && zenith plugins | grep -q timeseries
             test -f /usr/share/zenith/frontend/plugin-metadata.json
+            grep -qx Environment=ZENITH_UI=grafana /usr/lib/systemd/system/zenith.service
             test "$(stat -c %a /etc/zenith/zenith.env)" = 600'
       - name: Install with dnf
         run: |
           docker run --rm -v "$PWD/dist/rpm:/repo:ro" fedora:41 sh -ec '
             printf "[zenith]\nname=zenith\nbaseurl=file:///repo\ngpgcheck=0\n" >/etc/yum.repos.d/zenith.repo
             dnf install -q -y zenith
-            zenith version'
+            zenith version
+            grep -qx Environment=ZENITH_UI=grafana /usr/lib/systemd/system/zenith.service'
       - uses: actions/upload-artifact@v6
         with:
           name: zenith-repositories
