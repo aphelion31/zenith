@@ -115,6 +115,16 @@ async function group(page, into) {
   await page.getByRole('menuitem', { name: `Group into ${into}` }).click();
 }
 
+// Explore with one pane of the given series, a query for each.
+async function explore(page, ...names) {
+  const queries = names.map((name, i) => ({ refId: 'ABC'[i], scenarioId: 'csv_content',
+    csvContent: `time,${name}\n2024-01-01T00:00:00Z,1\n2024-01-01T00:30:00Z,2`,
+    datasource: { type: 'grafana-testdata-datasource', uid: 'compare-testdata' } }));
+  const panes = { one: { datasource: 'compare-testdata', queries, range: { from: '1704067200000', to: '1704070800000' } } };
+  await page.goto(`/explore?schemaVersion=1&panes=${encodeURIComponent(JSON.stringify(panes))}`);
+  for (const name of names) await page.getByRole('button', { name, exact: true }).first().waitFor();
+}
+
 const flows = {
   async 'open the panel editor'(page) {
     await board(page, 'flow-editor', {});
@@ -451,6 +461,57 @@ const flows = {
     if (!JSON.stringify(asked('up')).includes('nowhere')) throw new Error(`the row is not filtered: ${asked('up').expr}`);
     if (JSON.stringify(asked('process_start')).includes('nowhere')) throw new Error('the filter reached the other row');
   },
+  async 'hide a query and add one in Explore'(page) {
+    await explore(page, 'low', 'high');
+    await page.getByRole('button', { name: 'Hide response' }).nth(1).click();
+    await until(async () => (await button(page, 'high').count()) === 0, 'the hidden series gone');
+    await button(page, 'low').first().waitFor();
+    await page.getByRole('button', { name: 'Add query' }).click();
+    await until(async () => (await page.getByRole('button', { name: 'Remove query' }).count()) === 3, 'a third query');
+  },
+  async 'split Explore and open the outline'(page) {
+    await explore(page, 'low');
+    // The browser remembers whether it was open, so it is closed or opened and then put back.
+    const outline = page.getByRole('button', { name: 'Content outline' }).first();
+    for (let turn = 0; turn < 2; turn++) {
+      const wanted = (await outline.getAttribute('aria-expanded')) === 'true' ? 'false' : 'true';
+      await outline.click();
+      await until(async () => (await outline.getAttribute('aria-expanded')) === wanted, `the outline expanded ${wanted}`);
+    }
+    await page.getByRole('button', { name: 'Split the pane' }).click();
+    await until(async () => (await page.getByRole('button', { name: 'Query inspector' }).count()) === 2, 'two panes');
+    await until(() => Object.keys(JSON.parse(new URL(page.url()).searchParams.get('panes'))).length === 2,
+      'both panes in the address');
+  },
+  async 'share Explore by a short link'(page) {
+    await explore(page, 'low');
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.evaluate(() => navigator.clipboard.writeText(''));
+    await page.getByRole('button', { name: 'Copy shortened URL' }).click();
+    let link = '';
+    await until(async () => (link = await page.evaluate(() => navigator.clipboard.readText())).includes('/goto/'), 'a short link');
+    const { pathname, search } = new URL(link);
+    await page.goto(pathname + search);
+    await page.waitForURL(/\/explore\?.*panes=/);
+    // The redirect names the configured root address, which is not the address of the reference here.
+    const end = new URL(page.url());
+    await page.goto(end.pathname + end.search);
+    await button(page, 'low').first().waitFor();
+  },
+  async 'add an Explore query to a dashboard and open it again'(page) {
+    await explore(page, 'low');
+    await button(page, 'Add').click();
+    await page.getByRole('menuitem', { name: 'Add to dashboard' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Open dashboard' }).click();
+    await page.waitForURL(/\/dashboard\/new|\/d\//);
+    await panels(page).first().hover();
+    await page.getByTestId('data-testid Panel menu New Panel').click();
+    // An entry that goes somewhere is a link, and the others are menu items.
+    await page.getByTestId('data-testid Panel menu item Explore').click();
+    // The new dashboard was never saved, so leaving it asks first.
+    await page.getByRole('dialog').getByRole('button', { name: 'Discard' }).click();
+    await page.waitForURL(/\/explore\?.*csv_content/);
+  },
   async 'fan a panel out by series'(page) {
     const only = (refId, name) => ({ refId, scenarioId: 'csv_content',
       csvContent: `time,${name}\n2024-01-01T00:00:00Z,1\n2024-01-01T00:30:00Z,2` });
@@ -474,6 +535,48 @@ const flows = {
     // The point's own value becomes a filter of the dashboard, which every panel on the source reads.
     await page.waitForURL(/var-filters=[^&]*job(%7C|\|)(%3D|=)(%7C|\|)/);
   },
+  async 'panel: editor preview and keyboard'(page) {
+    await board(page, 'panel-preview', {});
+    await header(page, 'Two series').hover();
+    await page.keyboard.press('e');
+    const title = page.getByTestId('data-testid Panel editor option pane field input Title').locator('input');
+    await title.fill('Unsaved preview');
+    await page.keyboard.press('Tab');
+    await page.getByText('Unsaved preview', { exact: true }).first().waitFor();
+    if ((await stored(page, 'panel-preview')).panels[0].title !== 'Two series') throw new Error('preview was saved');
+  },
+  async 'panel: menu and view'(page) {
+    await board(page, 'panel-view', {});
+    await header(page, 'Two series').hover();
+    await page.getByTestId('data-testid Panel menu Two series').click();
+    await page.getByTestId('data-testid Panel menu item View').click();
+    await page.waitForURL(/viewPanel=1/);
+    await header(page, 'Two series').waitFor();
+  },
+  async 'panel: inspector csv'(page) {
+    await board(page, 'panel-csv', { type: 'table' });
+    await page.getByRole('columnheader', { name: 'low' }).waitFor();
+    await header(page, 'Two series').hover();
+    await page.keyboard.press('i');
+    const download = page.waitForEvent('download');
+    await button(page, 'Download CSV').click();
+    const file = await download;
+    const { readFile } = await import('node:fs/promises');
+    const csv = await readFile(await file.path(), 'utf8');
+    if (!csv.includes('low') || !csv.includes('high') || !csv.includes('2024-01-01')) throw new Error('CSV missing query data');
+  },
+  async 'panel: inspector query'(page) {
+    await board(page, 'panel-inspect-query', {});
+    await page.getByTestId('data-testid VizLegend series low').waitFor();
+    await header(page, 'Two series').hover();
+    await page.keyboard.press('i');
+    await page.getByRole('tab', { name: 'Query', exact: true }).click();
+    await button(page, 'Refresh').click();
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await button(page, 'Copy to clipboard').click();
+    const copied = JSON.parse(await page.evaluate(() => navigator.clipboard.readText()));
+    if (!copied.request || !copied.response) throw new Error('query clipboard missing request or response');
+  },
 };
 
 const browser = await chromium.launch({ headless: true, channel: 'chrome' });
@@ -489,7 +592,10 @@ try {
     }
     contexts.push(context);
   }
-  for (const [name, flow] of Object.entries(flows)) {
+  const only = new RegExp(process.env.FLOWS || '');
+  const chosen = Object.entries(flows).filter(([name]) => only.test(name));
+  if (!chosen.length) throw new Error(`No flow is named like ${only}`);
+  for (const [name, flow] of chosen) {
     const result = { name, outcome: [], requests: [] };
     for (let side = 0; side < servers.length; side++) {
       const page = await contexts[side].newPage();
