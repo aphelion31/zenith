@@ -21,6 +21,7 @@ CREATE TABLE issue (
     last_seen TIMESTAMPTZ NOT NULL,
     count BIGINT NOT NULL DEFAULT 0,
     resolved_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (org_id, app, fingerprint)
 );
 CREATE INDEX issue_recent ON issue (org_id, last_seen DESC);

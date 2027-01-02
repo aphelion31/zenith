@@ -32,6 +32,11 @@ const OVERLAP: TimeDelta = TimeDelta::minutes(15);
 const STEP: TimeDelta = TimeDelta::hours(6);
 const EVERY: Duration = Duration::from_secs(30);
 const SELECTOR: &str = "{source=\"faro\"}";
+/// Anyone who can open an app's page can send it errors, so both tables are bounded. Beyond this
+/// many new issues of an org in a day, the rest count into one issue.
+const NEW_PER_DAY: i64 = 500;
+/// Only this many occurrences of an issue keep their stack trace and page.
+const DETAILED: i64 = 100;
 const REPLAY_EVENT: &str = "faro.session_recording.event";
 /// The most of one replay that is sent to a browser.
 const REPLAY_BYTES: usize = 48 << 20;
@@ -114,8 +119,9 @@ fn normalised(text: &str) -> String {
 /// The function and file of a frame of the app itself, without what a new build changes: the line,
 /// the query and the hash in the file name.
 fn own_frame(line: &str) -> Option<String> {
-    let line = line.strip_prefix("  at ")?;
-    let (function, place) = line.strip_suffix(')')?.split_once(" (")?;
+    let (function, place) = line.strip_prefix("  at ")?.split_once(" (")?;
+    // An address cut at `?` may have lost the parenthesis too.
+    let place = place.strip_suffix(')').unwrap_or(place);
     let foreign = [
         "node_modules",
         "/vendor",
@@ -127,9 +133,16 @@ fn own_frame(line: &str) -> Option<String> {
     if place.is_empty() || foreign.iter().any(|mark| place.contains(mark)) {
         return None;
     }
-    // `file:line:column`, behind `module|` if there is one.
-    let file = place.rsplitn(3, ':').last()?;
-    let file = file.split(['?', '#']).next()?;
+    // `file:line:column`, behind `module|` if there is one. Line and column may be missing.
+    let mut file = place.split(['?', '#']).next()?;
+    for _ in 0..2 {
+        if let Some((rest, number)) = file.rsplit_once(':')
+            && !number.is_empty()
+            && number.bytes().all(|byte| byte.is_ascii_digit())
+        {
+            file = rest;
+        }
+    }
     let name = file.rsplit('/').next()?;
     let hash = |part: &str| {
         part.len() >= 6 && part.chars().all(char::is_alphanumeric) && part.chars().any(|c| c.is_ascii_digit())
@@ -193,12 +206,27 @@ async fn count_one(pool: &PgPool, org_id: i64, seen: DateTime<Utc>, text: &str) 
     let digest = Sha256::digest(text).to_vec();
     let (kind, value) = (cut(&line, "type", 200), cut(&line, "value", 4000));
     let stack = cut(&line, "stacktrace", 32_000);
-    let app = match cut(&line, "app_name", 100) {
+    let mut app = match cut(&line, "app_name", 100) {
         name if name.is_empty() => "unknown".to_owned(),
         name => name,
     };
-    let title: String = format!("{kind}: {value}").chars().take(200).collect();
+    let mut title: String = format!("{kind}: {value}").chars().take(200).collect();
+    let mut print = fingerprint(&kind, &value, &stack);
     let mut tx = pool.begin().await?;
+    let full: bool = sqlx::query_scalar(
+        "SELECT NOT EXISTS (SELECT 1 FROM issue WHERE org_id = $1 AND app = $2 AND fingerprint = $3)
+         AND (SELECT count(*) FROM issue WHERE org_id = $1 AND created_at > now() - interval '1 day') >= $4",
+    )
+    .bind(org_id)
+    .bind(&app)
+    .bind(&print)
+    .bind(NEW_PER_DAY)
+    .fetch_one(&mut *tx)
+    .await?;
+    if full {
+        (app, print) = (String::new(), Vec::new());
+        title = "More new errors than are kept apart".to_owned();
+    }
     // The update of nothing locks the row, so two readers do not count past each other.
     let issue: i64 = sqlx::query_scalar(
         "INSERT INTO issue (org_id, app, fingerprint, title, first_seen, last_seen)
@@ -207,7 +235,7 @@ async fn count_one(pool: &PgPool, org_id: i64, seen: DateTime<Utc>, text: &str) 
     )
     .bind(org_id)
     .bind(&app)
-    .bind(fingerprint(&kind, &value, &stack))
+    .bind(&print)
     .bind(&title)
     .bind(seen)
     .fetch_one(&mut *tx)
@@ -225,7 +253,10 @@ async fn count_one(pool: &PgPool, org_id: i64, seen: DateTime<Utc>, text: &str) 
     .bind(cut(&line, "page_url", 2000))
     .bind(cut(&line, "browser_name", 100))
     .bind(cut(&line, "app_environment", 100))
-    .bind(cut(&line, "app_release", 100))
+    .bind(match cut(&line, "app_release", 100) {
+        release if release.is_empty() => cut(&line, "app_version", 100),
+        release => release,
+    })
     .bind(&stack)
     .bind(browser_time(&cut(&line, "timestamp", 64)).unwrap_or(seen))
     .execute(&mut *tx)
@@ -328,9 +359,35 @@ async fn tick(pool: &PgPool) -> Result<(), sqlx::Error> {
             .execute(pool)
             .await?;
     }
+    prune(pool).await?;
     sqlx::query("DELETE FROM issue_occurrence WHERE seen_at < now() - interval '30 days'")
         .execute(pool)
         .await?;
+    Ok(())
+}
+
+/// Bounds what a flood of one error leaves. The count is kept on the issue. A row has to stay
+/// while its line can still be read again, so it only loses its detail until then.
+async fn prune(pool: &PgPool) -> Result<(), sqlx::Error> {
+    const OLDER: &str = "WITH ranked AS (SELECT org_id, digest,
+             row_number() OVER (PARTITION BY issue_id ORDER BY seen_at DESC, digest) AS n
+         FROM issue_occurrence
+         WHERE issue_id IN (SELECT id FROM issue WHERE last_seen > now() - interval '3 hours'))";
+    sqlx::query(&format!(
+        "{OLDER} DELETE FROM issue_occurrence o USING ranked r, issue_source s
+         WHERE r.n > $1 AND o.org_id = r.org_id AND o.digest = r.digest AND s.org_id = o.org_id
+         AND o.seen_at < s.read_until - interval '1 hour'"
+    ))
+    .bind(DETAILED)
+    .execute(pool)
+    .await?;
+    sqlx::query(&format!(
+        "{OLDER} UPDATE issue_occurrence o SET stacktrace = '', page_url = '' FROM ranked r
+         WHERE r.n > $1 AND o.org_id = r.org_id AND o.digest = r.digest AND o.stacktrace <> ''"
+    ))
+    .bind(DETAILED)
+    .execute(pool)
+    .await?;
     Ok(())
 }
 
