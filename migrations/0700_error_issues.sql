@@ -31,6 +31,8 @@ CREATE TABLE issue_occurrence (
     digest BYTEA NOT NULL,
     issue_id BIGINT NOT NULL REFERENCES issue (id) ON DELETE CASCADE,
     seen_at TIMESTAMPTZ NOT NULL,
+    -- By the clock of the browser, which is the one a replay is recorded with.
+    happened_at TIMESTAMPTZ NOT NULL,
     session_id TEXT NOT NULL,
     page_url TEXT NOT NULL,
     browser TEXT NOT NULL,

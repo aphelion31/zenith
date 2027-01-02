@@ -196,6 +196,7 @@ async fn viewers_read_and_editors_change(pool: PgPool) {
     let (status, out) = call(&pool, "GET", &path, VIEWER, None).await;
     assert_eq!(status, 200, "{out}");
     assert_eq!(out["occurrences"][0]["sessionId"], "s-1");
+    assert_eq!(out["occurrences"][0]["happenedAt"], "2027-01-01T00:00:00.001Z");
     assert!(
         out["occurrences"][0]["stacktrace"]
             .as_str()

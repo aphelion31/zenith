@@ -180,6 +180,13 @@ async fn lines(
     Ok(found)
 }
 
+/// The time the browser gave, as Go prints it: `2006-01-02 15:04:05.999 +0000 UTC`.
+fn browser_time(text: &str) -> Option<DateTime<Utc>> {
+    let parts: Vec<&str> = text.split(' ').take(3).collect();
+    let at = DateTime::parse_from_str(&parts.join(" "), "%Y-%m-%d %H:%M:%S%.f %z").ok()?;
+    Some(at.to_utc())
+}
+
 /// Counts one line. `false` when it was counted before.
 async fn count_one(pool: &PgPool, org_id: i64, seen: DateTime<Utc>, text: &str) -> Result<bool, sqlx::Error> {
     let line = logfmt(text);
@@ -207,8 +214,8 @@ async fn count_one(pool: &PgPool, org_id: i64, seen: DateTime<Utc>, text: &str) 
     .await?;
     let new = sqlx::query(
         "INSERT INTO issue_occurrence (org_id, digest, issue_id, seen_at, session_id, page_url, browser,
-             environment, release, stacktrace)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (org_id, digest) DO NOTHING",
+             environment, release, stacktrace, happened_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (org_id, digest) DO NOTHING",
     )
     .bind(org_id)
     .bind(digest)
@@ -220,6 +227,7 @@ async fn count_one(pool: &PgPool, org_id: i64, seen: DateTime<Utc>, text: &str) 
     .bind(cut(&line, "app_environment", 100))
     .bind(cut(&line, "app_release", 100))
     .bind(&stack)
+    .bind(browser_time(&cut(&line, "timestamp", 64)).unwrap_or(seen))
     .execute(&mut *tx)
     .await?
     .rows_affected();
@@ -460,7 +468,7 @@ async fn read(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> R
     let source = readable(&pool, &me).await?;
     let mut issue = one(&pool, me.org_id, id).await?;
     let rows = sqlx::query(
-        "SELECT seen_at, session_id, page_url, browser, environment, release, stacktrace FROM issue_occurrence
+        "SELECT seen_at, happened_at, session_id, page_url, browser, environment, release, stacktrace FROM issue_occurrence
          WHERE org_id = $1 AND issue_id = $2 ORDER BY seen_at DESC LIMIT 50",
     )
     .bind(me.org_id)
@@ -471,7 +479,7 @@ async fn read(me: Session, State(pool): State<PgPool>, Path(id): Path<i64>) -> R
         .iter()
         .map(|row| {
             let text = |name: &str| row.get::<String, _>(name);
-            json!({ "seenAt": row.get::<DateTime<Utc>, _>("seen_at"), "sessionId": text("session_id"),
+            json!({ "seenAt": row.get::<DateTime<Utc>, _>("seen_at"), "happenedAt": row.get::<DateTime<Utc>, _>("happened_at"), "sessionId": text("session_id"),
                 "pageUrl": text("page_url"), "browser": text("browser"), "environment": text("environment"),
                 "release": text("release"), "stacktrace": text("stacktrace") })
         })

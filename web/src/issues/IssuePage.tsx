@@ -161,7 +161,8 @@ function Detail({ issue, reload }: { issue: IssueDetail; reload: () => void }) {
             <ReplayView
               key={occurrence.sessionId + occurrence.seenAt}
               session={occurrence.sessionId}
-              at={new Date(occurrence.seenAt).getTime()}
+              received={new Date(occurrence.seenAt).getTime()}
+              at={new Date(occurrence.happenedAt).getTime()}
             />
           )}
           {/* Text from a browser, which React shows as text alone. */}

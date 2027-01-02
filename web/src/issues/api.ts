@@ -20,7 +20,10 @@ export interface Issue {
 }
 
 export interface Occurrence {
+  /** When the server got it. */
   seenAt: string;
+  /** By the browser's clock, as the replay is. */
+  happenedAt: string;
   sessionId: string;
   pageUrl: string;
   browser: string;

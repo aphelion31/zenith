@@ -122,16 +122,16 @@ function Player({ events, at }: { events: Events; at: number }) {
   );
 }
 
-export function ReplayView({ session, at }: { session: string; at: number }) {
+export function ReplayView({ session, received, at }: { session: string; received: number; at: number }) {
   const found = useAsync(async () => {
-    const replay = await readReplay(session, at);
+    const replay = await readReplay(session, received);
     const recordings = replay.recordings
       .map(({ events }) => playable(events))
       .filter((events) => events.length > 1);
     // The one that was running when the error happened.
     const events = recordings.find((one) => one[0].timestamp <= at && at <= one[one.length - 1].timestamp);
     return { ...replay, events: events ?? recordings[0] };
-  }, [session, at]);
+  }, [session, received, at]);
   const value = found.value;
 
   return (
