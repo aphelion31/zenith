@@ -243,22 +243,35 @@ pub async fn cleanup(pool: &PgPool, settings: &Settings) -> sqlx::Result<()> {
         let age = value("max_age").and_then(duration).filter(|s| *s > 0);
         let most = value("max_annotations_to_keep").and_then(|n| n.parse::<i64>().ok());
         let most = most.filter(|n| *n > 0);
-        if age.is_none() && most.is_none() {
-            continue;
+        // Oldest first, each batch after the last id of the one before, so kept rows are read once.
+        let mut last = 0i64;
+        while let Some(age) = age {
+            let gone: Vec<i64> = sqlx::query_scalar(
+                "DELETE FROM annotation WHERE id IN (
+                     SELECT id FROM annotation
+                     WHERE (dashboard_id IS NULL) = $1 AND id > $2
+                       AND created_at < now() - $3::bigint * interval '1 second'
+                     ORDER BY id LIMIT $4) RETURNING id",
+            )
+            .bind(general)
+            .bind(last)
+            .bind(age)
+            .bind(batch)
+            .fetch_all(pool)
+            .await?;
+            let Some(highest) = gone.into_iter().max() else { break };
+            last = highest;
         }
-        loop {
+        while let Some(most) = most {
             let gone = sqlx::query(
                 "DELETE FROM annotation WHERE id IN (
                      SELECT id FROM (
-                         SELECT id, created_at,
-                                row_number() OVER (PARTITION BY org_id ORDER BY created_at DESC, id DESC) AS place
+                         SELECT id, row_number() OVER (PARTITION BY org_id ORDER BY created_at DESC, id DESC) AS place
                          FROM annotation WHERE (dashboard_id IS NULL) = $1
                      ) AS ranked
-                     WHERE created_at < now() - $2::bigint * interval '1 second' OR place > $3
-                     LIMIT $4)",
+                     WHERE place > $2 LIMIT $3)",
             )
             .bind(general)
-            .bind(age)
             .bind(most)
             .bind(batch)
             .execute(pool)
@@ -565,5 +578,22 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(left().await.unwrap(), ["c"]);
+        // Expired notes on both sides of a kept one, removed one at a time, with both limits set.
+        for text in ["d", "e", "f"] {
+            root(&pool, "POST", "/api/annotations", note(text, json!([]))).await;
+        }
+        sqlx::query("UPDATE annotation SET created_at = now() - interval '2 days' WHERE text IN ('c', 'e')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let both = [
+            ("annotations.api.max_age", "1d"),
+            ("annotations.api.max_annotations_to_keep", "1"),
+            ("annotations.cleanupjob_batchsize", "1"),
+        ];
+        cleanup(&pool, &set(&both[..1])).await.unwrap();
+        assert_eq!(left().await.unwrap(), ["d", "f"]);
+        cleanup(&pool, &set(&both)).await.unwrap();
+        assert_eq!(left().await.unwrap(), ["f"]);
     }
 }
