@@ -15,7 +15,13 @@ export function getZenithRoutes(): RouteDescriptor[] {
   const reportEditor = SafeDynamicImport(
     () => import(/* webpackChunkName: "ZenithReportEdit" */ './reports/ReportEditPage')
   );
+  const issue = SafeDynamicImport(() => import(/* webpackChunkName: "ZenithIssue" */ './issues/IssuePage'));
   return [
+    {
+      path: '/issues',
+      component: SafeDynamicImport(() => import(/* webpackChunkName: "ZenithIssues" */ './issues/IssuesPage')),
+    },
+    { path: '/issues/:id', component: issue },
     {
       path: '/reports',
       roles: orgAdmin,

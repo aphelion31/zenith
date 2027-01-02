@@ -242,6 +242,63 @@
       "remove-title": "Hapus plugin",
       "upload": "Pasang atau perbarui dari ZIP",
       "upload-hint": "Panel, aplikasi, dan sumber data yang berjalan di browser. Tidak ada yang diunduh dari internet."
+    },
+    "issues": {
+      "status": {
+        "open": "Terbuka",
+        "resolved": "Selesai",
+        "ignored": "Diabaikan",
+        "regression": "Regresi"
+      },
+      "source": {
+        "title": "Sumber data error",
+        "failed": "Pembacaan terakhir gagal",
+        "datasource": "Data source Loki",
+        "selector": "Selektor stream",
+        "selector-help": "Stream tempat aplikasi browser menulis"
+      },
+      "list": {
+        "error": "Error",
+        "app": "Aplikasi",
+        "status": "Status",
+        "count": "Kejadian",
+        "last-seen": "Terakhir terlihat",
+        "assignee": "Penanggung jawab",
+        "all": "Semua",
+        "search": "Cari error",
+        "all-apps": "Semua aplikasi",
+        "mine": "Tugas saya",
+        "failed": "Issue tidak dapat dimuat",
+        "none": "Tidak ada issue yang cocok",
+        "not-configured": "Belum ada data source untuk membaca error",
+        "newer": "Lebih baru",
+        "older": "Lebih lama"
+      },
+      "detail": {
+        "time": "Waktu",
+        "page": "Halaman",
+        "browser": "Browser",
+        "release": "Rilis",
+        "summary": "{{app}}, kejadian: {{count}}, pertama {{first}}, terakhir {{last}}",
+        "resolve": "Selesaikan",
+        "ignore": "Abaikan",
+        "reopen": "Buka lagi",
+        "nobody": "Belum ada",
+        "explore": "Buka di Explore",
+        "replay": "Rekaman sesi",
+        "expired": "Kejadian disimpan 30 hari, yang ini sudah hilang",
+        "failed": "Issue tidak dapat dimuat"
+      },
+      "replay": {
+        "pause": "Jeda",
+        "play": "Putar",
+        "to-error": "Lompat ke error",
+        "position": "Posisi",
+        "failed": "Rekaman tidak dapat dimuat",
+        "incomplete": "Rekaman ini tidak lengkap",
+        "lost": "Event hilang: {{missing}}, rusak: {{corrupt}}",
+        "none": "Tidak ada rekaman sesi ini yang dapat diputar"
+      }
     }
   }
 }

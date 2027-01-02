@@ -241,6 +241,12 @@ PUT	/api/notebooks/{uid}	editor	notebooks:write
 GET	/api/org	member	orgs:read
 PUT	/api/org	admin	orgs:write
 PUT	/api/org/address	admin	orgs:write
+GET	/api/issues	member	-:zenith
+GET	/api/issues/replay	member	-:zenith
+GET	/api/issues/settings	member	-:zenith
+PUT	/api/issues/settings	admin	-:zenith
+GET	/api/issues/{id}	member	-:zenith
+PATCH	/api/issues/{id}	editor	-:zenith
 GET	/api/org/banner	member	-:zenith
 PUT	/api/org/banner	admin	-:zenith	{"message":""}
 POST	/api/org/banner/dismiss	member	-:own
