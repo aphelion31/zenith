@@ -14,7 +14,7 @@ import { Alert, Button, LoadingPlaceholder, Stack, Text } from '@grafana/ui';
 
 import { readReplay } from './api';
 
-type Events = ConstructorParameters<typeof Replayer>[0];
+type Events = Array<Exclude<ConstructorParameters<typeof Replayer>[0][number], string>>;
 
 /** From the first full picture of the page, or nothing when the recording holds none. */
 function playable(events: string[]): Events {
@@ -40,7 +40,7 @@ const clock = (ms: number) => {
 
 function Player({ events, at }: { events: Events; at: number }) {
   const box = useRef<HTMLDivElement>(null);
-  const player = useRef<Replayer>();
+  const player = useRef<Replayer>(undefined);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const start = events[0].timestamp;

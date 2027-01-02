@@ -146,7 +146,7 @@ function Detail({ issue, reload }: { issue: IssueDetail; reload: () => void }) {
       {occurrence ? (
         <>
           <Stack gap={1} wrap="wrap">
-            {issue.datasourceUid && (
+            {issue.datasourceUid && contextSrv.hasAccessToExplore() && (
               <LinkButton variant="secondary" icon="compass" href={explore(issue, occurrence)}>
                 {t('zenith.issues.detail.explore', 'Open in Explore')}
               </LinkButton>
