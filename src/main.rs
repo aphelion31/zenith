@@ -19,6 +19,7 @@ mod frame;
 mod frontend_api;
 mod git_sync;
 mod history;
+mod issues;
 mod live;
 mod logs;
 mod obs;
@@ -91,6 +92,7 @@ fn app(state: AppState) -> Router {
         .merge(provision::router())
         .merge(git_sync::router())
         .merge(history::router())
+        .merge(issues::router())
         .merge(live::router())
         .merge(frontend_api::router())
         .merge(obs::router())
@@ -270,6 +272,7 @@ async fn main() -> anyhow::Result<()> {
         alerting::start(&pool, screenshots, shutdown())
     });
     tokio::spawn(reports::run(pool.clone()));
+    tokio::spawn(issues::run(pool.clone()));
     tokio::spawn(provision::watch(pool.clone(), secret.clone()));
     tokio::spawn(git_sync::run(pool.clone()));
     tokio::spawn(secure::run(pool.clone()));

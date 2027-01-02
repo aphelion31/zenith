@@ -733,6 +733,7 @@ fn navigation(prefix: &str, role: &str, superadmin: bool, name: &str, org: &str)
         tree.push(node("explore", "Explore", "compass", "/explore"));
     }
     tree.push(alert);
+    tree.push(node("issues", "Issues", "bug", "/issues"));
     if admin {
         let mut connections = node("connections", "Connections", "adjust-circle", "/connections");
         connections["children"] = json!([
@@ -985,6 +986,7 @@ mod tests {
         ("secrets", "Zenith secrets page"),
         ("custom-kinds", "Zenith custom kinds page"),
         ("roles", "Zenith custom roles page"),
+        ("issues", "Zenith issues page"),
     ];
 
     fn comparable_navigation(nodes: &Value) -> Value {

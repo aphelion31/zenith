@@ -1,0 +1,12 @@
+diff --git a/package.json b/package.json
+index e2b3fb3..4f08664 100644
+--- a/package.json
++++ b/package.json
+@@ -281,6 +281,7 @@
+     "@grafana/o11y-ds-frontend": "workspace:*",
+     "@grafana/plugin-ui": "^0.18.0",
+     "@grafana/prometheus": "13.2.5",
++    "@grafana/rrweb": "2.0.0-grafana.3",
+     "@grafana/runtime": "workspace:*",
+     "@grafana/scenes": "9.3.4",
+     "@grafana/scenes-react": "9.3.4",
