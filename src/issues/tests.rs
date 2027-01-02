@@ -357,3 +357,96 @@ async fn a_replay_is_put_in_order_and_says_what_it_lacks(pool: PgPool) {
         assert_eq!(call(&pool, "GET", &path, USER, None).await.0, 400, "{bad}");
     }
 }
+
+/// Browser apps here send `app_version` and no `app_release`.
+#[sqlx::test]
+async fn the_version_of_a_live_line_is_its_release(pool: PgPool) {
+    let lines = configured(&pool).await;
+    let now = Utc::now();
+    let line = "timestamp=\"2027-01-02 03:00:00.5 +0000 UTC\" kind=exception type=Error value=boom \
+                stacktrace=\"Error: boom\\n  at ? (https://hris.example/assets/app.js)\" app_name=hris \
+                app_version=1.4.0 app_environment=production session_id=abc page_url=https://hris.example/";
+    lines
+        .lock()
+        .unwrap()
+        .push((ns(now - TimeDelta::seconds(9)), line.to_owned()));
+    poll(&pool, org(&pool).await, now).await.unwrap();
+    let release: String = sqlx::query_scalar("SELECT release FROM issue_occurrence")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(release, "1.4.0");
+}
+
+/// Alloy cuts addresses at `?` and `#`, which can take the line and column with it.
+#[test]
+fn a_frame_without_line_and_column_still_names_its_file() {
+    let stack = |frame: &str| fingerprint("E", "x", &format!("E: x\n  at f ({frame}"));
+    assert_ne!(stack("https://a.example/one.js)"), stack("https://a.example/two.js)"));
+    assert_eq!(
+        stack("https://a.example/one.js)"),
+        stack("https://a.example/one.js:10:4)")
+    );
+    assert_eq!(
+        stack("https://a.example/one.js"),
+        stack("https://a.example/one.js:10:4)")
+    );
+}
+
+/// A word that differs for every `n` and has no digit, which grouping would fold together.
+fn word(n: u32) -> String {
+    format!("{n:04}")
+        .bytes()
+        .map(|digit| char::from(digit - b'0' + b'a'))
+        .collect()
+}
+
+#[sqlx::test]
+async fn a_flood_of_new_errors_ends_in_one_issue_and_is_still_counted(pool: PgPool) {
+    let lines = configured(&pool).await;
+    let now = Utc::now();
+    let start = ns(now - TimeDelta::minutes(5));
+    lines
+        .lock()
+        .unwrap()
+        .extend((0..520).map(|n| (start + i64::from(n), exception(n, &word(n), 1))));
+    assert_eq!(poll(&pool, org(&pool).await, now).await.unwrap(), 520);
+    let (kept, total): (i64, i64) = sqlx::query_as("SELECT count(*), sum(count)::bigint FROM issue")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!((kept, total), (501, 520));
+}
+
+#[sqlx::test]
+async fn only_the_newest_occurrences_keep_their_detail(pool: PgPool) {
+    let lines = configured(&pool).await;
+    let now = Utc::now();
+    let old = ns(now - TimeDelta::minutes(70));
+    let new = ns(now - TimeDelta::seconds(9));
+    lines
+        .lock()
+        .unwrap()
+        .extend((0..150).map(|n| (old + i64::from(n), exception(n, "old", 1))));
+    lines
+        .lock()
+        .unwrap()
+        .extend((0..150).map(|n| (new + i64::from(n), exception(n, "new", 1))));
+    tick(&pool).await.unwrap();
+    let mut found: Vec<(String, i64, i64, i64)> = sqlx::query_as(
+        "SELECT i.title, i.count, count(*), count(*) FILTER (WHERE o.stacktrace <> '')
+         FROM issue i JOIN issue_occurrence o ON o.issue_id = i.id GROUP BY i.id",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    found.sort();
+    // Too old to be read again: the row goes. Still inside the overlap: the row stays to count once.
+    assert_eq!(
+        found,
+        [
+            ("TypeError: new".to_owned(), 150, 150, 100),
+            ("TypeError: old".to_owned(), 150, 100, 100)
+        ]
+    );
+}
