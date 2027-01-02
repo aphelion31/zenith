@@ -768,7 +768,7 @@ const WITHOUT_ACTION: [(&str, usize); 4] = [
     // What every page needs to open.
     ("-:shell", 8),
     // What Grafana has no action for.
-    ("-:zenith", 62),
+    ("-:zenith", 68),
 ];
 
 #[test]

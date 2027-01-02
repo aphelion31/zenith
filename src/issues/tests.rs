@@ -10,8 +10,8 @@ use super::*;
 use crate::tests::call;
 
 const ADMIN: Option<&str> = Some("superadmin");
-const EDITOR: Option<&str> = Some("editor");
-const VIEWER: Option<&str> = Some("viewer");
+/// `user@example.com`, a Viewer until `promote` makes an Editor of it.
+const USER: Option<&str> = Some("user");
 
 type Lines = Arc<Mutex<Vec<(i64, String)>>>;
 
@@ -71,14 +71,8 @@ fn exception(n: u32, value: &str, line: u32) -> String {
 
 async fn configured(pool: &PgPool) -> Lines {
     let (url, lines) = loki().await;
-    // The accounts exist once they have signed in.
-    for who in [VIEWER, EDITOR] {
-        call(pool, "GET", "/api/user", who, None).await;
-    }
-    sqlx::query("UPDATE org_member m SET role = 'Editor' FROM account a WHERE a.id = m.account_id AND a.email = 'editor@example.com'")
-        .execute(pool)
-        .await
-        .unwrap();
+    // The account exists once it has signed in.
+    call(pool, "GET", "/api/user", USER, None).await;
     let source = json!({ "name": "vps-loki", "uid": "vps-loki", "type": "loki", "url": url });
     let (status, out) = call(pool, "POST", "/api/datasources", ADMIN, Some(source)).await;
     assert_eq!(status, 200, "{out}");
@@ -88,8 +82,15 @@ async fn configured(pool: &PgPool) -> Lines {
     lines
 }
 
+async fn promote(pool: &PgPool) {
+    sqlx::query("UPDATE org_member m SET role = 'Editor' FROM account a WHERE a.id = m.account_id AND a.email = 'user@example.com'")
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
 async fn issues(pool: &PgPool, query: &str) -> Vec<Value> {
-    let (status, out) = call(pool, "GET", &format!("/api/issues{query}"), VIEWER, None).await;
+    let (status, out) = call(pool, "GET", &format!("/api/issues{query}"), USER, None).await;
     assert_eq!(status, 200, "{out}");
     out["issues"].as_array().unwrap().clone()
 }
@@ -193,7 +194,7 @@ async fn viewers_read_and_editors_change(pool: PgPool) {
         .push((ns(now - TimeDelta::seconds(9)), exception(1, "boom", 1)));
     poll(&pool, org(&pool).await, now).await.unwrap();
     let path = format!("/api/issues/{}", issues(&pool, "").await[0]["id"]);
-    let (status, out) = call(&pool, "GET", &path, VIEWER, None).await;
+    let (status, out) = call(&pool, "GET", &path, USER, None).await;
     assert_eq!(status, 200, "{out}");
     assert_eq!(out["occurrences"][0]["sessionId"], "s-1");
     assert_eq!(out["occurrences"][0]["happenedAt"], "2027-01-01T00:00:00.001Z");
@@ -205,26 +206,27 @@ async fn viewers_read_and_editors_change(pool: PgPool) {
     );
 
     let change = json!({ "status": "resolved" });
-    assert_eq!(call(&pool, "PATCH", &path, VIEWER, Some(change.clone())).await.0, 403);
-    assert_eq!(call(&pool, "PATCH", &path, EDITOR, Some(change)).await.0, 200);
-    let me: i64 = sqlx::query_scalar("SELECT id FROM account WHERE email = 'editor@example.com'")
+    assert_eq!(call(&pool, "PATCH", &path, USER, Some(change.clone())).await.0, 403);
+    promote(&pool).await;
+    assert_eq!(call(&pool, "PATCH", &path, USER, Some(change)).await.0, 200);
+    let me: i64 = sqlx::query_scalar("SELECT id FROM account WHERE email = 'user@example.com'")
         .fetch_one(&pool)
         .await
         .unwrap();
     assert_eq!(
-        call(&pool, "PATCH", &path, EDITOR, Some(json!({ "assigneeId": me })))
+        call(&pool, "PATCH", &path, USER, Some(json!({ "assigneeId": me })))
             .await
             .0,
         200
     );
     assert_eq!(
-        call(&pool, "PATCH", &path, EDITOR, Some(json!({ "assigneeId": 999_999 })))
+        call(&pool, "PATCH", &path, USER, Some(json!({ "assigneeId": 999_999 })))
             .await
             .0,
         400
     );
     assert_eq!(
-        call(&pool, "PATCH", &path, EDITOR, Some(json!({ "status": "gone" })))
+        call(&pool, "PATCH", &path, USER, Some(json!({ "status": "gone" })))
             .await
             .0,
         400
@@ -235,7 +237,7 @@ async fn viewers_read_and_editors_change(pool: PgPool) {
     assert!(issues(&pool, "?q=nothing").await.is_empty());
     assert_eq!(issues(&pool, "?q=BOOM&app=shop").await.len(), 1);
     assert_eq!(
-        call(&pool, "PUT", "/api/issues/settings", EDITOR, Some(json!({})))
+        call(&pool, "PUT", "/api/issues/settings", USER, Some(json!({})))
             .await
             .0,
         403
@@ -253,7 +255,8 @@ async fn a_resolved_issue_reopens_only_for_something_newer(pool: PgPool) {
         .push((ns(now - TimeDelta::seconds(60)), exception(1, "boom", 1)));
     poll(&pool, org, now).await.unwrap();
     let path = format!("/api/issues/{}", issues(&pool, "").await[0]["id"]);
-    call(&pool, "PATCH", &path, EDITOR, Some(json!({ "status": "resolved" }))).await;
+    promote(&pool).await;
+    call(&pool, "PATCH", &path, USER, Some(json!({ "status": "resolved" }))).await;
     // Older than the resolving, only late.
     lines
         .lock()
@@ -270,7 +273,7 @@ async fn a_resolved_issue_reopens_only_for_something_newer(pool: PgPool) {
         (&json!("open"), &json!(true))
     );
 
-    call(&pool, "PATCH", &path, EDITOR, Some(json!({ "status": "ignored" }))).await;
+    call(&pool, "PATCH", &path, USER, Some(json!({ "status": "ignored" }))).await;
     lines
         .lock()
         .unwrap()
@@ -289,24 +292,25 @@ async fn another_org_sees_and_changes_nothing(pool: PgPool) {
         .push((ns(now - TimeDelta::seconds(9)), exception(1, "boom", 1)));
     poll(&pool, org(&pool).await, now).await.unwrap();
     let path = format!("/api/issues/{}", issues(&pool, "").await[0]["id"]);
+    promote(&pool).await;
     call(&pool, "POST", "/api/orgs", ADMIN, Some(json!({ "name": "Other" }))).await;
     sqlx::query(
         "UPDATE org_member m SET org_id = (SELECT id FROM org WHERE name = 'Other') FROM account a
-                 WHERE a.id = m.account_id AND a.email = 'editor@example.com'",
+                 WHERE a.id = m.account_id AND a.email = 'user@example.com'",
     )
     .execute(&pool)
     .await
     .unwrap();
     sqlx::query(
         "UPDATE account SET current_org_id = (SELECT id FROM org WHERE name = 'Other')
-                 WHERE email = 'editor@example.com'",
+                 WHERE email = 'user@example.com'",
     )
     .execute(&pool)
     .await
     .unwrap();
-    assert_eq!(call(&pool, "GET", &path, EDITOR, None).await.0, 404);
+    assert_eq!(call(&pool, "GET", &path, USER, None).await.0, 404);
     assert_eq!(
-        call(&pool, "PATCH", &path, EDITOR, Some(json!({ "status": "ignored" })))
+        call(&pool, "PATCH", &path, USER, Some(json!({ "status": "ignored" })))
             .await
             .0,
         404
@@ -342,7 +346,7 @@ async fn a_replay_is_put_in_order_and_says_what_it_lacks(pool: PgPool) {
         .map(|(i, line)| (ns(now - TimeDelta::seconds(60)) + i as i64, line)),
     );
     let path = format!("/api/issues/replay?session=abc123&at={}", now.timestamp_millis());
-    let (status, out) = call(&pool, "GET", &path, VIEWER, None).await;
+    let (status, out) = call(&pool, "GET", &path, USER, None).await;
     assert_eq!(status, 200, "{out}");
     let events = out["recordings"][0]["events"].as_array().unwrap();
     assert_eq!(events.len(), 3, "{}", out["recordings"][0]["id"]);
@@ -350,6 +354,6 @@ async fn a_replay_is_put_in_order_and_says_what_it_lacks(pool: PgPool) {
     assert_eq!((&out["corrupt"], &out["missing"]), (&json!(1), &json!(3)));
     for bad in ["", "a%22%7D", &"a".repeat(65)] {
         let path = format!("/api/issues/replay?session={bad}&at=1");
-        assert_eq!(call(&pool, "GET", &path, VIEWER, None).await.0, 400, "{bad}");
+        assert_eq!(call(&pool, "GET", &path, USER, None).await.0, 400, "{bad}");
     }
 }
