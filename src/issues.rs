@@ -356,8 +356,11 @@ async fn readable(pool: &PgPool, me: &Session) -> Result<Option<(String, String)
     Ok(source)
 }
 
+/// Data source, selector, how far it was read and why the last read failed.
+type SourceRow = (String, String, Option<DateTime<Utc>>, Option<String>);
+
 async fn settings(me: Session, State(pool): State<PgPool>) -> Result<Json<Value>, Error> {
-    let found: Option<(String, String, Option<DateTime<Utc>>, Option<String>)> =
+    let found: Option<SourceRow> =
         sqlx::query_as("SELECT datasource_uid, selector, read_until, last_error FROM issue_source WHERE org_id = $1")
             .bind(me.org_id)
             .fetch_optional(&pool)
@@ -594,9 +597,9 @@ async fn replay(me: Session, State(pool): State<PgPool>, Query(wanted): Query<Wa
     let query = format!("{selector} |= \"{session}\" |= \"{REPLAY_EVENT}\"");
 
     let mut recordings: BTreeMap<String, BTreeMap<u64, String>> = BTreeMap::new();
-    let (mut corrupt, mut bytes, mut limit, mut truncated) = (0, 0, 100, false);
+    let (mut corrupt, mut bytes, mut limit) = (0, 0, 100);
     let mut seen = HashSet::new();
-    loop {
+    let truncated = loop {
         let found = match lines(&pool, me.org_id, &uid, &query, (from, to), limit).await {
             Ok(found) => found,
             // Snapshots are large, so ask for fewer at once.
@@ -639,12 +642,11 @@ async fn replay(me: Session, State(pool): State<PgPool>, Query(wanted): Query<Wa
                 _ => corrupt += 1,
             }
         }
-        truncated = bytes > REPLAY_BYTES;
-        if !full || truncated {
-            break;
+        if !full || bytes > REPLAY_BYTES {
+            break bytes > REPLAY_BYTES;
         }
         from = if last > from { last } else { last + 1 };
-    }
+    };
     let gaps = |events: &BTreeMap<u64, String>| match (events.first_key_value(), events.last_key_value()) {
         (Some((first, _)), Some((last, _))) => (last - first).saturating_add(1).saturating_sub(events.len() as u64),
         _ => 0,
