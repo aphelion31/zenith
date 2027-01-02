@@ -1,7 +1,7 @@
 # Data source plugins the release does not carry: it installs them from the catalogue at start, Zenith
 # takes them at build time instead, pinned. id, version, sha256 of the linux-amd64 archive. AGPL-3.0.
 prometheus	13.3.2	e4a7abf4b3a6fc56bfae0dce56868941555b7107376ac516644d45df6aa5e60f
-loki	13.2.6	16d89034f3635b971ededb78c25e3eeefceccd8421353883dad122e4444f852b
+loki	13.2.8	b538bc68a54b23b8ab60c6e252962c3ffac255a45fa2d56c59abfedc58322f83
 grafana-postgresql-datasource	14.1.0	7c1afcd550ba1887bd5de6d30674e3ce7ccd452c39639e2488db9a53b34d9d27
 mysql	13.1.8	747a575d6dbeb576c23a0dfe866ec97c55c4c60fdea32ba9c3aedff471bb7c58
 mssql	13.1.0	4101c8d4d1ed50f406bb2ae1fbe00e3751298647cefa7c2a70342fa8b331b656
